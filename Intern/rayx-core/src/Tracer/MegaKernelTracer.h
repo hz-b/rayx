@@ -90,7 +90,7 @@ struct Resources {
 
     /// update resources
     template <typename Queue>
-    BeamlineConfig update(Queue q, const Group& group, int maxEvents, int numRaysBatchAtMost, const ObjectIndexMask& objectRecordMask,
+    BeamlineConfig update(Queue q, const Beamline& beamline, int maxEvents, int numRaysBatchAtMost, const std::vector<bool>& objectRecordMask,
                           const RayAttrMask attrRecordMask) {
         RAYX_PROFILE_FUNCTION_STDOUT();
 
@@ -107,6 +107,29 @@ struct Resources {
         allocBuf(q, d_materialTable, materialTable.size());
         alpaka::memcpy(q, *d_materialIndices, alpaka::createView(devHost, materialIndices, numMaterialIndices));
         alpaka::memcpy(q, *d_materialTable, alpaka::createView(devHost, materialTable, materialTableSize));
+
+        auto toOpticalElement = [](const Element& element) {
+            return OpticalElement{
+                .m_behavior = element.behavior,
+                .m_surface = ,
+
+    Behaviour m_behaviour;    ///< Describes what happens to a ray once it collides with this OpticalElement.
+    Surface m_surface;        ///< Describes how the OpticalElement's surface is curved.
+    Cutout m_cutout;          ///< Limits the Surface to the dimensions of the actual OpticalElement.
+    Coating m_coating;        ///< Describes the coating of the surface, if any.
+    SlopeError m_slopeError;  ///< Describes a random noise in the normal vector of a particular surface point.
+    double m_azimuthalAngle;  ///< Azimuthal angle at which this element is rotated around the "main-beam".
+    int m_material;           ///< The material that this object is made of (see `enum class Material` from Material.h).
+            };
+        };
+
+        auto sourcesView = std::views::all(beamline.objects) | std::views::filter(isSource);
+        auto elementsView = std::views::all(beamline.objects)
+            | std::views::filter(isElement)
+            | std::transform([](const Object& object) { return std::get<Element>(object); });
+
+        auto opticalElementsView = elementsView | std::views::transform(toOpticalElement);
+        auto elementTransformsView = elementsView | std::views::transform([](const Element& element) { return element.getTransform(); });
 
         // beamline elements
         // TODO: this should be two arrays, one of elements, one for transforms
@@ -140,7 +163,7 @@ struct Resources {
         // object record mask
         allocBuf(q, d_objectRecordMask, numObjects);
         auto h_objectRecordMask = std::make_unique<bool[]>(numObjects);
-        for (int i = 0; i < numObjects; ++i) { h_objectRecordMask[i] = objectRecordMask.shouldRecordObject(i); }
+        for (int i = 0; i < numObjects; ++i) { h_objectRecordMask[i] = objectRecordMask[i]; }
         alpaka::memcpy(q, *d_objectRecordMask, alpaka::createView(devHost, h_objectRecordMask.get(), numObjects));
 
         const auto numEventsBatchAtMost                     = numRaysBatchAtMost * maxEvents;
@@ -202,8 +225,15 @@ class MegaKernelTracer : public DeviceTracer {
     GenRaysAcc m_genRaysResources;
 
   public:
-    virtual Rays trace(const Group& beamline, Sequential sequential, const ObjectIndexMask& objectRecordMask, const RayAttrMask attrRecordMask,
-                       const int maxEventsElements, const int maxBatchSize) override {
+    virtual Rays trace(
+        const std::vector<Object>& beamline,
+        const uint64_t seed,
+        const bool sequential,
+        const int maxEvents,
+        const std::vector<bool>& objectRecordMask,
+        const RayAttrMask attrRecordMask,
+        const int maxBatchSize
+    ) override {
         RAYX_PROFILE_FUNCTION_STDOUT();
 
         const auto maxEventsSources = 1;
