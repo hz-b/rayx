@@ -13,6 +13,10 @@
 
 #include "Core.h"
 
+namespace {
+template<class... Ts> struct overload : Ts... { using Ts::operator()...; };
+}  // unnamed namespace
+
 namespace rayx::model0 {
 
 // units and assumptions:
@@ -45,24 +49,24 @@ enum class EventType {
 
 // clang-format off
 //    snake                upper_snake          camel              pascal             type
-#define RAYX_RAY_ATTRS(X)                                                                                   \
-    X(path_id,             PATH_ID,             pathId,            PathId,            uint64_t)             \
-    X(path_event_id,       PATH_EVENT_ID,       pathEventId,       PathEventId,       uint32_t)             \
-    X(position_x,          POSITION_X,          positionX,         PositionX,         double)               \
-    X(position_y,          POSITION_Y,          positionY,         PositionY,         double)               \
-    X(position_z,          POSITION_Z,          positionZ,         PositionZ,         double)               \
-    X(direction_x,         DIRECTION_X,         directionX,        DirectionX,        double)               \
-    X(direction_y,         DIRECTION_Y,         directionY,        DirectionY,        double)               \
-    X(direction_z,         DIRECTION_Z,         directionZ,        DirectionZ,        double)               \
+#define RAYX_RAY_ATTRS(X)                                                                                             \
+    X(path_id,                PATH_ID,                pathId,              PathId,              uint64_t)             \
+    X(path_event_id,          PATH_EVENT_ID,          pathEventId,         PathEventId,         uint32_t)             \
+    X(position_x,             POSITION_X,             positionX,           PositionX,           double)               \
+    X(position_y,             POSITION_Y,             positionY,           PositionY,           double)               \
+    X(position_z,             POSITION_Z,             positionZ,           PositionZ,           double)               \
+    X(direction_x,            DIRECTION_X,            directionX,          DirectionX,          double)               \
+    X(direction_y,            DIRECTION_Y,            directionY,          DirectionY,          double)               \
+    X(direction_z,            DIRECTION_Z,            directionZ,          DirectionZ,          double)               \
     X(local_electric_field_x, LOCAL_ELECTRIC_FIELD_X, localElectricFieldX, LocalElectricFieldX, std::complex<double>) \
     X(local_electric_field_y, LOCAL_ELECTRIC_FIELD_Y, localElectricFieldY, LocalElectricFieldY, std::complex<double>) \
-    X(optical_path_length, OPTICAL_PATH_LENGTH, opticalPathLength, OpticalPathLength, double)               \
-    X(energy,              ENERGY,              energy,            Energy,            double)               \
-    X(order,               ORDER,               order,             Order,             int32_t)              \
-    X(object_id,           OBJECT_ID,           objectId,          ObjectId,          int32_t)              \
-    X(source_id,           SOURCE_ID,           sourceId,          SourceId,          int32_t)              \
-    X(event_type,          EVENT_TYPE,          eventType,         EventType,         EventType)            \
-    X(rand_counter,        RAND_COUNTER,        randCounter,       RandCounter,       RandCounter)
+    X(optical_path_length,    OPTICAL_PATH_LENGTH,    opticalPathLength,   OpticalPathLength,   double)               \
+    X(energy,                 ENERGY,                 energy,              Energy,              double)               \
+    X(order,                  ORDER,                  order,               Order,               int32_t)              \
+    X(object_id,              OBJECT_ID,              objectId,            ObjectId,            int32_t)              \
+    X(source_id,              SOURCE_ID,              sourceId,            SourceId,            int32_t)              \
+    X(event_type,             EVENT_TYPE,             eventType,           EventType,           EventType)            \
+    X(rand_counter,           RAND_COUNTER,           randCounter,         RandCounter,         RandCounter)
 // clang-format on
 
 enum class RayAttr {
@@ -274,7 +278,7 @@ using Behavior = std::variant<DetectorBehavior, ApertureBehavior, SlitBehavior, 
 // elements
 //////////////////////////////////////////////////////////////
 
-struct Element {
+struct SurfaceElement {
     // general object properties
     glm::dmat4 globalTransform;
 
@@ -289,13 +293,7 @@ struct Element {
 // source building blocks
 //////////////////////////////////////////////////////////////
 
-struct DiscreteUniformDistribution {
-    double center;
-    double width;
-    int count;
-};
-
-struct WhiteNoiseDistribution {
+struct UniformDistribution {
     double center;
     double width;
 };
@@ -305,81 +303,106 @@ struct GaussianDistribution {
     double standardDeviation;
 };
 
-struct BakedDistribution {
+struct ValuesDistribution {
     std::vector<double> values;
-
-    // TODO: should we make a separate class WeightedBakedDistribution containing a single vector, thus eliminating
-    // invariant of same array size?
-    std::optional<std::vector<double>> weights;  // has to have the same size as values if provided
-
-    // TODO: do we already have this implemented in the core? if not, remove it
-    // bool smooth = false; // linear interpolation between values if true, otherwise nearest neighbor
+    std::optional<std::vector<double>> weights; // if provided, must be same size as values and sum to 1.0; in case of ProductSource, the ray intensity is multiplied by the weight of the selected value.
+    bool continuous; // TODO
 };
 
-using Distribution = std::variant<double, DiscreteUniformDistribution, WhiteNoiseDistribution, GaussianDistribution, BakedDistribution>;
+using Distribution = std::variant<double, UniformDistribution, GaussianDistribution, ValuesDistribution>;
+using ProductDistribution = std::variant<double, ValuesDistribution>;
 
-// one distribution per axis, ordered like the model1 aliases that mirror these
-using Distribution2 = std::array<Distribution, 2>;  // (horizontal, vertical)
-using Distribution3 = std::array<Distribution, 3>;  // (horizontal, vertical, depth)
+inline bool isFixed(const Distribution& dist) {
+    return std::visit(overload{
+                          [](double) { return true; },
+                          [](const UniformDistribution& d) { return d.width == 0; },
+                          [](const GaussianDistribution& d) { return d.standardDeviation == 0; },
+                          [](const ValuesDistribution& d) {
+                              return std::all_of(d.values.begin(), d.values.end(), [&](double v) { return v == d.values.front(); });
+                          },
+                      },
+                      dist);
+}
+
+inline bool isFixed(const ProductDistribution& dist) {
+    return std::visit(overload{
+                          [](double) { return true; },
+                          [](const ValuesDistribution& d) {
+                              return std::all_of(d.values.begin(), d.values.end(), [&](double v) { return v == d.values.front(); });
+                          },
+                      },
+                      dist);
+}
+
+template <typename D>
+bool isCoherent(const std::array<D, 3>& origin, const std::array<D, 2>& angle, const D& energy) {
+    const bool transverseOriginFixed = isFixed(origin[0]) && isFixed(origin[1]);
+    const bool angleFixed            = isFixed(angle[0]) && isFixed(angle[1]);
+    return (transverseOriginFixed || angleFixed) && isFixed(origin[2]) && isFixed(energy);
+}
 
 //////////////////////////////////////////////////////////////
 // sources
 //////////////////////////////////////////////////////////////
 
+// what we actuall need:
+// easiely accessible point source
+// random sampling -> PointSource
+// uniform sampling -> ProductSource
+// plane wave
+// spherical wave
+
 struct PointSource {
-    // general object properties
     glm::dmat4 globalTransform;
 
-    // general source properties
     int numRays;
-
-    // specific source properties
-    Distribution3 rayOrigin;
-    Distribution2 rayAngle;
-    Distribution photonEnergy;
+    double rayOffset;
+    std::array<Distribution, 3> rayOrigin;
+    std::array<Distribution, 2> rayAngle;
+    Distribution rayEnergy;
     LocalElectricField polarization;
+
+    bool isCoherent() const {
+        return model0::isCoherent(rayOrigin, rayAngle, rayEnergy);
+    }
 };
 
-struct MatrixSource {
-    // general object properties
+struct ProductSource {
     glm::dmat4 globalTransform;
 
-    // general source properties
-    int numRays;
-
-    // specific source properties
-    double width;
-    double height;
-    double horizontalDivergence;
-    double verticalDivergence;
-    Distribution photonEnergy;
+    int numRaysPerCombination;
+    double rayOffset;
+    std::array<ProductDistribution, 3> rayOrigin;
+    std::array<ProductDistribution, 2> rayAngle;
+    ProductDistribution rayEnergy;
     LocalElectricField polarization;
-};
 
-struct CircleSource {
-    // general object properties
-    glm::dmat4 globalTransform;
+    int numRays() const {
+        auto count = [](const ProductDistribution& dist) -> int {
+            return std::visit(overload{
+                [&](const double&) { return 1; },
+                [&](const ValuesDistribution& d) { return static_cast<int>(d.values.size()); },
+            }, dist);
+        };
 
-    // general source properties
-    int numRays;
+        int n = numRaysPerCombination;
+        for (const auto& dist : rayOrigin) n *= count(dist);
+        for (const auto& dist : rayAngle) n *= count(dist);
+        n *= count(rayEnergy);
+        return n;
+    }
 
-    // specific source properties
-    double circleRadius;
-    double divergence;
-    Distribution photonEnergy;
-    LocalElectricField polarization;
+    bool isCoherent() const {
+        return model0::isCoherent(rayOrigin, rayAngle, rayEnergy);
+    }
 };
 
 enum class UndulatorSigmaType { Standard, Accurate };
 
 struct SimpleUndulatorSource {
-    // general object properties
     glm::dmat4 globalTransform;
 
-    // general source properties
     int numRays;
-
-    // specific source properties
     UndulatorSigmaType undulatorSigmaType;
     double undulatorLength;
     double electronSigmaX;
@@ -387,55 +410,36 @@ struct SimpleUndulatorSource {
     double electronSigmaY;
     double electronSigmaYs;
     double depth;
-    Distribution photonEnergy;
-    LocalElectricField polarization;
-};
-
-struct PixelSource {
-    // general object properties
-    glm::dmat4 globalTransform;
-
-    // general source properties
-    int numRays;
-
-    // specific source properties
-    double width;
-    double height;
-    double depth;
-    double horizontalDivergence;
-    double verticalDivergence;
-    Distribution photonEnergy;
+    double photonEnergy;
     LocalElectricField polarization;
 };
 
 enum class ElectronEnergyOrientation { Clockwise, Counterclockwise };
 
 struct DipoleSource {
-    // general object properties
     glm::dmat4 globalTransform;
 
-    // general source properties
     int numRays;
-
-    // specific source properties
     double bendingRadius;
     ElectronEnergyOrientation electronEnergyOrientation;
     double width;
     double height;
     double electronEnergy;
     double criticalEnergy;
-    Distribution photonEnergy;
+    double photonEnergy;
     double verticalElectronBeamDivergence;
     double energySpread;
     double horizontalDivergence;
 };
 
+// TODO:
+// struct FieldSource {
+// };
+
 // TODO: maybe we dont want to support this, yet
 // struct InputSource {
-//     // general object properties
 //     glm::dmat4 globalTransform;
 //
-//     // specific source properties
 //     Rays rays;
 //     std::optional<Distribution3> rayOrigin;
 //     std::optional<Distribution3> rayAangle;
@@ -447,15 +451,23 @@ struct DipoleSource {
 // beamline
 //////////////////////////////////////////////////////////////
 
-using Object = std::variant<
-    // elements
-    Element,
-    // sources
-    PointSource, MatrixSource, CircleSource, SimpleUndulatorSource, PixelSource, DipoleSource>;
+using Element = std::variant<SurfaceElement>;
+using Source = std::variant<PointSource, ProductSource, SimpleUndulatorSource, DipoleSource>;
+using Object = variant_cat_t<Element, Source>;
+
+template <typename T, typename ...Ts>
+constexpr bool variant_contains_type(std::variant<Ts...>) {
+    return (std::is_same_v<T, Ts> || ...);
+}
 
 template <typename T>
 constexpr bool isElement() {
-    return std::is_same_v<T, Element>;
+    return variant_contains_type<T>(std::declval<Element>());
+}
+
+template <typename T>
+constexpr bool isSource() {
+    return variant_contains_type<T>(std::declval<Source>());
 }
 
 constexpr bool isElement(const Object& object) {
@@ -463,7 +475,7 @@ constexpr bool isElement(const Object& object) {
 }
 
 constexpr bool isSource(const Object& object) {
-    return !isElement(object);
+    return std::visit([]<typename T>(const T&) { return isSource<std::decay_t<T>>(); }, object);
 }
 
 struct Beamline {
