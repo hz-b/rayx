@@ -22,6 +22,16 @@ using Area = rayx::Area;
 using LimitedArea = rayx::LimitedArea;
 using DiffractiveArea = rayx::DiffractiveArea;
 
+//TODO: Curvature
+
+using SlopeError = rayx::SlopeError;
+
+struct ElementGeometry {
+    Area area;
+    Curvature curvature;
+    SlopeError slopeError;
+};
+
 struct CoatingLayer {
     int material;
     double thickness;
@@ -52,27 +62,61 @@ using CrystalBehavior = rayx::CrystalBehavior;
 
 using Behavior = std::variant<DetectorBehavior, ApertureBehavior, SlitBehavior, FoilBehavior, MirrorBehavior, GratingBehavior, RzpBehavior, CrystalBehavior>;
 
-struct ElementGeometry {
-    Area area;
-    Curvature curvature;
-    SlopeError slopeError;
+// struct Beamline {
+//     Transform* transforms;
+//     ElementGeometry* elementGeometries;
+//     Behavior* elementBehaviors;
+//     int* elementObjectIds;
+//     Source* sources;
+//     int numObjects;
+//     int numElements;
+//     int numSources;
+//     int* materialIndices;
+//     double* materialTable;
+//     bool* objectRecordMask;
+//     RayAttrMask rayAttrRecordMask;
+//     int maxEvents;
+// };
+
+
+
+using UniformDistribution = rayx::UniformDistribution;
+using GaussianDistribution = rayx::GaussianDistribution;
+
+struct ValuesDistribution {
+    double* __restrict prefixWeights;
+    double* __restrict values;
+    double weightSum;
+    int size;
 };
 
-struct Beamline {
-    Transform* transforms;
-    ElementGeometry* elementGeometries;
-    Behavior* elementBehaviors;
-    int* elementObjectIds;
-    Source* sources;
-    int numObjects;
-    int numElements;
-    int numSources;
-    int* materialIndices;
-    double* materialTable;
-    bool* objectRecordMask;
-    RayAttrMask rayAttrRecordMask;
-    int maxEvents;
+using Distribution = std::variant<double, UniformDistribution, GaussianDistribution, ValuesDistribution>;
+using ProductDistribution = std::variant<double, ValuesDistribution>;
+
+struct PointSource {
+    int numRays;
+    double rayOffset;
+    std::array<Distribution, 3> rayOrigin;
+    std::array<Distribution, 2> rayAngle;
+    Distribution photonEnergy;
+    LocalElectricField polarization;
 };
+
+struct ProductSource {
+    int numRaysPerCombination;
+    double rayOffset;
+    std::array<ProductDistribution, 3> rayOrigin;
+    std::array<ProductDistribution, 2> rayAngle;
+    ProductDistribution photonEnergy;
+    LocalElectricField polarization;
+};
+
+using SimpleUndulatorSource = rayx::SimpleUndulatorSource;
+using DipoleSource = rayx::DipoleSource;
+
+using Source = std::variant<PointSource, ProductSource, SimpleUndulatorSource, DipoleSource>;
+
+
 
 template <typename Acc>
 struct BeamlineResources {
@@ -98,7 +142,7 @@ struct Bufs {
 };
 
 template <typename Queue, typename Acc>
-MirrorBehavior toElementBehavior(Queue& q, Bufs& bufs, const rayx::MirrorBehavior& behavior) {
+MirrorBehavior behaviorToDevice(Queue& q, Bufs<Acc>& bufs, const rayx::MirrorBehavior& behavior) {
     auto coating = alpaka::allocAsyncBufIfSupported<CoatingLayer, int32_t>(q, behavior.coating.size());
     bufs.coatings.push_back(coating);
 
@@ -114,7 +158,7 @@ MirrorBehavior toElementBehavior(Queue& q, Bufs& bufs, const rayx::MirrorBehavio
 }
 
 template <typename Queue, typename Acc>
-FoilBehavior toElementBehavior(Queue& q, Bufs& bufs, const rayx::FoilBehavior& behavior) {
+FoilBehavior behaviorToDevice(Queue& q, Bufs<Acc>& bufs, const rayx::FoilBehavior& behavior) {
     auto coating = alpaka::allocAsyncBufIfSupported<CoatingLayer, int32_t>(q, behavior.coating.size());
     bufs.coatings.push_back(coating);
 
@@ -132,12 +176,98 @@ FoilBehavior toElementBehavior(Queue& q, Bufs& bufs, const rayx::FoilBehavior& b
 }
 
 template <typename Queue, typename Acc, typename T>
-Behavior toElementBehavior(Queue& q, Bufs<Acc>& bufs, const T& behavior) {
+Behavior behaviorToDevice(Queue& q, Bufs<Acc>& bufs, const T& behavior) {
     return behavior;
 }
 
+template <typename R, typename Queue, typename Acc>
+R distributionToDevice(Queue& q, Bufs<Acc>& bufs, const rayx::ValuesDistribution& dist) {
+    const auto size = static_cast<int>(dist.values.size());
+
+    std::vector<double> prefixWeights(dist.values.size());
+
+    if (dist.weights)
+        std::inclusive_scan(dist.weights.begin(), dist.weights.end(), prefixWeights.begin());
+    else
+        std::iota(prefixWeights.begin(), prefixWeights.end(), 1.0);
+
+    // alloc device buffers and transfer data
+    const auto index = energyDistributionListIndex++;
+    auto d_prefixWeights = alpaka::allocAsyncBufIfSupported<double, int32_t>(q, size);
+    auto d_values = alpaka::allocAsyncBufIfSupported<double, int32_t>(q, size);
+    bufs.d_valuesDistributionPrefixWeights.push_back(d_prefixWeights);
+    bufs.d_valuesDistributionValues.push_back(d_values);
+    alpaka::memcpy(q, d_prefixWeights, alpaka::createView(devHost, prefixWeights, size));
+    alpaka::memcpy(q, d_values, alpaka::createView(devHost, dist.values, size));
+
+    return ValuesDistribution{
+        .prefixWeights = alpaka::getPtrNative(d_prefixWeights),
+        .energies      = alpaka::getPtrNative(d_values),
+        .weightSum     = prefixWeights.back(),
+        .size          = size,
+    };
+}
+
+template <typename R, typename Queue, typename Acc, typename T>
+R distributionToDevice(Queue& q, Bufs<Acc>& bufs, const T& distribution) {
+    return distribution;
+}
+
 template <typename Queue, typename Acc>
-BeamlineResources<Acc> toDevice(Queue& q, const rayx::Beamline& beamline) {
+Distribution distributionToDevice(Queue& q, Bufs<Acc>& bufs, const rayx::Distribution& dist) {
+    return std::visit([&](const auto& d) { return distributionToDevice<Distribution>(q, bufs, d); }, dist);
+}
+
+template <typename Queue, typename Acc>
+ProductDistribution distributionToDevice(Queue& q, Bufs<Acc>& bufs, const rayx::ProductDistribution& dist) {
+    return std::visit([&](const auto& d) { return distributionToDevice<ProductDistribution>(q, bufs, d); }, dist);
+}
+
+template <typename Queue, typename Acc>
+Source sourceToDevice(Queue& q, Bufs<Acc>& bufs, const rayx::PointSource& source) {
+    return PointSource{
+        .numRays = source.numRays,
+        .rayOffset = source.rayOffset,
+        .rayOrigin = {
+            distributionToDevice<Distribution>(q, bufs, source.rayOrigin[0]),
+            distributionToDevice(q, bufs, source.rayOrigin[1]),
+            distributionToDevice(q, bufs, source.rayOrigin[2]),
+        },
+        .rayAngle = {
+            distributionToDevice(q, bufs, source.rayAngle[0]),
+            distributionToDevice(q, bufs, source.rayAngle[1]),
+        },
+        .rayEnergy = distributionToDevice(q, bufs, source.rayEnergy),
+        .polarization = source.polarization,
+    };
+}
+
+template <typename Queue, typename Acc>
+Source sourceToDevice(Queue& q, Bufs<Acc>& bufs, const rayx::ProductSource& source) {
+    return ProductSource{
+        .numRaysPerCombination = source.numRaysPerCombination,
+        .rayOffset = source.rayOffset,
+        .rayOrigin = {
+            distributionToDevice<ProductDistribution>(q, bufs, source.rayOrigin[0]),
+            distributionToDevice(q, bufs, source.rayOrigin[1]),
+            distributionToDevice(q, bufs, source.rayOrigin[2]),
+        },
+        .rayAngle = {
+            distributionToDevice(q, bufs, source.rayAngle[0]),
+            distributionToDevice(q, bufs, source.rayAngle[1]),
+        },
+        .rayEnergy = distributionToDevice(q, bufs, source.rayEnergy),
+        .polarization = source.polarization,
+    };
+}
+
+template <typename Queue, typename Acc, typename T>
+Source sourceToDevice(Queue& q, Bufs<Acc>& bufs, const T& source) {
+    return source;
+}
+
+template <typename Queue, typename Acc>
+BeamlineResources<Acc> beamlineToDevice(Queue& q, const rayx::Beamline& beamline) {
     Bufs<Acc> bufs;
 
 
@@ -160,13 +290,14 @@ BeamlineResources<Acc> toDevice(Queue& q, const rayx::Beamline& beamline) {
 
 
 
-    auto objectToElement = [](const Object& object) -> rayx::Element {
+    // TODO: element is now a variant. we need to unwrap SurfaceElement
+    auto toElement = [](const Object& object) -> rayx::Element {
         return std::get<rayx::Element>(object);
     };
 
     auto beamlineElements = std::views::all(beamline.objects)
         | std::views::filter(isElement)
-        | std::views::transform(objectToElement);
+        | std::views::transform(toElement);
 
     auto toElementGeometry = [](const rayx::Element& element) -> ElementGeometry {
         return ElementGeometry{
@@ -177,7 +308,7 @@ BeamlineResources<Acc> toDevice(Queue& q, const rayx::Beamline& beamline) {
     };
 
     auto toElementBehavior = [&q, &bufs](const rayx::Element& element) -> Behavior {
-        return std::visit([&](const auto& behavior) { return toElementBehavior(q, bufs, behavior); }, element.behavior);
+        return std::visit([&](const auto& behavior) { return behaviorToDevice(q, bufs, behavior); }, element.behavior);
     };
 
     auto h_elementGeometries = beamlineElements | std::views::transform(toElementGeometry) | std::ranges::to<std::vector>();
@@ -198,6 +329,24 @@ BeamlineResources<Acc> toDevice(Queue& q, const rayx::Beamline& beamline) {
 
 
 
+    auto toSource = [](const Object& object) -> rayx::Source {
+        return std::get<rayx::Source>(object);
+    };
+
+    auto beamlineSources = std::views::all(beamline.objects)
+        | std::views::filter(isSource)
+        | std::views::transform(toSource);
+
+    auto toSource2 = [&q, &bufs](const rayx::Source& source) -> Source {
+        return std::visit([&](const auto& src) { return sourceToDevice(q, bufs, src); }, source);
+    };
+
+    auto h_beamlineSources = beamlineSources | std::views::transform(toSource2) | std::ranges::to<std::vector>();
+    auto d_source = alpaka::allocAsyncBufIfSupported<Source, int32_t>(q, h_beamlineSources.size());
+    alpaka::memcpy(q, d_sources, alpaka::createView(devHost, h_beamlineSources, h_beamlineSources.size()));
+
+
+
     return BeamlineResources {
         .transforms = d_transforms,
         .numObjects = static_cast<int>(beamline.objects.size()),
@@ -205,6 +354,9 @@ BeamlineResources<Acc> toDevice(Queue& q, const rayx::Beamline& beamline) {
         .elementBehaviors = d_elementBehaviors,
         .elementObjectIds = d_elementObjectIds,
         .numElements = static_cast<int>(h_elementGeometries.size()),
+        .sources = d_sources,
+        .sourceObjectIds = d_sourceObjectIds,
+        .numSources = static_cast<int>(h_beamlineSources.size()),
         .coatingLayers = bufs.coatings,
     };
 }
