@@ -10,11 +10,44 @@
 #include <string_view>
 #include <variant>
 #include <vector>
+#include <algorithm>
+#include <type_traits>
 
 #include "Core.h"
 
 namespace {
 template<class... Ts> struct overload : Ts... { using Ts::operator()...; };
+
+template <typename ...Ts>
+struct variant_cat;
+
+template <typename ...Ts>
+struct variant_cat<std::variant<Ts...>> {
+    using type = std::variant<Ts...>;
+};
+
+template <typename ...Ts, typename ...Us>
+struct variant_cat<std::variant<Ts...>, std::variant<Us...>> {
+    using type = std::variant<Ts..., Us...>;
+};
+
+template <typename ...Ts, typename ...Us, typename ...Vars>
+struct variant_cat<std::variant<Ts...>, std::variant<Us...>, Vars...> {
+    using type = typename variant_cat<std::variant<Ts..., Us...>, Vars...>::type;
+};
+
+template <typename ...Vars>
+using variant_cat_t = typename variant_cat<Vars...>::type;
+
+template <typename T, typename Variant>
+struct variant_contains;
+
+template <typename T, typename ...Ts>
+struct variant_contains<T, std::variant<Ts...>> : std::disjunction<std::is_same<T, Ts>...> {};
+
+template <typename T, typename ...Ts>
+inline constexpr bool variant_contains_v = variant_contains<T, std::variant<Ts...>>::value;
+
 }  // unnamed namespace
 
 namespace rayx::model0 {
@@ -50,23 +83,24 @@ enum class EventType {
 // clang-format off
 //    snake                upper_snake          camel              pascal             type
 #define RAYX_RAY_ATTRS(X)                                                                                             \
-    X(path_id,                PATH_ID,                pathId,              PathId,              uint64_t)             \
-    X(path_event_id,          PATH_EVENT_ID,          pathEventId,         PathEventId,         uint32_t)             \
-    X(position_x,             POSITION_X,             positionX,           PositionX,           double)               \
-    X(position_y,             POSITION_Y,             positionY,           PositionY,           double)               \
-    X(position_z,             POSITION_Z,             positionZ,           PositionZ,           double)               \
-    X(direction_x,            DIRECTION_X,            directionX,          DirectionX,          double)               \
-    X(direction_y,            DIRECTION_Y,            directionY,          DirectionY,          double)               \
-    X(direction_z,            DIRECTION_Z,            directionZ,          DirectionZ,          double)               \
-    X(local_electric_field_x, LOCAL_ELECTRIC_FIELD_X, localElectricFieldX, LocalElectricFieldX, std::complex<double>) \
-    X(local_electric_field_y, LOCAL_ELECTRIC_FIELD_Y, localElectricFieldY, LocalElectricFieldY, std::complex<double>) \
-    X(optical_path_length,    OPTICAL_PATH_LENGTH,    opticalPathLength,   OpticalPathLength,   double)               \
-    X(energy,                 ENERGY,                 energy,              Energy,              double)               \
-    X(order,                  ORDER,                  order,               Order,               int32_t)              \
-    X(object_id,              OBJECT_ID,              objectId,            ObjectId,            int32_t)              \
-    X(source_id,              SOURCE_ID,              sourceId,            SourceId,            int32_t)              \
-    X(event_type,             EVENT_TYPE,             eventType,           EventType,           EventType)            \
-    X(rand_counter,           RAND_COUNTER,           randCounter,         RandCounter,         RandCounter)
+    X(path_id,             PATH_ID,             pathId,            PathId,            uint64_t)             \
+    X(path_event_id,       PATH_EVENT_ID,       pathEventId,       PathEventId,       uint32_t)             \
+    X(position_x,          POSITION_X,          positionX,         PositionX,         double)               \
+    X(position_y,          POSITION_Y,          positionY,         PositionY,         double)               \
+    X(position_z,          POSITION_Z,          positionZ,         PositionZ,         double)               \
+    X(direction_x,         DIRECTION_X,         directionX,        DirectionX,        double)               \
+    X(direction_y,         DIRECTION_Y,         directionY,        DirectionY,        double)               \
+    X(direction_z,         DIRECTION_Z,         directionZ,        DirectionZ,        double)               \
+    X(electric_field_x,    ELECTRIC_FIELD_X,    electricFieldX,    ElectricFieldX,    std::complex<double>) \
+    X(electric_field_y,    ELECTRIC_FIELD_Y,    electricFieldY,    ElectricFieldY,    std::complex<double>) \
+    X(electric_field_z,    ELECTRIC_FIELD_Z,    electricFieldZ,    ElectricFieldZ,    std::complex<double>) \
+    X(optical_path_length, OPTICAL_PATH_LENGTH, opticalPathLength, OpticalPathLength, double)               \
+    X(energy,              ENERGY,              energy,            Energy,            double)               \
+    X(order,               ORDER,               order,             Order,             int32_t)              \
+    X(object_id,           OBJECT_ID,           objectId,          ObjectId,          int32_t)              \
+    X(source_id,           SOURCE_ID,           sourceId,          SourceId,          int32_t)              \
+    X(event_type,          EVENT_TYPE,          eventType,         EventType,         EventType)            \
+    X(rand_counter,        RAND_COUNTER,        randCounter,       RandCounter,       RandCounter)
 // clang-format on
 
 enum class RayAttr {
@@ -91,7 +125,7 @@ enum class RayAttrMask : uint32_t {
 #undef X
         Position  = PositionX | PositionY | PositionZ,
     Direction     = DirectionX | DirectionY | DirectionZ,
-    LocalElectricField = LocalElectricFieldX | LocalElectricFieldY,
+    ElectricField = ElectricFieldX | ElectricFieldY | ElectricFieldZ,
     Empty         = 0,
     All           = (1u << static_cast<uint32_t>(RayAttr::Count)) - 1,
 };
@@ -455,19 +489,14 @@ using Element = std::variant<SurfaceElement>;
 using Source = std::variant<PointSource, ProductSource, SimpleUndulatorSource, DipoleSource>;
 using Object = variant_cat_t<Element, Source>;
 
-template <typename T, typename ...Ts>
-constexpr bool variant_contains_type(std::variant<Ts...>) {
-    return (std::is_same_v<T, Ts> || ...);
-}
-
 template <typename T>
 constexpr bool isElement() {
-    return variant_contains_type<T>(std::declval<Element>());
+    return variant_contains_v<T, Element>;
 }
 
 template <typename T>
 constexpr bool isSource() {
-    return variant_contains_type<T>(std::declval<Source>());
+    return variant_contains_v<T, Source>;
 }
 
 constexpr bool isElement(const Object& object) {
