@@ -47,4 +47,14 @@ struct variant_contains<T, std::variant<Ts...>> : std::disjunction<std::is_same<
 template <typename T, typename ...Ts>
 inline constexpr bool variant_contains_v = variant_contains<T, std::variant<Ts...>>::value;
 
+
+
+std::string to_lower(std::string s) {
+    // TODO: this only supports ASCII characters, we should use a proper unicode library to support UTF-8 characters.
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
+    return s;
+}
+
 }

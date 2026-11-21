@@ -1,8 +1,8 @@
 #pragma once
 
 /*
- *  rules:
- *  - alias ir until it diverges
+ * rules:
+ * - alias ir until it diverges
  */
 
 #include <array>
@@ -159,7 +159,6 @@ using Behavior = std::variant<DetectorBehavior, ApertureBehavior, SlitBehavior, 
 
 struct SurfaceElement {
     glm::dmat4 globalTransform;
-
     Area area;
     Curvature curvature;
     SlopeError slopeError;
@@ -279,6 +278,14 @@ constexpr bool isElement(const Object& object) {
     return std::visit([]<typename T>(const T&) { return isElement<std::decay_t<T>>(); }, object);
 }
 
+constexpr bool isSurfaceElement(const Element& element) {
+    return std::holds_alternative<SurfaceElement>(element);
+}
+
+constexpr bool isSurfaceElement(const Object& Object) {
+    return std::holds_alternative<SurfaceElement>(object);
+}
+
 constexpr bool isSource(const Object& object) {
     return std::visit([]<typename T>(const T&) { return isSource<std::decay_t<T>>(); }, object);
 }
@@ -291,13 +298,7 @@ struct Beamline {
 // materials
 //////////////////////////////////////////////////////////////
 
-struct MaterialSetEntry {
-    std::vector<double> energies;
-    std::vector<std::complex<double>> refractiveIndices; // must be same size as energies
-
-    double minEnergy() const { return energies.front(); }
-    double maxEnergy() const { return energies.back(); }
-};
+using MaterialSetEntry = ir::MaterialSetEntry;
 
 class MaterialSet {
     MaterialSet(std::function<bool(std::string_view)> hasMaterial,
@@ -369,8 +370,9 @@ enum class BuiltinMaterialSetTag {
     Nff,
 };
 
-MaterialSet createMaterialSet(BuiltinMaterialSetTag tag) {
+std::shared_ptr<MaterialSet> getBuiltinMaterialSet(BuiltinMaterialSetTag tag) {
     // TODO: implement material set loading for each built-in type
+    // TODO: builtin material sets must be singletons
 }
 
 //////////////////////////////////////////////////////////////
@@ -380,7 +382,6 @@ MaterialSet createMaterialSet(BuiltinMaterialSetTag tag) {
 using TraceModeSequential = ir::TraceModeSequential;
 using TraceModeNonSequential = ir::TraceModeNonSequential;
 using TraceMode = ir::TraceMode;
-using MaterialSetArg = std::variant<BuiltinMaterialSetTag, std::shared_ptr<MaterialSet>>;
 
 struct TraceParams {
     uint64_t seed;
@@ -392,7 +393,7 @@ struct TraceParams {
     /// material sets to use for refractive index lookups.
     /// refractive index lookups will be performed in the order of the material sets specified here.
     /// must not be empty.
-    std::vector<MaterialSetArg> materialSets = { BuiltinMaterialSetTag::Palik };
+    std::vector<std::shared_ptr<MaterialSet>> materialSets = { getBuiltinMaterialSet(BuiltinMaterialSetTag::Palik) };
 };
 
 }

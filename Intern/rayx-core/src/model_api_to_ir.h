@@ -1,5 +1,10 @@
 #pragma once
 
+/*
+ *  what goes here:
+ *  - lowering
+ */
+
 #include "model_api.h"
 #include "model_ir.h"
 
@@ -14,8 +19,8 @@ public:
     Context& operator=(const Context&) = delete;
     Context& operator=(Context&&) = default;
 
-    std::vector<std::string> materials() const {
-        return m_materials;
+    std::vector<std::string> releaseMaterials() {
+        return std::move(m_materials);
     }
 
     int registerMaterial(std::string_view material) {
@@ -372,26 +377,12 @@ ir::Object toIr(Context& ctx, const api::Object& object) {
     return std::visit([&](const auto& o) { return toIr(ctx, o); }, object);
 }
 
-ir::BakedMaterialSet toIr(Context&, const api::MaterialSetEntry& entry) {
-    return ir::MaterialSetEntry{
-        .energies = entry.energies,
-        .refractiveIndices = entry.refractiveIndices,
-    };
-}
-
-ir::BakedMaterialSet bakeMaterialSet(BuiltinMaterialSetCache& cache, std::span<MaterialSet> materialSets, std::vector<std::string_view> materials);
-
-ir::Beamline toIr(MaterialCache materialCache, const std::vector<MaterialSet>& materialSets, const api::Beamline& beamline) {
-    Context ctx;
-    auto object = beamline.objects
-        | std::views::transform([&](const auto& object) { return toIr(ctx, object}; )
-        | std::ranges::to<std::vector>();
-
-    auto materials = materialCache.bakeMaterialSet(materialSets, ctx.materials);
+ir::Beamline toIr(Context& ctx, const api::Beamline& beamline) {
+    auto objects = beamline.objects
+        | std::views::transform([&](const auto& object) { return toIr(ctx, object}; );
 
     return ir::Beamline{
         .objects = std::move(object),
-        .materials = std::move(materials),
     };
 }
 
@@ -399,10 +390,56 @@ ir::Beamline toIr(MaterialCache materialCache, const std::vector<MaterialSet>& m
 // materials
 //////////////////////////////////////////////////////////////
 
-BakedMaterialSet toIr(Context&, const api::MaterialSetEntry& entry) {
-    return ir::BakedMaterialSetEntry{
-        .energies = entry.energies,
-        .refractiveIndices = entry.refractiveIndices,
+void bakeMaterialSetEntry(ir::MaterialSetEntry& dst, const api::MaterialSetEntry& src) {
+    if (dst.energies.empty()) { dst = {src.energies, src.refractiveIndices}; return; }
+
+    const double lo = dst.energies.front(), hi = dst.energies.back();
+    // TODO: allowing gaps will result in nasty interpolation, but should we throw here?
+    if (src.energies.back() < lo || src.energies.front() > hi) throw std::runtime_error("gap between material sets");
+
+    const auto below = std::lower_bound(src.energies.begin(), src.energies.end(), lo) - src.energies.begin();  // [0, below): < lo
+    const auto above = std::upper_bound(src.energies.begin(), src.energies.end(), hi) - src.energies.begin();  // [above, end): > hi
+
+    dst.energies.insert(dst.energies.begin(), src.energies.begin(), src.energies.begin() + below);
+    dst.refractiveIndices.insert(dst.refractiveIndices.begin(), src.refractiveIndices.begin(), src.refractiveIndices.begin() + below);
+    dst.energies.insert(dst.energies.end(), src.energies.begin() + above, src.energies.end());
+    dst.refractiveIndices.insert(dst.refractiveIndices.end(), src.refractiveIndices.begin() + above, src.refractiveIndices.end());
+}
+
+ir::BakedMaterialSet toIr(Context ctx, const std::vector<std::shared_ptr<api::MaterialSet>>& materialSets) {
+    const auto usedMaterials = ctx.releaseMaterials();
+    auto bakedMaterialSetEntries = std::vector<ir::MaterialSetEntry>(usedMaterials.size());
+    std::vector<std::string> notFoundMaterials;
+
+    for (int i = 0; i < usedMaterials.size(); ++i) {
+        const auto materialName = usedMaterials[i];
+        bool found = false;
+
+        for (const auto& materialSet : materialSets) {
+            if (materialSet->hasMaterial(materialName)) {
+                auto& bakedMaterialSetEntry = bakedMaterialSetEntries[i];
+                const auto& materialSetEntry = materialSet->getMaterial(materialName);
+                bakeMaterialSetEntry(bakedMaterialSet, materialSetEntry);
+                found = true;
+            }
+        }
+
+        if (!found) notFoundMaterials.push_back(materialName);
+    }
+
+    // TODO: what should we do here? throw?
+    if (!notFoundMaterials.empty()) {
+        std::string errorMessage = "The following materials were not found in any of the provided material sets: ";
+        for (const auto& material : notFoundMaterials) {
+            errorMessage += material + ", ";
+        }
+        errorMessage.pop_back(); // Remove the last comma
+        errorMessage.pop_back(); // Remove the last space
+        throw std::runtime_error(errorMessage);
+    }
+
+    return ir::BakedMaterialSet{
+        .entries = std::move(bakedMaterialSetEntries),
     };
 }
 
@@ -410,6 +447,17 @@ BakedMaterialSet toIr(Context&, const api::MaterialSetEntry& entry) {
 // tacing
 //////////////////////////////////////////////////////////////
 
+ir::TraceParams toIr(Context& ctx, const api::Beamline& apiBeamline, const api::TraceParams& apiParams) {
+    auto irBeamline = toIr(ctx, apiBeamline);
+    auto irMaterialSet = toIr(std::move(ctx), params.materialSets);
 
-
+    return ir::TraceParams{
+        .seed = params.seed,
+        .traceMode = params.traceMode,
+        .objectRecordMask = params.objectRecordMask,
+        .attrRecordMask = params.attrRecordMask,
+        .maxBatchSize = params.maxBatchSize,
+        .beamline = std::move(irBeamline),
+        .bakedMaterialSet = std::move(irMaterialSet),
+    };
 }

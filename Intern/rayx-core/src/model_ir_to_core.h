@@ -1,8 +1,9 @@
 #pragma once
 
 /*
- *  rules:
- *  - alias ir until it diverges
+ *  what goes here:
+ *  - reorganize the model to suit tracing
+ *  - upload the model to the device
  */
 
 #include "model_ir.h"
@@ -162,23 +163,26 @@ core::Source toCore(Ctx& ctx, const ir::Source& source) {
 // beamline
 //////////////////////////////////////////////////////////////
 
+core::Transform toCore(const ir::Transform& transform) {
+    return Transform{
+        .in = glm::inverse(transform.in),
+        .out = transform.out,
+    };
+}
+
 template <typename Queue, typename Dev, typename Acc = alpaka::Acc<Dev>>
 core::Beamline<Acc> toCore(Queue q, Dev& dev const ir::Beamline& beamline) {
     auto ctx = Context<Queue, Acc>{q};
 
 
 
-    auto objectToGlobalTransform = [](const Object& object) -> glm::dmat4 {
-        return std::visit([](const auto& obj) { return obj.globalTransform; }, object);
-    };
-
-    auto globalTransformToTransform = [](const glm::dmat4& mat) -> Transform {
-        return Transform{.in = glm::inverse(mat), .out = mat};
+    auto toIrTransform = [](const ir::Object& object) -> glm::dmat4 {
+        return std::visit([](const auto& o) { return o.globalTransform; }, object);
     };
 
     auto globalTransforms = std::views::all(beamline.objects)
-        | std::views::transform(objectToGlobalTransform)
-        | std::views::transform(globalTransformToTransform)
+        | std::views::transform(toIrTransform)
+        | std::views::transform(toCore)
         | std::ranges::to<std::vector>();
 
     auto d_transforms = alpaka::allocAsyncBufIfSupported<Transform, int32_t>(q, globalTransforms.size());
@@ -186,54 +190,59 @@ core::Beamline<Acc> toCore(Queue q, Dev& dev const ir::Beamline& beamline) {
 
 
 
-    // TODO: element is now a variant. we need to unwrap SurfaceElement
-    auto toElement = [](const Object& object) -> model0::Element {
-        return std::get<model0::Element>(object);
+    auto toIrSurfaceElement = [&](const ir::Object& object) -> const ir::SurfaceElement& {
+        return std::visit([](const auto& e) -> const ir::SurfaceElement& {
+            return e;
+        }, object);
     };
 
-    auto beamlineElements = std::views::all(beamline.objects)
-        | std::views::filter(isElement)
-        | std::views::transform(toElement);
+    auto irSurfaceElements = std::views::all(beamline.objects)
+        | std::views::filter(ir::isSurfaceElement)
+        | std::views::transform(toIrSurfaceElement);
 
-    auto toElementGeometry = [](const model0::Element& element) -> ElementGeometry {
-        return ElementGeometry{
+    auto toCoreElementGeometry = [](const ir::SurfaceElement& element) -> core::SurfaceElementGeometry {
+        return SurfaceElementGeometry{
             .area = element.area,
             .curvature = element.curvature,
             .slopeError = element.slopeError,
         };
     };
 
-    auto toBehavior = [](const model0::Element& element) -> model0::Behavior {
+    auto h_surfaceElementGeometries = irSurfaceElements | std::views::transform(toSurfaceElementGeometry) | std::ranges::to<std::vector>();
+    auto d_surfaceElementGeometries = alpaka::allocAsyncBufIfSupported<SurfaceElementGeometry, int32_t>(q, h_surfaceElementGeometries.size());
+    alpaka::memcpy(q, d_surfaceElementGeometries, alpaka::createView(devHost, h_surfaceElementGeometries, h_surfaceElementGeometries.size()));
+
+    auto toIrBehavior = [](const ir::SurfaceElement& element) -> const ir::Behavior& {
         return element.behavior;
     };
 
-    auto behaviorToDevice = [&q, &bufs](const model0::Behavior& behavior) -> Behavior {
-        return behaviorToDevice(q, bufs, b);
+    auto toCoreBehavior = [&](const ir::Behavior& behavior) -> core::Behavior {
+        return toCore(ctx, behavior);
     };
 
-    auto h_elementGeometries = beamlineElements | std::views::transform(toElementGeometry) | std::ranges::to<std::vector>();
-    auto d_elementGeometries = alpaka::allocAsyncBufIfSupported<ElementGeometry, int32_t>(q, h_elementGeometries.size());
-    alpaka::memcpy(q, d_elementGeometries, alpaka::createView(devHost, h_elementGeometries, h_elementGeometries.size()));
+    auto h_surfaceElementBehaviors = irSurfaceElements
+        | std::views::transform(toIrBehavior) | std::views::transform(toCoreBehavior) | std::ranges::to<std::vector>();
+    auto d_surfaceElementBehaviors = alpaka::allocAsyncBufIfSupported<Behavior, int32_t>(q, h_surfaceElementBehaviors.size());
+    alpaka::memcpy(q, d_surfaceElementBehaviors, alpaka::createView(devHost, h_surfaceElementBehaviors, h_surfaceElementBehaviors.size()));
 
-    auto h_elementBehaviors = beamlineElements | std::views::transform(toBehavior) | std::views::transform(behaviorToDevice) | std::ranges::to<std::vector>();
-    auto d_elementBehaviors = alpaka::allocAsyncBufIfSupported<Behavior, int32_t>(q, h_elementBehaviors.size());
-    alpaka::memcpy(q, d_elementBehaviors, alpaka::createView(devHost, h_elementBehaviors, h_elementBehaviors.size()));
-
-    auto h_elementObjectIds = std::views::all(beamline.objects)
+    auto h_surfaceElementObjectIds = std::views::all(beamline.objects)
+        // TODO: apple-clang does not yet support std::views::enumerate
         | std::views::enumerate
-        | std::views::filter([](const auto& pair) { return isElement(pair.second); })
+        | std::views::filter([](const auto& pair) { return ir::isSurfaceElement(pair.second); })
         | std::views::transform([](const auto& pair) { return static_cast<int>(pair.first); })
         | std::ranges::to<std::vector>();
-    auto d_elementObjectIds = alpaka::allocAsyncBufIfSupported<int32_t, int32_t>(q, h_elementObjectIds.size());
-    alpaka::memcpy(q, d_elementObjectIds, alpaka::createView(devHost, h_elementObjectIds, h_elementObjectIds.size()));
+    auto d_surfaceElementObjectIds = alpaka::allocAsyncBufIfSupported<int32_t, int32_t>(q, h_surfaceElementObjectIds.size());
+    alpaka::memcpy(q, d_surfaceElementObjectIds, alpaka::createView(devHost, h_surfaceElementObjectIds, h_surfaceElementObjectIds.size()));
 
 
 
-    auto toSource = [](const Object& object) -> model0::Source {
-        return std::get<model0::Source>(object);
+    auto toIrSource = [&](const ir::Object& object) -> const ir::Source& {
+        return std::visit([](const auto& e) -> const ir::Source& {
+            return e;
+        }, object);
     };
 
-    auto beamlineSources = std::views::all(beamline.objects)
+    auto irSources = std::views::all(beamline.objects)
         | std::views::filter(isSource)
         | std::views::transform(toSource);
 
@@ -251,14 +260,17 @@ core::Beamline<Acc> toCore(Queue q, Dev& dev const ir::Beamline& beamline) {
 
     // TODO: material table and indices
 
+    // wait for all async copies to finish before returning the beamline
+    alpaka::wait(q);
+
     return Beamline {
         .transforms = d_transforms,
         .numObjects = static_cast<int>(beamline.objects.size()),
 
         // elements
-        .elementGeometries = d_elementGeometries,
-        .elementBehaviors = d_elementBehaviors,
-        .elementObjectIds = d_elementObjectIds,
+        .surfaceElementGeometries = d_elementGeometries,
+        .surfaceElementBehaviors = d_elementBehaviors,
+        .surfaceElementObjectIds = d_elementObjectIds,
         .numElements = static_cast<int>(h_elementGeometries.size()),
 
         // sources

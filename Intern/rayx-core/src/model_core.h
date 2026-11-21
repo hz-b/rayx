@@ -1,5 +1,10 @@
 #pragma once
 
+/*
+ *  rules:
+ *  - alias ir until it diverges
+ */
+
 #include "model_ir.h"
 
 namespace rayx::detail::device {
@@ -60,14 +65,10 @@ using Behavior = std::variant<DetectorBehavior, ApertureBehavior, SlitBehavior, 
 // elements
 //////////////////////////////////////////////////////////////
 
-struct ElementGeometry {
+struct SurfaceElementGeometry {
     Area area;
     Curvature curvature;
     SlopeError slopeError;
-};
-
-struct ElementBehavior {
-    Behavior behavior;
 };
 
 //////////////////////////////////////////////////////////////
@@ -135,11 +136,13 @@ struct Beamline {
     Buf<Acc, device::Transform> transforms;
     int numObjects;
 
-    Buf<Acc, device::ElementGeometry> elementGeometries;
-    Buf<Acc, device::Behavior> elementBehaviors;
-    int numElements;
+    Buf<Acc, device::SurfaceElementGeometry> surfaceElementGeometries;
+    Buf<Acc, device::Behavior> surfaceElementBehaviors;
+    Buf<Acc, int> surfaceElementObjectIds;
+    int numSurfaceElements;
 
     Buf<Acc, Source> sources;
+    Buf<Acc, int> sourceObjectIds;
     int numSources;
 
     // TODO

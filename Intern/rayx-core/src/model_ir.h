@@ -261,19 +261,6 @@ struct DipoleSource {
 };
 
 //////////////////////////////////////////////////////////////
-// materials
-//////////////////////////////////////////////////////////////
-
-struct BakedMaterialSetEntry {
-    std::vector<double> energies;
-    std::vector<std::complex<double>> refractiveIndices;
-};
-
-struct BakedMaterialSet {
-    std::vector<BakedMaterialTableEntry> entries;
-};
-
-//////////////////////////////////////////////////////////////
 // beamline
 //////////////////////////////////////////////////////////////
 
@@ -295,13 +282,34 @@ constexpr bool isElement(const Object& object) {
     return std::visit([]<typename T>(const T&) { return isElement<std::decay_t<T>>(); }, object);
 }
 
+constexpr bool isSurfaceElement(const Element& element) {
+    return std::holds_alternative<SurfaceElement>(element);
+}
+
+constexpr bool isSurfaceElement(const Object& Object) {
+    return std::holds_alternative<SurfaceElement>(object);
+}
+
 constexpr bool isSource(const Object& object) {
     return std::visit([]<typename T>(const T&) { return isSource<std::decay_t<T>>(); }, object);
 }
 
 struct Beamline {
     std::vector<Object> objects;
-    BakedMaterialSet bakedMaterialSet;
+};
+
+//////////////////////////////////////////////////////////////
+// materials
+//////////////////////////////////////////////////////////////
+
+/// must be sorted by energy in ascending order
+struct MaterialSetEntry {
+    std::vector<double> energies;
+    std::vector<std::complex<double>> refractiveIndices; // must be same size as energies
+};
+
+struct BakedMaterialSet {
+    std::vector<MaterialSetEntry> entries;
 };
 
 //////////////////////////////////////////////////////////////
@@ -318,6 +326,8 @@ struct TraceParams {
     std::vector<bool> objectRecordMask;
     RayAttrMask attrRecordMask;
     std::optional<int> maxBatchSize;
+    Beamline beamline;
+    BakedMaterialSet bakedMaterialSet;
 };
 
 }
