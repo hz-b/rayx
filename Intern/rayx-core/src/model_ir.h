@@ -1,0 +1,323 @@
+#pragma once
+
+#include "model_common.h"
+#include "model_misc.h"
+
+/**
+ *  lowered, intermediate representation of the model, used by both api and core.
+ */
+namespace rayx::detail::ir {
+
+//////////////////////////////////////////////////////////////
+// element building blocks
+//////////////////////////////////////////////////////////////
+
+struct UnlimitedArea {};
+
+struct RectArea {
+    double width;
+    double height;
+};
+
+struct EllipseArea {
+    double horizontalDiameter;
+    double verticalDiameter;
+};
+
+struct TrapezoidArea {
+    double topWidth;
+    double bottomWidth;
+    double height;
+};
+
+using Area            = std::variant<UnlimitedArea, RectArea, EllipseArea, TrapezoidArea>;
+using LimitedArea     = std::variant<RectArea, EllipseArea, TrapezoidArea>;
+using DiffractiveArea = std::variant<RectArea, EllipseArea>;
+
+struct FlatCurvature {};
+
+struct QuadricCurvature {
+    int icurv;
+    double a11;
+    double a12;
+    double a13;
+    double a14;
+    double a22;
+    double a23;
+    double a24;
+    double a33;
+    double a34;
+    double a44;
+};
+
+enum class ToroidType {
+    Convex,
+    Concave,
+};
+
+struct ToroidCurvature {
+    double longRadius;
+    double shortRadius;
+    ToroidType toroidType;
+};
+
+struct CubicCurvature {
+    double a11;
+    double a12;
+    double a13;
+    double a14;
+    double a22;
+    double a23;
+    double a24;
+    double a33;
+    double a34;
+    double a44;
+
+    double b12;
+    double b13;
+    double b21;
+    double b23;
+    double b31;
+    double b32;
+
+    double psi;
+};
+
+using Curvature = std::variant<FlatCurvature, QuadricCurvature, ToroidCurvature, CubicCurvature>;
+
+struct SlopeError {
+    double saggitalRms;
+    double meridionalRms;
+};
+
+using Material = int;
+
+struct CoatingLayer {
+    double thickness;
+    double roughness;
+    int material;
+};
+
+using Coating = std::vector<CoatingLayer>;
+
+struct DetectorBehavior {};
+
+struct ApertureBehavior {
+    LimitedArea apertureArea;
+};
+
+struct SlitBehavior {
+    DiffractiveArea slitArea;
+};
+
+struct FoilBehavior {
+    Material substrate;
+    double substrateThickness;
+    double substrateRoughness;
+    Coating coating;
+};
+
+struct MirrorBehavior {
+    Material substrate;
+    Coating coating;
+};
+
+struct GratingBehavior {
+    int orderOfDiffraction;
+    double lineDensity;
+    std::array<double, 6> vls;
+};
+
+struct RzpBehavior {
+    int imageType;
+    int rzpType;
+    int derivationMethod;
+    int designOrderOfDiffraction;
+    int orderOfDiffraction;
+    int additionalOrder;
+    double designWavelength;
+    double fresnelZOffset;
+    double designSagittalEntranceArmLength;
+    double designSagittalExitArmLength;
+    double designMeridionalEntranceArmLength;
+    double designMeridionalExitArmLength;
+    double designAlphaAngle;
+    double designBetaAngle;
+};
+
+struct CrystalBehavior {
+    double dSpacing2;
+    double unitCellVolume;
+    double offsetAngle;
+    double structureFactorReF0;
+    double structureFactorImF0;
+    double structureFactorReFH;
+    double structureFactorImFH;
+    double structureFactorReFHC;
+    double structureFactorImFHC;
+};
+
+using Behavior = std::variant<DetectorBehavior, ApertureBehavior, SlitBehavior, FoilBehavior, MirrorBehavior, GratingBehavior, RzpBehavior, CrystalBehavior>;
+
+//////////////////////////////////////////////////////////////
+// elements
+//////////////////////////////////////////////////////////////
+
+struct SurfaceElement {
+    glm::dmat4 globalTransform;
+    Area area;
+    Curvature curvature;
+    SlopeError slopeError;
+    Behavior behavior;
+};
+
+//////////////////////////////////////////////////////////////
+// source building blocks
+//////////////////////////////////////////////////////////////
+
+struct UniformDistribution {
+    double center;
+    double width;
+};
+
+struct GaussianDistribution {
+    double mean;
+    double standardDeviation;
+    std::optional<double> clipping; // if provided, the distribution is truncated at mean +/- clipping * standardDeviation
+};
+
+struct ValuesDistribution {
+    std::vector<double> values;
+    std::optional<std::vector<double>> weights; // if provided, must have same size as values.
+    //bool smooth; // TODO: makes sense for Distribution but not for ProductDistribution.
+};
+
+using Distribution = std::variant<double, UniformDistribution, GaussianDistribution, ValuesDistribution>;
+using ProductDistribution = std::variant<double, ValuesDistribution>;
+
+//////////////////////////////////////////////////////////////
+// sources
+//////////////////////////////////////////////////////////////
+
+struct PointSource {
+    glm::dmat4 globalTransform;
+
+    int numRays;
+    double rayOffset;
+    std::array<Distribution, 3> rayOrigin;
+    std::array<Distribution, 2> rayAngle;
+    Distribution rayEnergy;
+    LocalElectricField polarization;
+
+    bool isCoherent;
+};
+
+struct ProductSource {
+    glm::dmat4 globalTransform;
+
+    double rayOffset;
+    std::array<ProductDistribution, 3> rayOrigin;
+    std::array<ProductDistribution, 2> rayAngle;
+    ProductDistribution rayEnergy;
+    LocalElectricField polarization;
+
+    bool isCoherent;
+    int numRays;
+};
+
+enum class UndulatorSigmaType { Standard, Accurate };
+
+struct SimpleUndulatorSource {
+    glm::dmat4 globalTransform;
+
+    int numRays;
+    UndulatorSigmaType undulatorSigmaType;
+    double undulatorLength;
+    double electronSigmaX;
+    double electronSigmaXs;
+    double electronSigmaY;
+    double electronSigmaYs;
+    double depth;
+    double photonEnergy;
+    LocalElectricField polarization;
+};
+
+enum class ElectronEnergyOrientation { Clockwise, Counterclockwise };
+
+struct DipoleSource {
+    glm::dmat4 globalTransform;
+
+    int numRays;
+    double bendingRadius;
+    ElectronEnergyOrientation electronEnergyOrientation;
+    double width;
+    double height;
+    double electronEnergy;
+    double criticalEnergy;
+    double photonEnergy;
+    double verticalElectronBeamDivergence;
+    double energySpread;
+    double horizontalDivergence;
+};
+
+//////////////////////////////////////////////////////////////
+// materials
+//////////////////////////////////////////////////////////////
+
+struct BakedMaterialSetEntry {
+    std::vector<double> energies;
+    std::vector<std::complex<double>> refractiveIndices;
+};
+
+struct BakedMaterialSet {
+    std::vector<BakedMaterialTableEntry> entries;
+};
+
+//////////////////////////////////////////////////////////////
+// beamline
+//////////////////////////////////////////////////////////////
+
+using Element = std::variant<SurfaceElement>;
+using Source = std::variant<PointSource, ProductSource, SimpleUndulatorSource, DipoleSource>;
+using Object = variant_cat_t<Element, Source>;
+
+template <typename T>
+constexpr bool isElement() {
+    return variant_contains_v<T, Element>;
+}
+
+template <typename T>
+constexpr bool isSource() {
+    return variant_contains_v<T, Source>;
+}
+
+constexpr bool isElement(const Object& object) {
+    return std::visit([]<typename T>(const T&) { return isElement<std::decay_t<T>>(); }, object);
+}
+
+constexpr bool isSource(const Object& object) {
+    return std::visit([]<typename T>(const T&) { return isSource<std::decay_t<T>>(); }, object);
+}
+
+struct Beamline {
+    std::vector<Object> objects;
+    BakedMaterialSet bakedMaterialSet;
+};
+
+//////////////////////////////////////////////////////////////
+// tacing
+//////////////////////////////////////////////////////////////
+
+struct TraceModeSequential {}; // requires one source at `beamline objects index = 0` and no other sources
+struct TraceModeNonSequential { std::optional<int> maxEvents; }; // TODO: indicate that the default is a computed number of maxEvents, not infinite
+using TraceMode = std::variant<TraceModeSequential, TraceModeNonSequential>;
+
+struct TraceParams {
+    uint64_t seed;
+    TraceMode traceMode;
+    std::vector<bool> objectRecordMask;
+    RayAttrMask attrRecordMask;
+    std::optional<int> maxBatchSize;
+};
+
+}
