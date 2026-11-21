@@ -1,5 +1,14 @@
 #pragma once
 
+#include <array>
+#include <complex>
+#include <cstdint>
+#include <optional>
+#include <variant>
+#include <vector>
+
+#include <glm.hpp>
+
 #include "model_common.h"
 #include "model_misc.h"
 
@@ -90,8 +99,6 @@ struct SlopeError {
     double meridionalRms;
 };
 
-using Material = int;
-
 struct CoatingLayer {
     double thickness;
     double roughness;
@@ -111,14 +118,14 @@ struct SlitBehavior {
 };
 
 struct FoilBehavior {
-    Material substrate;
+    int substrate;
     double substrateThickness;
     double substrateRoughness;
     Coating coating;
 };
 
 struct MirrorBehavior {
-    Material substrate;
+    int substrate;
     Coating coating;
 };
 
@@ -207,21 +214,19 @@ struct PointSource {
     std::array<Distribution, 3> rayOrigin;
     std::array<Distribution, 2> rayAngle;
     Distribution rayEnergy;
-    LocalElectricField polarization;
-
-    bool isCoherent;
+    common::LocalElectricField polarization;
 };
 
 struct ProductSource {
     glm::dmat4 globalTransform;
 
+    int numRaysPerCombination;
     double rayOffset;
     std::array<ProductDistribution, 3> rayOrigin;
     std::array<ProductDistribution, 2> rayAngle;
     ProductDistribution rayEnergy;
-    LocalElectricField polarization;
+    common::LocalElectricField polarization;
 
-    bool isCoherent;
     int numRays;
 };
 
@@ -239,7 +244,7 @@ struct SimpleUndulatorSource {
     double electronSigmaYs;
     double depth;
     double photonEnergy;
-    LocalElectricField polarization;
+    common::LocalElectricField polarization;
 };
 
 enum class ElectronEnergyOrientation { Clockwise, Counterclockwise };
@@ -286,7 +291,7 @@ constexpr bool isSurfaceElement(const Element& element) {
     return std::holds_alternative<SurfaceElement>(element);
 }
 
-constexpr bool isSurfaceElement(const Object& Object) {
+constexpr bool isSurfaceElement(const Object& object) {
     return std::holds_alternative<SurfaceElement>(object);
 }
 
@@ -324,7 +329,7 @@ struct TraceParams {
     uint64_t seed;
     TraceMode traceMode;
     std::vector<bool> objectRecordMask;
-    RayAttrMask attrRecordMask;
+    common::RayAttrMask attrRecordMask;
     std::optional<int> maxBatchSize;
     Beamline beamline;
     BakedMaterialSet bakedMaterialSet;

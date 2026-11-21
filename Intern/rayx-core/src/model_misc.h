@@ -1,17 +1,17 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <cctype>
 #include <complex>
 #include <cstdint>
 #include <optional>
-#include <random>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <variant>
 
-#include <glm.hpp>
-
-namespace rayx::misc {
+namespace rayx::detail {
 
 template<class... Ts> struct overload : Ts... { using Ts::operator()...; };
 
@@ -44,17 +44,7 @@ struct variant_contains;
 template <typename T, typename ...Ts>
 struct variant_contains<T, std::variant<Ts...>> : std::disjunction<std::is_same<T, Ts>...> {};
 
-template <typename T, typename ...Ts>
-inline constexpr bool variant_contains_v = variant_contains<T, std::variant<Ts...>>::value;
-
-
-
-std::string to_lower(std::string s) {
-    // TODO: this only supports ASCII characters, we should use a proper unicode library to support UTF-8 characters.
-    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) {
-        return static_cast<char>(std::tolower(c));
-    });
-    return s;
-}
+template <typename T, typename Variant>
+inline constexpr bool variant_contains_v = variant_contains<T, Variant>::value;
 
 }

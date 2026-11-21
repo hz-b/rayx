@@ -5,16 +5,18 @@
  *  - alias ir until it diverges
  */
 
+#include <array>
+#include <variant>
+#include <vector>
+
+#include <alpaka/alpaka.hpp>
+
 #include "model_ir.h"
 
-namespace rayx::detail::device {
+namespace rayx::detail::core {
 
 template <typename Acc, typename T>
-using Buf = alpaka::Buf<alpaka::Acc, T, alpaka::Dim<1>, int32_t>;
-
-}
-
-namespace rayx::detail::device::core {
+using Buf = alpaka::Buf<Acc, T, alpaka::Dim<1>, int32_t>;
 
 //////////////////////////////////////////////////////////////
 // element building blocks
@@ -26,11 +28,13 @@ using DiffractiveArea = ir::DiffractiveArea;
 
 using FlatCurvature = ir::FlatCurvature;
 using QuadricCurvature = ir::QuadricCurvature;
-using ToroidialCurvature = ir::ToroidialCurvature;
+using ToroidCurvature = ir::ToroidCurvature;
 using CubicCurvature = ir::CubicCurvature;
 using Curvature = ir::Curvature;
 
 using SlopeError = ir::SlopeError;
+
+using Material = ir::Material;
 
 using CoatingLayer = ir::CoatingLayer;
 
@@ -41,7 +45,7 @@ struct Coating {
 
 using DetectorBehavior = ir::DetectorBehavior;
 using ApertureBehavior = ir::ApertureBehavior;
-using SlitBehavior ir::SlitBehavior;
+using SlitBehavior = ir::SlitBehavior;
 
 struct FoilBehavior {
     double substrateThickness;
@@ -98,7 +102,7 @@ struct PointSource {
     std::array<Distribution, 3> rayOrigin;
     std::array<Distribution, 2> rayAngle;
     Distribution photonEnergy;
-    LocalElectricField polarization;
+    common::LocalElectricField polarization;
 };
 
 struct ProductSource {
@@ -107,7 +111,7 @@ struct ProductSource {
     std::array<ProductDistribution, 3> rayOrigin;
     std::array<ProductDistribution, 2> rayAngle;
     ProductDistribution photonEnergy;
-    LocalElectricField polarization;
+    common::LocalElectricField polarization;
 };
 
 using SimpleUndulatorSource = ir::SimpleUndulatorSource;
@@ -133,11 +137,11 @@ struct Bufs {
 
 template <typename Acc>
 struct Beamline {
-    Buf<Acc, device::Transform> transforms;
+    Buf<Acc, Transform> transforms;
     int numObjects;
 
-    Buf<Acc, device::SurfaceElementGeometry> surfaceElementGeometries;
-    Buf<Acc, device::Behavior> surfaceElementBehaviors;
+    Buf<Acc, SurfaceElementGeometry> surfaceElementGeometries;
+    Buf<Acc, Behavior> surfaceElementBehaviors;
     Buf<Acc, int> surfaceElementObjectIds;
     int numSurfaceElements;
 

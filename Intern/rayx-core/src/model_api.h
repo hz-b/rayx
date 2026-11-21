@@ -16,42 +16,14 @@
 #include <variant>
 #include <vector>
 #include <algorithm>
+#include <format>
+#include <functional>
+#include <map>
+#include <memory>
+#include <stdexcept>
 #include <type_traits>
 
 #include "model_ir.h"
-
-namespace rayx::detail {
-
-inline bool isFixed(const Distribution& dist) {
-    return std::visit(overload{
-                          [](double) { return true; },
-                          [](const UniformDistribution& d) { return d.width == 0; },
-                          [](const GaussianDistribution& d) { return d.standardDeviation == 0; },
-                          [](const ValuesDistribution& d) {
-                              return std::all_of(d.values.begin(), d.values.end(), [&](double v) { return v == d.values.front(); });
-                          },
-                      },
-                      dist);
-}
-
-inline bool isFixed(const ProductDistribution& dist) {
-    return std::visit(overload{
-                          [](double) { return true; },
-                          [](const ValuesDistribution& d) {
-                              return std::all_of(d.values.begin(), d.values.end(), [&](double v) { return v == d.values.front(); });
-                          },
-                      },
-                      dist);
-}
-
-template <typename D>
-bool isCoherent(const std::array<D, 3>& origin, const std::array<D, 2>& angle, const D& energy) {
-    const bool transverseOriginFixed = isFixed(origin[0]) && isFixed(origin[1]);
-    const bool angleFixed            = isFixed(angle[0]) && isFixed(angle[1]);
-    return (transverseOriginFixed || angleFixed) && isFixed(origin[2]) && isFixed(energy);
-}
-
-}
 
 namespace rayx::api {
 
@@ -59,20 +31,20 @@ namespace rayx::api {
 // element building blocks
 //////////////////////////////////////////////////////////////
 
-using UnlimitedArea = ir::UnlimitedArea;
-using RectArea = ir::RectArea;
-using EllipseArea = ir::EllipseArea;
-using TrapezoidArea = ir::TrapezoidArea;
+using UnlimitedArea = detail::ir::UnlimitedArea;
+using RectArea = detail::ir::RectArea;
+using EllipseArea = detail::ir::EllipseArea;
+using TrapezoidArea = detail::ir::TrapezoidArea;
 
-using Area            = ir::Area;
-using LimitedArea     = ir::LimitedArea;
-using DiffractiveArea = ir::DiffractiveArea;
+using Area            = detail::ir::Area;
+using LimitedArea     = detail::ir::LimitedArea;
+using DiffractiveArea = detail::ir::DiffractiveArea;
 
-using ToroidType = ir::ToroidType;
-using FlatCurvature = ir::FlatCurvature;
-using QuadricCurvature = ir::QuadricCurvature;
-using ToroidCurvature = ir::ToroidCurvature;
-using CubicCurvature = ir::CubicCurvature;
+using ToroidType = detail::ir::ToroidType;
+using FlatCurvature = detail::ir::FlatCurvature;
+using QuadricCurvature = detail::ir::QuadricCurvature;
+using ToroidCurvature = detail::ir::ToroidCurvature;
+using CubicCurvature = detail::ir::CubicCurvature;
 
 struct SphereCurvature {
     double radius;
@@ -91,11 +63,11 @@ struct EllipsoidCurvature {
 };
 
 struct ParaboloidCurvature {
-    double ArmLength;
+    double armLength;
     double parameterP;
     double parameterPType;
     double grazingIncAngle;
-    double a11;
+    double parameterA11;
 };
 
 struct ConeCurvature {
@@ -120,7 +92,7 @@ struct CylinderCurvature {
 
 using Curvature = std::variant<FlatCurvature, SphereCurvature, EllipsoidCurvature, ParaboloidCurvature, ConeCurvature, CylinderCurvature, QuadricCurvature, ToroidCurvature, CubicCurvature>;
 
-using SlopeError = ir::SlopeError;
+using SlopeError = detail::ir::SlopeError;
 
 using Material = std::string;
 
@@ -132,12 +104,12 @@ struct CoatingLayer {
 
 using Coating = std::vector<CoatingLayer>;
 
-using DetectorBehavior = ir::DetectorBehavior;
-using ApertureBehavior = ir::ApertureBehavior;
-using SlitBehavior = ir::SlitBehavior;
-using GradingBehavior = ir::GratingBehavior;
-using RzpBehavior = ir::RzpBehavior;
-using CrystalBehavior = ir::CrystalBehavior;
+using DetectorBehavior = detail::ir::DetectorBehavior;
+using ApertureBehavior = detail::ir::ApertureBehavior;
+using SlitBehavior = detail::ir::SlitBehavior;
+using GratingBehavior = detail::ir::GratingBehavior;
+using RzpBehavior = detail::ir::RzpBehavior;
+using CrystalBehavior = detail::ir::CrystalBehavior;
 
 struct FoilBehavior {
     Material substrate;
@@ -169,15 +141,48 @@ struct SurfaceElement {
 // source building blocks
 //////////////////////////////////////////////////////////////
 
-using UniformDistribution = ir::UniformDistribution;
-using GaussianDistribution = ir::GaussianDistribution;
-using ValuesDistribution = ir::ValuesDistribution;
-using Distribution = ir::Distribution;
-using ProductDistribution = ir::ProductDistribution;
+using UniformDistribution = detail::ir::UniformDistribution;
+using GaussianDistribution = detail::ir::GaussianDistribution;
+using ValuesDistribution = detail::ir::ValuesDistribution;
+using Distribution = detail::ir::Distribution;
+using ProductDistribution = detail::ir::ProductDistribution;
 
 //////////////////////////////////////////////////////////////
 // sources
 //////////////////////////////////////////////////////////////
+
+namespace detail {
+
+inline bool isFixed(const Distribution& dist) {
+    return std::visit(misc::overload{
+                          [](double) { return true; },
+                          [](const UniformDistribution& d) { return d.width == 0; },
+                          [](const GaussianDistribution& d) { return d.standardDeviation == 0; },
+                          [](const ValuesDistribution& d) {
+                              return std::all_of(d.values.begin(), d.values.end(), [&](double v) { return v == d.values.front(); });
+                          },
+                      },
+                      dist);
+}
+
+inline bool isFixed(const ProductDistribution& dist) {
+    return std::visit(misc::overload{
+                          [](double) { return true; },
+                          [](const ValuesDistribution& d) {
+                              return std::all_of(d.values.begin(), d.values.end(), [&](double v) { return v == d.values.front(); });
+                          },
+                      },
+                      dist);
+}
+
+template <typename D>
+bool isCoherent(const std::array<D, 3>& origin, const std::array<D, 2>& angle, const D& energy) {
+    const bool transverseOriginFixed = isFixed(origin[0]) && isFixed(origin[1]);
+    const bool angleFixed            = isFixed(angle[0]) && isFixed(angle[1]);
+    return (transverseOriginFixed || angleFixed) && isFixed(origin[2]) && isFixed(energy);
+}
+
+}
 
 /**
  *  randomly sampled source.
@@ -192,7 +197,7 @@ struct PointSource {
     std::array<Distribution, 3> rayOrigin;
     std::array<Distribution, 2> rayAngle;
     Distribution rayEnergy;
-    LocalElectricField polarization;
+    common::LocalElectricField polarization;
 
     bool isCoherent() const {
         return detail::isCoherent(rayOrigin, rayAngle, rayEnergy);
@@ -213,11 +218,11 @@ struct ProductSource {
     std::array<ProductDistribution, 3> rayOrigin;
     std::array<ProductDistribution, 2> rayAngle;
     ProductDistribution rayEnergy;
-    LocalElectricField polarization;
+    common::LocalElectricField polarization;
 
     int numRays() const {
         auto count = [](const ProductDistribution& dist) -> int {
-            return std::visit(overload{
+            return std::visit(misc::overload{
                 [&](const double&) { return 1; },
                 [&](const ValuesDistribution& d) { return static_cast<int>(d.values.size()); },
             }, dist);
@@ -235,11 +240,11 @@ struct ProductSource {
     }
 };
 
-using UndulatorSigmaType = ir::UndulatorSigmaType;
-using SimpleUndulatorSource = ir::SimpleUndulatorSource;
+using UndulatorSigmaType = detail::ir::UndulatorSigmaType;
+using SimpleUndulatorSource = detail::ir::SimpleUndulatorSource;
 
-using ElectronEnergyOrientation = ir::ElectronEnergyOrientation;
-using DipoleSource = ir::DipoleSource;
+using ElectronEnergyOrientation = detail::ir::ElectronEnergyOrientation;
+using DipoleSource = detail::ir::DipoleSource;
 
 // TODO:
 // struct FieldSource {
@@ -262,16 +267,16 @@ using DipoleSource = ir::DipoleSource;
 
 using Element = std::variant<SurfaceElement>;
 using Source = std::variant<PointSource, ProductSource, SimpleUndulatorSource, DipoleSource>;
-using Object = variant_cat_t<Element, Source>;
+using Object = detail::variant_cat_t<Element, Source>;
 
 template <typename T>
 constexpr bool isElement() {
-    return variant_contains_v<T, Element>;
+    return detail::variant_contains_v<T, Element>;
 }
 
 template <typename T>
 constexpr bool isSource() {
-    return variant_contains_v<T, Source>;
+    return detail::variant_contains_v<T, Source>;
 }
 
 constexpr bool isElement(const Object& object) {
@@ -282,7 +287,7 @@ constexpr bool isSurfaceElement(const Element& element) {
     return std::holds_alternative<SurfaceElement>(element);
 }
 
-constexpr bool isSurfaceElement(const Object& Object) {
+constexpr bool isSurfaceElement(const Object& object) {
     return std::holds_alternative<SurfaceElement>(object);
 }
 
@@ -298,9 +303,10 @@ struct Beamline {
 // materials
 //////////////////////////////////////////////////////////////
 
-using MaterialSetEntry = ir::MaterialSetEntry;
+using MaterialSetEntry = detail::ir::MaterialSetEntry;
 
 class MaterialSet {
+public:
     MaterialSet(std::function<bool(std::string_view)> hasMaterial,
                 std::function<std::vector<std::string>()> listMaterials,
                 std::function<MaterialSetEntry(std::string_view)> getMaterial)
@@ -317,10 +323,10 @@ class MaterialSet {
             return result;
         };
         m_hasMaterial = [materialsRaii](std::string_view material) {
-            return materialsRaii->contains(material);
+            return materialsRaii->contains(std::string(material));
         };
         m_getMaterial = [materialsRaii](std::string_view material) {
-            auto it = materialsRaii->find(material);
+            auto it = materialsRaii->find(std::string(material));
             if (it == materialsRaii->end()) throw std::runtime_error(std::format("material not found: '{}'", material));
             return it->second;
         };
@@ -332,7 +338,6 @@ class MaterialSet {
     MaterialSet& operator=(const MaterialSet&) = delete;
     MaterialSet& operator=(MaterialSet&&) = default;
 
-public:
     std::vector<std::string> listMaterials() const {
         return m_listMaterials();
     }
@@ -353,14 +358,11 @@ public:
         }
     }
 
-    std::vector<std::string> listMaterials() const { return m_listMaterials(); }
-    MaterialSetEntry getMaterial(std::string_view material) const { return m_getMaterial(material); }
-
 private:
     std::function<std::vector<std::string>()> m_listMaterials;
-    std::function<bool()> m_hasMaterial;
+    std::function<bool(std::string_view)> m_hasMaterial;
     std::function<MaterialSetEntry(std::string_view)> m_getMaterial;
-    std::map<std::string, MaterialSetEntry> m_cache;
+    mutable std::map<std::string, MaterialSetEntry> m_cache;
 };
 
 enum class BuiltinMaterialSetTag {
@@ -370,24 +372,23 @@ enum class BuiltinMaterialSetTag {
     Nff,
 };
 
-std::shared_ptr<MaterialSet> getBuiltinMaterialSet(BuiltinMaterialSetTag tag) {
-    // TODO: implement material set loading for each built-in type
-    // TODO: builtin material sets must be singletons
-}
+// TODO: implement material set loading for each built-in type
+// TODO: builtin material sets must be singletons
+std::shared_ptr<MaterialSet> getBuiltinMaterialSet(BuiltinMaterialSetTag tag);
 
 //////////////////////////////////////////////////////////////
 // tracing
 //////////////////////////////////////////////////////////////
 
-using TraceModeSequential = ir::TraceModeSequential;
-using TraceModeNonSequential = ir::TraceModeNonSequential;
-using TraceMode = ir::TraceMode;
+using TraceModeSequential = detail::ir::TraceModeSequential;
+using TraceModeNonSequential = detail::ir::TraceModeNonSequential;
+using TraceMode = detail::ir::TraceMode;
 
 struct TraceParams {
     uint64_t seed;
     TraceMode traceMode;
     std::vector<bool> objectRecordMask;
-    RayAttrMask attrRecordMask;
+    common::RayAttrMask attrRecordMask;
     std::optional<int> maxBatchSize;
 
     /// material sets to use for refractive index lookups.

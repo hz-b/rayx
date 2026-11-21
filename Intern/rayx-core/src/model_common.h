@@ -1,5 +1,13 @@
 #pragma once
 
+#include <array>
+#include <complex>
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#include <type_traits>
+#include <vector>
+
 /**
  *  common across api and core.
  *  this file should only contain types that are used in both api and core. if the meaning of a type is different in api and core, it should be defined in the respective namespace, and not here.
