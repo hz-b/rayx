@@ -6,6 +6,9 @@
  */
 
 #include <array>
+#include <complex>
+#include <cstdint>
+#include <type_traits>
 #include <variant>
 #include <vector>
 
@@ -34,10 +37,9 @@ using Curvature = ir::Curvature;
 
 using SlopeError = ir::SlopeError;
 
-using Material = ir::Material;
-
 using CoatingLayer = ir::CoatingLayer;
 
+/// points into one of Bufs::coatings
 struct Coating {
     CoatingLayer* layers;
     int numLayers;
@@ -55,7 +57,7 @@ struct FoilBehavior {
 };
 
 struct MirrorBehavior {
-    Material substrate;
+    int substrate;
     Coating coating;
 };
 
@@ -82,6 +84,7 @@ struct SurfaceElementGeometry {
 using UniformDistribution = ir::UniformDistribution;
 using GaussianDistribution = ir::GaussianDistribution;
 
+/// points into one of Bufs::distributionPrefixWeights and one of Bufs::distributionValues
 struct ValuesDistribution {
     double* prefixWeights;
     double* values;
@@ -120,6 +123,22 @@ using DipoleSource = ir::DipoleSource;
 using Source = std::variant<PointSource, ProductSource, SimpleUndulatorSource, DipoleSource>;
 
 //////////////////////////////////////////////////////////////
+// materials
+//////////////////////////////////////////////////////////////
+
+/**
+ *  all baked materials, concatenated. points into Bufs::material*.
+ *  material m (the index used by CoatingLayer::material and the substrates) covers the entries [offsets[m], offsets[m + 1]).
+ *  the energies of one material are sorted in ascending order.
+ */
+struct MaterialTable {
+    const int32_t* offsets;                        // numMaterials + 1 entries
+    const double* energies;
+    const std::complex<double>* refractiveIndices;  // same size as energies
+    int numMaterials;
+};
+
+//////////////////////////////////////////////////////////////
 // beamline
 //////////////////////////////////////////////////////////////
 
@@ -128,12 +147,15 @@ struct Transform {
     glm::dmat4 out;
 };
 
-template <typename Acc>
-struct Bufs {
-    std::vector<Buf<Acc, CoatingLayer>> coatings;
-    std::vector<Buf<Acc, double>> valuesDistributionPrefixWeights;
-    std::vector<Buf<Acc, double>> valuesDistributionValues;
-};
+// these are copied to the device with a plain memcpy, so they must be trivially copyable.
+// it also makes growing the host vectors cheap while they are collected.
+static_assert(std::is_trivially_copyable_v<Transform>);
+static_assert(std::is_trivially_copyable_v<SurfaceElementGeometry>);
+static_assert(std::is_trivially_copyable_v<Behavior>);
+static_assert(std::is_trivially_copyable_v<Source>);
+static_assert(std::is_trivially_copyable_v<CoatingLayer>);
+static_assert(std::is_trivially_copyable_v<MaterialTable>);
+static_assert(std::is_trivially_copyable_v<std::complex<double>>);
 
 template <typename Acc>
 struct Beamline {
@@ -149,11 +171,15 @@ struct Beamline {
     Buf<Acc, int> sourceObjectIds;
     int numSources;
 
-    // TODO
-    // Buf<Acc, int32_t> materialIndices;
-    // Buf<Acc, double> materialTable;
+    MaterialTable materials;
 
-    Bufs<Acc> bufs;
+    // additional resources for materials, coatings and distributions
+    std::vector<Buf<Acc, CoatingLayer>> coatings;               // one per coating
+    std::vector<Buf<Acc, double>> distributionPrefixWeights;    // one per ValuesDistribution
+    std::vector<Buf<Acc, double>> distributionValues;           // one per ValuesDistribution
+    Buf<Acc, int32_t> materialOffsets;
+    Buf<Acc, double> materialEnergies;
+    Buf<Acc, std::complex<double>> materialRefractiveIndices;
 };
 
 }

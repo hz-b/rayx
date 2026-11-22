@@ -6,6 +6,8 @@
  *  - upload the model to the device
  */
 
+#include <complex>
+#include <cstddef>
 #include <cstdint>
 #include <numeric>
 #include <ranges>
@@ -23,9 +25,13 @@ struct Context {
     Queue q;
     core::Bufs<Acc> bufs;
 
+    std::vector<Buf<Acc, CoatingLayer>> coatings;               // one per coating
+    std::vector<Buf<Acc, double>> distributionPrefixWeights;    // one per ValuesDistribution
+    std::vector<Buf<Acc, double>> distributionValues;           // one per ValuesDistribution
+
     // host data that async copies read from. must stay alive until alpaka::wait(q).
     // moving the inner vectors (when the outer one grows) keeps their data pointers valid.
-    std::vector<std::vector<double>> hostPrefixWeights;
+    std::vector<std::vector<double>> h_prefixWeights;
 };
 
 //////////////////////////////////////////////////////////////
@@ -33,33 +39,34 @@ struct Context {
 //////////////////////////////////////////////////////////////
 
 template <typename Ctx>
-core::Behavior toCore(Ctx& ctx, const ir::MirrorBehavior& behavior) {
-    auto coating = alpaka::allocAsyncBufIfSupported<core::CoatingLayer, int32_t>(ctx.q, behavior.coating.size());
-    ctx.bufs.coatings.push_back(coating);
-    alpaka::memcpy(ctx.q, *coating, alpaka::createView(devHost, behavior.coating, behavior.coating.size()));
+core::Coating toCore(Ctx& ctx, const ir::Coating& coating) {
+    // copied straight from the ir, which stays alive until alpaka::wait(q)
+    auto d_coating = alpaka::allocAsyncBufIfSupported<core::CoatingLayer, int32_t>(ctx.q, coating.size());
+    alpaka::memcpy(ctx.q, d_coating, alpaka::createView(devHost, coating, coating.size()));
 
+    // material indices need no conversion: the device material table has the same order as ir::BakedMaterialSet
+    auto result = core::Coating{
+        .layers = alpaka::getPtrNative(d_coating),
+        .numLayers = static_cast<int>(coating.size()),
+    };
+    ctx.bufs.coatings.push_back(std::move(d_coating));
+    return result;
+}
+
+template <typename Ctx>
+core::Behavior toCore(Ctx& ctx, const ir::MirrorBehavior& behavior) {
     return core::MirrorBehavior{
         .substrate = behavior.substrate,
-        .coating = core::Coating{
-            .layers = alpaka::getPtrNative(*coating),
-            .numLayers = static_cast<int>(behavior.coating.size()),
-        },
+        .coating = toCore(ctx, behavior.coating),
     };
 }
 
 template <typename Ctx>
 core::Behavior toCore(Ctx& ctx, const ir::FoilBehavior& behavior) {
-    auto coating = alpaka::allocAsyncBufIfSupported<core::CoatingLayer, int32_t>(ctx.q, behavior.coating.size());
-    ctx.bufs.coatings.push_back(coating);
-    alpaka::memcpy(ctx.q, coatings, alpaka::createView(devHost, behavior.coating, behavior.coating.size()));
-
     return core::FoilBehavior{
         .substrateThickness = behavior.substrateThickness,
         .substrateRoughness = behavior.substrateRoughness,
-        .coating = core::Coating{
-            .layers = alpaka::getPtrNative(*coating),
-            .numLayers = static_cast<int>(behavior.coating.size()),
-        },
+        .coating = toCore(ctx, behavior.coating),
         .substrate = behavior.substrate,
     };
 }
@@ -67,7 +74,7 @@ core::Behavior toCore(Ctx& ctx, const ir::FoilBehavior& behavior) {
 template <typename Ctx>
 core::Behavior toCore(Ctx& ctx, const ir::Behavior& behavior) {
     return std::visit([&]<typename T>(const T& b) -> core::Behavior {
-        if constexpr (misc::variant_contains_v<T, core::Behavior>) return b;
+        if constexpr (variant_contains_v<T, core::Behavior>) return b;
         else return toCore(ctx, b);
     }, behavior);
 }
@@ -78,9 +85,12 @@ core::Behavior toCore(Ctx& ctx, const ir::Behavior& behavior) {
 
 template <typename R, typename Ctx>
 R toCore(Ctx& ctx, const ir::ValuesDistribution& dist) {
-    const auto size = static_cast<int>(dist.values.size());
+    const auto size = dist.values.size();
 
-    std::vector<double> prefixWeights(dist.values.size());
+    if (dist.weights && dist.weights->size() != size)
+        throw std::invalid_argument("ValuesDistribution: weights must have the same size as values");
+
+    std::vector<double> prefixWeights(size);
 
     if (dist.weights)
         std::inclusive_scan(dist.weights->begin(), dist.weights->end(), prefixWeights.begin());
@@ -88,28 +98,29 @@ R toCore(Ctx& ctx, const ir::ValuesDistribution& dist) {
         std::iota(prefixWeights.begin(), prefixWeights.end(), 1.0);
 
     // keep the host data alive until the async copy has finished
-    const auto& h_prefixWeights = ctx.hostPrefixWeights.emplace_back(std::move(prefixWeights));
+    const auto& h_prefixWeights = ctx.h_prefixWeights.emplace_back(std::move(prefixWeights));
 
-    // alloc device buffers and transfer data
+    // alloc device buffers and transfer data. the values are copied straight from the ir
     auto d_prefixWeights = alpaka::allocAsyncBufIfSupported<double, int32_t>(ctx.q, size);
     auto d_values = alpaka::allocAsyncBufIfSupported<double, int32_t>(ctx.q, size);
-    ctx.bufs.valuesDistributionPrefixWeights.push_back(d_prefixWeights);
-    ctx.bufs.valuesDistributionValues.push_back(d_values);
     alpaka::memcpy(ctx.q, d_prefixWeights, alpaka::createView(devHost, h_prefixWeights, size));
     alpaka::memcpy(ctx.q, d_values, alpaka::createView(devHost, dist.values, size));
 
-    return core::ValuesDistribution{
+    auto result = core::ValuesDistribution{
         .prefixWeights = alpaka::getPtrNative(d_prefixWeights),
         .values        = alpaka::getPtrNative(d_values),
-        .weightSum     = h_prefixWeights.back(),
-        .size          = size,
+        .weightSum     = size > 0 ? h_prefixWeights.back() : 0.0,
+        .size          = static_cast<int>(size),
     };
+    ctx.bufs.distributionPrefixWeights.push_back(std::move(d_prefixWeights));
+    ctx.bufs.distributionValues.push_back(std::move(d_values));
+    return result;
 }
 
 template <typename Ctx>
 core::Distribution toCore(Ctx& ctx, const ir::Distribution& dist) {
     return std::visit([&]<typename T>(const T& d) -> core::Distribution {
-        if constexpr (misc::variant_contains_v<T, core::Distribution>) return d;
+        if constexpr (variant_contains_v<T, core::Distribution>) return d;
         else return toCore<core::Distribution>(ctx, d);
     }, dist);
 }
@@ -117,7 +128,7 @@ core::Distribution toCore(Ctx& ctx, const ir::Distribution& dist) {
 template <typename Ctx>
 core::ProductDistribution toCore(Ctx& ctx, const ir::ProductDistribution& dist) {
     return std::visit([&]<typename T>(const T& d) -> core::ProductDistribution {
-        if constexpr (misc::variant_contains_v<T, core::ProductDistribution>) return d;
+        if constexpr (variant_contains_v<T, core::ProductDistribution>) return d;
         else return toCore<core::ProductDistribution>(ctx, d);
     }, dist);
 }
@@ -167,9 +178,40 @@ core::Source toCore(Ctx& ctx, const ir::ProductSource& source) {
 template <typename Ctx>
 core::Source toCore(Ctx& ctx, const ir::Source& source) {
     return std::visit([&]<typename T>(const T& s) -> core::Source {
-        if constexpr (misc::variant_contains_v<T, core::Source>) return s;
+        if constexpr (variant_contains_v<T, core::Source>) return s;
         else return toCore(ctx, s);
     }, source);
+}
+
+//////////////////////////////////////////////////////////////
+// materials
+//////////////////////////////////////////////////////////////
+
+/// host side of core::MaterialTable
+struct HostMaterialTable {
+    std::vector<int32_t> offsets;
+    std::vector<double> energies;
+    std::vector<std::complex<double>> refractiveIndices;
+};
+
+template <typename Ctx>
+inline HostMaterialTable toHostMaterialTable(Context& ctx, const ir::BakedMaterialSet& bakedMaterialSet) {
+    HostMaterialTable table;
+    table.offsets.reserve(bakedMaterialSet.entries.size() + 1);
+    table.offsets.push_back(0);
+
+    for (const auto& entry : bakedMaterialSet.entries) {
+        if (entry.energies.size() != entry.refractiveIndices.size()) {
+            alpaka::wait(ctx.q);
+            throw std::invalid_argument("MaterialSetEntry: energies and refractiveIndices must have the same size");
+        }
+
+        table.energies.insert(table.energies.end(), entry.energies.begin(), entry.energies.end());
+        table.refractiveIndices.insert(table.refractiveIndices.end(), entry.refractiveIndices.begin(), entry.refractiveIndices.end());
+        table.offsets.push_back(static_cast<int32_t>(table.energies.size()));
+    }
+
+    return table;
 }
 
 //////////////////////////////////////////////////////////////
@@ -184,8 +226,18 @@ inline core::Transform toCore(const glm::dmat4& globalTransform) {
 }
 
 template <typename Queue, typename Dev, typename Acc = alpaka::Acc<Dev>>
-core::Beamline<Acc> toCore(Queue q, [[maybe_unused]] Dev& dev, const ir::Beamline& beamline) {
-    auto ctx = Context<Queue, Acc>{.q = q, .bufs = {}, .hostPrefixWeights = {}};
+core::Beamline<Acc> toCore(Queue q, [[maybe_unused]] Dev& dev, const ir::Beamline& beamline, const ir::BakedMaterialSet& bakedMaterialSet) {
+    auto ctx = Context<Queue, Acc>{
+        .q = q,
+        .bufs = core::Bufs<Acc>{
+            .coatings = {},
+            .distributionPrefixWeights = {},
+            .distributionValues = {},
+
+        },
+        .h_prefixWeights = {},
+    };
+
 
 
 
@@ -220,7 +272,9 @@ core::Beamline<Acc> toCore(Queue q, [[maybe_unused]] Dev& dev, const ir::Beamlin
         };
     };
 
+    // reserves use beamline.objects.size() as upper bound, the exact counts would need another pass
     std::vector<core::SurfaceElementGeometry> h_surfaceElementGeometries;
+    h_surfaceElementGeometries.reserve(beamline.objects.size());
     for (const auto& element : irSurfaceElements) h_surfaceElementGeometries.push_back(toCoreElementGeometry(element));
     auto d_surfaceElementGeometries = alpaka::allocAsyncBufIfSupported<core::SurfaceElementGeometry, int32_t>(q, h_surfaceElementGeometries.size());
     alpaka::memcpy(q, d_surfaceElementGeometries, alpaka::createView(devHost, h_surfaceElementGeometries, h_surfaceElementGeometries.size()));
@@ -234,11 +288,13 @@ core::Beamline<Acc> toCore(Queue q, [[maybe_unused]] Dev& dev, const ir::Beamlin
     };
 
     std::vector<core::Behavior> h_surfaceElementBehaviors;
+    h_surfaceElementBehaviors.reserve(beamline.objects.size());
     for (const auto& element : irSurfaceElements) h_surfaceElementBehaviors.push_back(toCoreBehavior(toIrBehavior(element)));
     auto d_surfaceElementBehaviors = alpaka::allocAsyncBufIfSupported<core::Behavior, int32_t>(q, h_surfaceElementBehaviors.size());
     alpaka::memcpy(q, d_surfaceElementBehaviors, alpaka::createView(devHost, h_surfaceElementBehaviors, h_surfaceElementBehaviors.size()));
 
     std::vector<int> h_surfaceElementObjectIds;
+    h_surfaceElementObjectIds.reserve(beamline.objects.size());
     for (size_t i = 0; i < beamline.objects.size(); ++i)
         if (ir::isSurfaceElement(beamline.objects[i])) h_surfaceElementObjectIds.push_back(static_cast<int>(i));
     auto d_surfaceElementObjectIds = alpaka::allocAsyncBufIfSupported<int32_t, int32_t>(q, h_surfaceElementObjectIds.size());
@@ -248,22 +304,25 @@ core::Beamline<Acc> toCore(Queue q, [[maybe_unused]] Dev& dev, const ir::Beamlin
 
     auto isIrSource = [](const ir::Object& object) { return ir::isSource(object); };
 
-    auto toIrSource = [](const ir::Object& object) -> ir::Source {
-        return std::visit([]<typename T>(const T& o) -> ir::Source {
-            return o;
+    // visits the object directly, so the source is not copied into an ir::Source first
+    auto toCoreSource = [&](const ir::Object& object) -> core::Source {
+        return std::visit([&]<typename T>(const T& o) -> core::Source {
+            if constexpr (variant_contains_v<T, core::Source>) return o;
+            else return toCore(ctx, o);
         }, object);
     };
 
     auto irSources = std::views::all(beamline.objects)
-        | std::views::filter(isIrSource)
-        | std::views::transform(toIrSource);
+        | std::views::filter(isIrSource);
 
     std::vector<core::Source> h_sources;
-    for (const auto& source : irSources) h_sources.push_back(toCore(ctx, source));
+    h_sources.reserve(beamline.objects.size());
+    for (const auto& source : irSources) h_sources.push_back(toCoreSource(source));
     auto d_sources = alpaka::allocAsyncBufIfSupported<core::Source, int32_t>(q, h_sources.size());
     alpaka::memcpy(q, d_sources, alpaka::createView(devHost, h_sources, h_sources.size()));
 
     std::vector<int> h_sourceObjectIds;
+    h_sourceObjectIds.reserve(beamline.objects.size());
     for (size_t i = 0; i < beamline.objects.size(); ++i)
         if (ir::isSource(beamline.objects[i])) h_sourceObjectIds.push_back(static_cast<int>(i));
     auto d_sourceObjectIds = alpaka::allocAsyncBufIfSupported<int32_t, int32_t>(q, h_sourceObjectIds.size());
@@ -271,7 +330,14 @@ core::Beamline<Acc> toCore(Queue q, [[maybe_unused]] Dev& dev, const ir::Beamlin
 
 
 
-    // TODO: upload material table and indices to device
+    // material tables
+    const auto h_materials = toHostMaterialTable(ctx, bakedMaterialSet);
+    auto d_materialOffsets = alpaka::allocAsyncBufIfSupported<int32_t, int32_t>(q, h_materials.offsets.size());
+    auto d_materialEnergies = alpaka::allocAsyncBufIfSupported<double, int32_t>(q, h_materials.energies.size());
+    auto d_materialRefractiveIndices = alpaka::allocAsyncBufIfSupported<std::complex<double>, int32_t>(q, h_materials.refractiveIndices.size());
+    alpaka::memcpy(q, d_materialOffsets, alpaka::createView(devHost, h_materials.offsets, h_materials.offsets.size()));
+    alpaka::memcpy(q, d_materialEnergies, alpaka::createView(devHost, h_materials.energies, h_materials.energies.size()));
+    alpaka::memcpy(q, d_materialRefractiveIndices, alpaka::createView(devHost, h_materials.refractiveIndices, h_materials.refractiveIndices.size()));
 
 
 
@@ -279,22 +345,35 @@ core::Beamline<Acc> toCore(Queue q, [[maybe_unused]] Dev& dev, const ir::Beamlin
     alpaka::wait(q);
 
     return core::Beamline<Acc>{
-        .transforms = d_transforms,
+        .transforms = std::move(d_transforms),
         .numObjects = static_cast<int>(beamline.objects.size()),
 
         // elements
-        .surfaceElementGeometries = d_surfaceElementGeometries,
-        .surfaceElementBehaviors = d_surfaceElementBehaviors,
-        .surfaceElementObjectIds = d_surfaceElementObjectIds,
+        .surfaceElementGeometries = std::move(d_surfaceElementGeometries),
+        .surfaceElementBehaviors = std::move(d_surfaceElementBehaviors),
+        .surfaceElementObjectIds = std::move(d_surfaceElementObjectIds),
         .numSurfaceElements = static_cast<int>(h_surfaceElementGeometries.size()),
 
         // sources
-        .sources = d_sources,
-        .sourceObjectIds = d_sourceObjectIds,
+        .sources = std::move(d_sources),
+        .sourceObjectIds = std::move(d_sourceObjectIds),
         .numSources = static_cast<int>(h_sources.size()),
 
-        // additional resources for materials and coatings
-        .bufs = std::move(ctx.bufs),
+        // materials
+        .materials = core::MaterialTable{
+            .offsets = alpaka::getPtrNative(d_materialOffsets),
+            .energies = alpaka::getPtrNative(d_materialEnergies),
+            .refractiveIndices = alpaka::getPtrNative(d_materialRefractiveIndices),
+            .numMaterials = static_cast<int>(bakedMaterialSet.entries.size()),
+        },
+
+        // additional resources for materials, coatings and distributions
+        .coatings = std::move(ctx.bufs.coatings),
+        .distributionPrefixWeights = std::move(ctx.bufs.distributionPrefixWeights),
+        .distributionValues = std::move(ctx.bufs.distributionValues),
+        .materialOffsets = std::move(d_materialOffsets),
+        .materialEnergies = std::move(d_materialEnergies),
+        .materialRefractiveIndices = std::move(d_materialRefractiveIndices),
     };
 }
 
