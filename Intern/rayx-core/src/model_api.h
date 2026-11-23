@@ -5,24 +5,24 @@
  * - alias ir until it diverges
  */
 
+#include <algorithm>
 #include <array>
 #include <complex>
 #include <cstdint>
-#include <glm.hpp>
-#include <optional>
-#include <random>
-#include <string>
-#include <string_view>
-#include <variant>
-#include <vector>
-#include <algorithm>
 #include <format>
 #include <functional>
+#include <glm.hpp>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <random>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <type_traits>
+#include <variant>
+#include <vector>
 
 // TODO: decide wether we want to ship ir to the user or not. right now we do ship it
 // if we dont want to, then we have to define common enums in common.h and use no aliases here
@@ -35,19 +35,19 @@ namespace rayx::api {
 //////////////////////////////////////////////////////////////
 
 using UnlimitedArea = rayx::detail::ir::UnlimitedArea;
-using RectArea = rayx::detail::ir::RectArea;
-using EllipseArea = rayx::detail::ir::EllipseArea;
+using RectArea      = rayx::detail::ir::RectArea;
+using EllipseArea   = rayx::detail::ir::EllipseArea;
 using TrapezoidArea = rayx::detail::ir::TrapezoidArea;
 
 using Area            = rayx::detail::ir::Area;
 using LimitedArea     = rayx::detail::ir::LimitedArea;
 using DiffractiveArea = rayx::detail::ir::DiffractiveArea;
 
-using ToroidType = rayx::detail::ir::ToroidType;
-using FlatCurvature = rayx::detail::ir::FlatCurvature;
+using ToroidType       = rayx::detail::ir::ToroidType;
+using FlatCurvature    = rayx::detail::ir::FlatCurvature;
 using QuadricCurvature = rayx::detail::ir::QuadricCurvature;
-using ToroidCurvature = rayx::detail::ir::ToroidCurvature;
-using CubicCurvature = rayx::detail::ir::CubicCurvature;
+using ToroidCurvature  = rayx::detail::ir::ToroidCurvature;
+using CubicCurvature   = rayx::detail::ir::CubicCurvature;
 
 struct SphereCurvature {
     double radius;
@@ -95,7 +95,8 @@ struct CylinderCurvature {
     double exitArmLength;
 };
 
-using Curvature = std::variant<FlatCurvature, SphereCurvature, EllipsoidCurvature, ParaboloidCurvature, ConeCurvature, CylinderCurvature, QuadricCurvature, ToroidCurvature, CubicCurvature>;
+using Curvature = std::variant<FlatCurvature, SphereCurvature, EllipsoidCurvature, ParaboloidCurvature, ConeCurvature, CylinderCurvature,
+                               QuadricCurvature, ToroidCurvature, CubicCurvature>;
 
 using SlopeError = rayx::detail::ir::SlopeError;
 
@@ -111,10 +112,10 @@ using Coating = std::vector<CoatingLayer>;
 
 using DetectorBehavior = rayx::detail::ir::DetectorBehavior;
 using ApertureBehavior = rayx::detail::ir::ApertureBehavior;
-using SlitBehavior = rayx::detail::ir::SlitBehavior;
-using GratingBehavior = rayx::detail::ir::GratingBehavior;
-using RzpBehavior = rayx::detail::ir::RzpBehavior;
-using CrystalBehavior = rayx::detail::ir::CrystalBehavior;
+using SlitBehavior     = rayx::detail::ir::SlitBehavior;
+using GratingBehavior  = rayx::detail::ir::GratingBehavior;
+using RzpBehavior      = rayx::detail::ir::RzpBehavior;
+using CrystalBehavior  = rayx::detail::ir::CrystalBehavior;
 
 struct FoilBehavior {
     Material substrate;
@@ -128,7 +129,8 @@ struct MirrorBehavior {
     Coating coating;
 };
 
-using Behavior = std::variant<DetectorBehavior, ApertureBehavior, SlitBehavior, FoilBehavior, MirrorBehavior, GratingBehavior, RzpBehavior, CrystalBehavior>;
+using Behavior =
+    std::variant<DetectorBehavior, ApertureBehavior, SlitBehavior, FoilBehavior, MirrorBehavior, GratingBehavior, RzpBehavior, CrystalBehavior>;
 
 //////////////////////////////////////////////////////////////
 // elements
@@ -146,26 +148,26 @@ struct SurfaceElement {
 // source building blocks
 //////////////////////////////////////////////////////////////
 
-using UniformDistribution = rayx::detail::ir::UniformDistribution;
+using UniformDistribution  = rayx::detail::ir::UniformDistribution;
 using GaussianDistribution = rayx::detail::ir::GaussianDistribution;
-using ValuesDistribution = rayx::detail::ir::ValuesDistribution;
-using Distribution = rayx::detail::ir::Distribution;
-using ProductDistribution = rayx::detail::ir::ProductDistribution;
+using ValuesDistribution   = rayx::detail::ir::ValuesDistribution;
+using Distribution         = rayx::detail::ir::Distribution;
+using ProductDistribution  = rayx::detail::ir::ProductDistribution;
 
 //////////////////////////////////////////////////////////////
 // sources
 //////////////////////////////////////////////////////////////
 
-}
+}  // namespace rayx::api
 
 namespace rayx::detail {
 
 inline bool isFixed(const rayx::api::Distribution& dist) {
     return std::visit(rayx::detail::overload{
                           [](double) { return true; },
-                          [](const rays::api::UniformDistribution& d) { return d.width == 0; },
-                          [](const rays::api::GaussianDistribution& d) { return d.standardDeviation == 0; },
-                          [](const rays::api::ValuesDistribution& d) {
+                          [](const rayx::api::UniformDistribution& d) { return d.width == 0; },
+                          [](const rayx::api::GaussianDistribution& d) { return d.standardDeviation == 0; },
+                          [](const rayx::api::ValuesDistribution& d) {
                               return std::all_of(d.values.begin(), d.values.end(), [&](double v) { return v == d.values.front(); });
                           },
                       },
@@ -189,7 +191,7 @@ bool isCoherent(const std::array<D, 3>& origin, const std::array<D, 2>& angle, c
     return (transverseOriginFixed || angleFixed) && isFixed(origin[2]) && isFixed(energy);
 }
 
-}
+}  // namespace rayx::detail
 
 namespace rayx::api {
 
@@ -208,9 +210,7 @@ struct PointSource {
     Distribution rayEnergy;
     common::LocalElectricField polarization;
 
-    bool isCoherent() const {
-        return rayx::detail::isCoherent(rayOrigin, rayAngle, rayEnergy);
-    }
+    bool isCoherent() const { return rayx::detail::isCoherent(rayOrigin, rayAngle, rayEnergy); }
 };
 
 /**
@@ -232,9 +232,10 @@ struct ProductSource {
     int numRays() const {
         auto count = [](const ProductDistribution& dist) -> int {
             return std::visit(rayx::detail::overload{
-                [&](const double&) { return 1; },
-                [&](const ValuesDistribution& d) { return static_cast<int>(d.values.size()); },
-            }, dist);
+                                  [&](const double&) { return 1; },
+                                  [&](const ValuesDistribution& d) { return static_cast<int>(d.values.size()); },
+                              },
+                              dist);
         };
 
         int n = numRaysPerCombination;
@@ -244,16 +245,14 @@ struct ProductSource {
         return n;
     }
 
-    bool isCoherent() const {
-        return rayx::detail::isCoherent(rayOrigin, rayAngle, rayEnergy);
-    }
+    bool isCoherent() const { return rayx::detail::isCoherent(rayOrigin, rayAngle, rayEnergy); }
 };
 
-using UndulatorSigmaType = rayx::detail::ir::UndulatorSigmaType;
+using UndulatorSigmaType    = rayx::detail::ir::UndulatorSigmaType;
 using SimpleUndulatorSource = rayx::detail::ir::SimpleUndulatorSource;
 
 using ElectronEnergyOrientation = rayx::detail::ir::ElectronEnergyOrientation;
-using DipoleSource = rayx::detail::ir::DipoleSource;
+using DipoleSource              = rayx::detail::ir::DipoleSource;
 
 // TODO:
 // struct FieldSource {
@@ -275,8 +274,8 @@ using DipoleSource = rayx::detail::ir::DipoleSource;
 //////////////////////////////////////////////////////////////
 
 using Element = std::variant<SurfaceElement>;
-using Source = std::variant<PointSource, ProductSource, SimpleUndulatorSource, DipoleSource>;
-using Object = rayx::detail::variant_cat_t<Element, Source>;
+using Source  = std::variant<PointSource, ProductSource, SimpleUndulatorSource, DipoleSource>;
+using Object  = rayx::detail::variant_cat_t<Element, Source>;
 
 template <typename T>
 constexpr bool isElement() {
@@ -292,13 +291,9 @@ constexpr bool isElement(const Object& object) {
     return std::visit([]<typename T>(const T&) { return isElement<std::decay_t<T>>(); }, object);
 }
 
-constexpr bool isSurfaceElement(const Element& element) {
-    return std::holds_alternative<SurfaceElement>(element);
-}
+constexpr bool isSurfaceElement(const Element& element) { return std::holds_alternative<SurfaceElement>(element); }
 
-constexpr bool isSurfaceElement(const Object& object) {
-    return std::holds_alternative<SurfaceElement>(object);
-}
+constexpr bool isSurfaceElement(const Object& object) { return std::holds_alternative<SurfaceElement>(object); }
 
 constexpr bool isSource(const Object& object) {
     return std::visit([]<typename T>(const T&) { return isSource<std::decay_t<T>>(); }, object);
@@ -314,30 +309,28 @@ struct Beamline {
 
 using MaterialSetEntry = rayx::detail::ir::MaterialSetEntry;
 
+// TODO: what happens if there is only 1 energy for a material? will the binrary search during trace find it?
 /**
  *  thread-safe. the functions passed in must be thread-safe themselves.
  *  a set constructed from a map keeps its materials in the cache only.
  */
 class MaterialSet {
-public:
-    MaterialSet(std::function<bool(std::string_view)> hasMaterial,
-                std::function<std::vector<std::string>()> listMaterials,
+  public:
+    MaterialSet(std::function<bool(std::string_view)> hasMaterial, std::function<std::vector<std::string>()> listMaterials,
                 std::function<MaterialSetEntry(std::string_view)> getMaterial)
-        : m_listMaterials(std::move(listMaterials)),
-          m_hasMaterial(std::move(hasMaterial)),
-          m_getMaterial(std::move(getMaterial)) {}
+        : m_listMaterials(std::move(listMaterials)), m_hasMaterial(std::move(hasMaterial)), m_getMaterial(std::move(getMaterial)) {}
 
     /// the materials go straight into the cache, so they are held in memory only once. no functions are needed.
     MaterialSet(std::map<std::string, MaterialSetEntry> materials) {
-        m_cache.merge(materials); // moves the map nodes, the tables are not copied
+        m_cache.merge(materials);  // moves the map nodes, the tables are not copied
     }
 
     // not movable because of the mutex. material sets are shared via std::shared_ptr anyway.
     MaterialSet(const MaterialSet&) = delete;
-    MaterialSet(MaterialSet&&) = delete;
+    MaterialSet(MaterialSet&&)      = delete;
 
     MaterialSet& operator=(const MaterialSet&) = delete;
-    MaterialSet& operator=(MaterialSet&&) = delete;
+    MaterialSet& operator=(MaterialSet&&)      = delete;
 
     std::vector<std::string> listMaterials() const {
         if (m_listMaterials) return m_listMaterials();
@@ -375,13 +368,13 @@ public:
         return m_cache.try_emplace(std::string(material), std::move(entry)).first->second;
     }
 
-private:
+  private:
     std::function<std::vector<std::string>()> m_listMaterials;
     std::function<bool(std::string_view)> m_hasMaterial;
     std::function<MaterialSetEntry(std::string_view)> m_getMaterial;
 
     // std::less<> allows lookups with std::string_view, without constructing a std::string
-    mutable std::map<std::string, MaterialSetEntry, std::less<>> m_cache; // holds all materials if constructed from a map
+    mutable std::map<std::string, MaterialSetEntry, std::less<>> m_cache;  // holds all materials if constructed from a map
     mutable std::mutex m_mutex;
 };
 
@@ -400,9 +393,9 @@ std::shared_ptr<MaterialSet> getBuiltinMaterialSet(BuiltinMaterialSetTag tag);
 // tracing
 //////////////////////////////////////////////////////////////
 
-using TraceModeSequential = rayx::detail::ir::TraceModeSequential;
+using TraceModeSequential    = rayx::detail::ir::TraceModeSequential;
 using TraceModeNonSequential = rayx::detail::ir::TraceModeNonSequential;
-using TraceMode = rayx::detail::ir::TraceMode;
+using TraceMode              = rayx::detail::ir::TraceMode;
 
 struct TraceParams {
     uint64_t seed;
@@ -414,7 +407,7 @@ struct TraceParams {
     /// material sets to use for refractive index lookups.
     /// fallback order: the first material set is checked first, then the second, etc.
     /// must not be empty.
-    std::vector<std::shared_ptr<MaterialSet>> materialSets = { getBuiltinMaterialSet(BuiltinMaterialSetTag::Palik) };
+    std::vector<std::shared_ptr<MaterialSet>> materialSets = {getBuiltinMaterialSet(BuiltinMaterialSetTag::Palik)};
 };
 
-}
+}  // namespace rayx::api

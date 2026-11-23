@@ -7,4 +7,4 @@ namespace rayx {
 using namespace api;
 using namespace common;
 
-}
+}  // namespace rayx

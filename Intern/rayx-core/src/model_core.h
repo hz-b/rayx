@@ -5,6 +5,7 @@
  *  - alias ir until it diverges
  */
 
+#include <alpaka/alpaka.hpp>
 #include <array>
 #include <complex>
 #include <cstdint>
@@ -12,28 +13,23 @@
 #include <variant>
 #include <vector>
 
-#include <alpaka/alpaka.hpp>
-
 #include "model_ir.h"
 
 namespace rayx::detail::core {
-
-template <typename Acc, typename T>
-using Buf = alpaka::Buf<Acc, T, alpaka::Dim<1>, int32_t>;
 
 //////////////////////////////////////////////////////////////
 // element building blocks
 //////////////////////////////////////////////////////////////
 
-using Area = ir::Area;
-using LimitedArea = ir::LimitedArea;
+using Area            = ir::Area;
+using LimitedArea     = ir::LimitedArea;
 using DiffractiveArea = ir::DiffractiveArea;
 
-using FlatCurvature = ir::FlatCurvature;
+using FlatCurvature    = ir::FlatCurvature;
 using QuadricCurvature = ir::QuadricCurvature;
-using ToroidCurvature = ir::ToroidCurvature;
-using CubicCurvature = ir::CubicCurvature;
-using Curvature = ir::Curvature;
+using ToroidCurvature  = ir::ToroidCurvature;
+using CubicCurvature   = ir::CubicCurvature;
+using Curvature        = ir::Curvature;
 
 using SlopeError = ir::SlopeError;
 
@@ -47,7 +43,7 @@ struct Coating {
 
 using DetectorBehavior = ir::DetectorBehavior;
 using ApertureBehavior = ir::ApertureBehavior;
-using SlitBehavior = ir::SlitBehavior;
+using SlitBehavior     = ir::SlitBehavior;
 
 struct FoilBehavior {
     double substrateThickness;
@@ -62,10 +58,11 @@ struct MirrorBehavior {
 };
 
 using GratingBehavior = ir::GratingBehavior;
-using RzpBehavior = ir::RzpBehavior;
+using RzpBehavior     = ir::RzpBehavior;
 using CrystalBehavior = ir::CrystalBehavior;
 
-using Behavior = std::variant<DetectorBehavior, ApertureBehavior, SlitBehavior, FoilBehavior, MirrorBehavior, GratingBehavior, RzpBehavior, CrystalBehavior>;
+using Behavior =
+    std::variant<DetectorBehavior, ApertureBehavior, SlitBehavior, FoilBehavior, MirrorBehavior, GratingBehavior, RzpBehavior, CrystalBehavior>;
 
 //////////////////////////////////////////////////////////////
 // elements
@@ -81,7 +78,7 @@ struct SurfaceElementGeometry {
 // source building blocks
 //////////////////////////////////////////////////////////////
 
-using UniformDistribution = ir::UniformDistribution;
+using UniformDistribution  = ir::UniformDistribution;
 using GaussianDistribution = ir::GaussianDistribution;
 
 /// points into one of Bufs::distributionPrefixWeights and one of Bufs::distributionValues
@@ -92,7 +89,7 @@ struct ValuesDistribution {
     int size;
 };
 
-using Distribution = std::variant<double, UniformDistribution, GaussianDistribution, ValuesDistribution>;
+using Distribution        = std::variant<double, UniformDistribution, GaussianDistribution, ValuesDistribution>;
 using ProductDistribution = std::variant<double, ValuesDistribution>;
 
 //////////////////////////////////////////////////////////////
@@ -118,7 +115,7 @@ struct ProductSource {
 };
 
 using SimpleUndulatorSource = ir::SimpleUndulatorSource;
-using DipoleSource = ir::DipoleSource;
+using DipoleSource          = ir::DipoleSource;
 
 using Source = std::variant<PointSource, ProductSource, SimpleUndulatorSource, DipoleSource>;
 
@@ -132,7 +129,7 @@ using Source = std::variant<PointSource, ProductSource, SimpleUndulatorSource, D
  *  the energies of one material are sorted in ascending order.
  */
 struct MaterialTable {
-    const int32_t* offsets;                        // numMaterials + 1 entries
+    const int32_t* offsets;  // numMaterials + 1 entries
     const double* energies;
     const std::complex<double>* refractiveIndices;  // same size as energies
     int numMaterials;
@@ -157,9 +154,20 @@ static_assert(std::is_trivially_copyable_v<CoatingLayer>);
 static_assert(std::is_trivially_copyable_v<MaterialTable>);
 static_assert(std::is_trivially_copyable_v<std::complex<double>>);
 
+template <typename Acc, typename T>
+using Buf = alpaka::Buf<Acc, T, alpaka::DimInt<1>, int32_t>;
+
+// TODO: reorganize Beamline and TraceParams to fit how tracing actually uses it.
 template <typename Acc>
-struct Beamline {
+struct TraceParams {
+    uint64_t seed;
+    bool sequential;
+    int maxEvents;
+    common::RayAttrMask attrRecordMask;
+    int maxBatchSize;
+
     Buf<Acc, Transform> transforms;
+    Buf<Acc, bool> objectRecordMask;
     int numObjects;
 
     Buf<Acc, SurfaceElementGeometry> surfaceElementGeometries;
@@ -174,12 +182,12 @@ struct Beamline {
     MaterialTable materials;
 
     // additional resources for materials, coatings and distributions
-    std::vector<Buf<Acc, CoatingLayer>> coatings;               // one per coating
-    std::vector<Buf<Acc, double>> distributionPrefixWeights;    // one per ValuesDistribution
-    std::vector<Buf<Acc, double>> distributionValues;           // one per ValuesDistribution
+    std::vector<Buf<Acc, CoatingLayer>> coatings;             // one per coating
+    std::vector<Buf<Acc, double>> distributionPrefixWeights;  // one per ValuesDistribution
+    std::vector<Buf<Acc, double>> distributionValues;         // one per ValuesDistribution
     Buf<Acc, int32_t> materialOffsets;
     Buf<Acc, double> materialEnergies;
     Buf<Acc, std::complex<double>> materialRefractiveIndices;
 };
 
-}
+}  // namespace rayx::detail::core

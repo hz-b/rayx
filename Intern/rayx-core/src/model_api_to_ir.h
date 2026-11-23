@@ -18,4 +18,4 @@ namespace rayx::detail {
  */
 ir::TraceParams toIr(const api::Beamline& apiBeamline, const api::TraceParams& apiParams);
 
-}
+}  // namespace rayx::detail

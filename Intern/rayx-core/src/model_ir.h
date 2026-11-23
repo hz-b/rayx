@@ -3,11 +3,10 @@
 #include <array>
 #include <complex>
 #include <cstdint>
+#include <glm.hpp>
 #include <optional>
 #include <variant>
 #include <vector>
-
-#include <glm.hpp>
 
 #include "model_common.h"
 #include "model_misc.h"
@@ -164,7 +163,8 @@ struct CrystalBehavior {
     double structureFactorImFHC;
 };
 
-using Behavior = std::variant<DetectorBehavior, ApertureBehavior, SlitBehavior, FoilBehavior, MirrorBehavior, GratingBehavior, RzpBehavior, CrystalBehavior>;
+using Behavior =
+    std::variant<DetectorBehavior, ApertureBehavior, SlitBehavior, FoilBehavior, MirrorBehavior, GratingBehavior, RzpBehavior, CrystalBehavior>;
 
 //////////////////////////////////////////////////////////////
 // elements
@@ -190,16 +190,16 @@ struct UniformDistribution {
 struct GaussianDistribution {
     double mean;
     double standardDeviation;
-    std::optional<double> clipping; // if provided, the distribution is truncated at mean +/- clipping * standardDeviation
+    std::optional<double> clipping;  // if provided, the distribution is truncated at mean +/- clipping * standardDeviation
 };
 
 struct ValuesDistribution {
     std::vector<double> values;
-    std::optional<std::vector<double>> weights; // if provided, must have same size as values.
-    //bool smooth; // TODO: makes sense for Distribution but not for ProductDistribution.
+    std::optional<std::vector<double>> weights;  // if provided, must have same size as values.
+    // bool smooth; // TODO: makes sense for Distribution but not for ProductDistribution.
 };
 
-using Distribution = std::variant<double, UniformDistribution, GaussianDistribution, ValuesDistribution>;
+using Distribution        = std::variant<double, UniformDistribution, GaussianDistribution, ValuesDistribution>;
 using ProductDistribution = std::variant<double, ValuesDistribution>;
 
 //////////////////////////////////////////////////////////////
@@ -270,8 +270,8 @@ struct DipoleSource {
 //////////////////////////////////////////////////////////////
 
 using Element = std::variant<SurfaceElement>;
-using Source = std::variant<PointSource, ProductSource, SimpleUndulatorSource, DipoleSource>;
-using Object = variant_cat_t<Element, Source>;
+using Source  = std::variant<PointSource, ProductSource, SimpleUndulatorSource, DipoleSource>;
+using Object  = variant_cat_t<Element, Source>;
 
 template <typename T>
 constexpr bool isElement() {
@@ -287,13 +287,9 @@ constexpr bool isElement(const Object& object) {
     return std::visit([]<typename T>(const T&) { return isElement<std::decay_t<T>>(); }, object);
 }
 
-constexpr bool isSurfaceElement(const Element& element) {
-    return std::holds_alternative<SurfaceElement>(element);
-}
+constexpr bool isSurfaceElement(const Element& element) { return std::holds_alternative<SurfaceElement>(element); }
 
-constexpr bool isSurfaceElement(const Object& object) {
-    return std::holds_alternative<SurfaceElement>(object);
-}
+constexpr bool isSurfaceElement(const Object& object) { return std::holds_alternative<SurfaceElement>(object); }
 
 constexpr bool isSource(const Object& object) {
     return std::visit([]<typename T>(const T&) { return isSource<std::decay_t<T>>(); }, object);
@@ -310,7 +306,7 @@ struct Beamline {
 /// must be sorted by energy in ascending order
 struct MaterialSetEntry {
     std::vector<double> energies;
-    std::vector<std::complex<double>> refractiveIndices; // must be same size as energies
+    std::vector<std::complex<double>> refractiveIndices;  // must be same size as energies
 };
 
 struct BakedMaterialSet {
@@ -321,8 +317,10 @@ struct BakedMaterialSet {
 // tacing
 //////////////////////////////////////////////////////////////
 
-struct TraceModeSequential {}; // requires one source at `beamline objects index = 0` and no other sources
-struct TraceModeNonSequential { std::optional<int> maxEvents; }; // TODO: indicate that the default is a computed number of maxEvents, not infinite
+struct TraceModeSequential {};  // requires one source at `beamline objects index = 0` and no other sources
+struct TraceModeNonSequential {
+    std::optional<int> maxEvents;
+};  // TODO: indicate that the default is a computed number of maxEvents, not infinite
 using TraceMode = std::variant<TraceModeSequential, TraceModeNonSequential>;
 
 struct TraceParams {
@@ -335,4 +333,4 @@ struct TraceParams {
     BakedMaterialSet bakedMaterialSet;
 };
 
-}
+}  // namespace rayx::detail::ir

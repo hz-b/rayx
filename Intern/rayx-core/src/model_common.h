@@ -10,7 +10,8 @@
 
 /**
  *  common across api and core.
- *  this file should only contain types that are used in both api and core. if the meaning of a type is different in api and core, it should be defined in the respective namespace, and not here.
+ *  this file should only contain types that are used in both api and core. if the meaning of a type is different in api and core, it should be
+ * defined in the respective namespace, and not here.
  */
 namespace rayx::common {
 
@@ -21,7 +22,7 @@ namespace rayx::common {
 using RandCounter = uint64_t;
 // TODO: we could use the tracer types instead. e.g. glm::tvec3<std::complex<double>>
 using LocalElectricField = std::array<std::complex<double>, 2>;
-using ElectricField = std::array<std::complex<double>, 3>;
+using ElectricField      = std::array<std::complex<double>, 3>;
 
 enum class EventType {
     Uninitialized = 0,
@@ -114,4 +115,4 @@ struct Rays {
 #undef X
 };
 
-}
+}  // namespace rayx::common
