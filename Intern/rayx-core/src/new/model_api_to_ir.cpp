@@ -472,8 +472,8 @@ ir::TraceParams toIr(const api::Beamline& apiBeamline, const api::TraceParams& a
         .objectRecordMask = apiParams.objectRecordMask,
         .attrRecordMask   = apiParams.attrRecordMask,
         .maxBatchSize     = apiParams.maxBatchSize,
-        .beamline         = std::move(irBeamline),
         .bakedMaterialSet = std::move(irMaterialSet),
+        .beamline         = std::move(irBeamline),
     };
 }
 

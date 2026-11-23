@@ -185,7 +185,7 @@ inline bool isFixed(const rayx::api::ProductDistribution& dist) {
 }
 
 template <typename D>
-bool isCoherent(const std::array<D, 3>& origin, const std::array<D, 2>& angle, const D& energy) {
+inline bool isCoherent(const std::array<D, 3>& origin, const std::array<D, 2>& angle, const D& energy) {
     const bool transverseOriginFixed = isFixed(origin[0]) && isFixed(origin[1]);
     const bool angleFixed            = isFixed(angle[0]) && isFixed(angle[1]);
     return (transverseOriginFixed || angleFixed) && isFixed(origin[2]) && isFixed(energy);

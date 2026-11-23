@@ -67,4 +67,6 @@ void testABC() {
     using Queue             = alpaka::Queue<Acc, alpaka::Blocking>;
     auto q                  = Queue(devAcc);
     auto core               = rayx::detail::toCore<Acc>(q, devHost, devAcc, ir);
+
+    rayx::trace(core);
 }

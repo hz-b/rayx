@@ -38,14 +38,14 @@ struct Context {
 // deleted function, that catches missing implementations of toIr() and prevents infinite recursion
 // when compiller tries to call this function, it is probably because an implementation of toCore() is missing for a type
 template <typename Ctx, typename T>
-void toCore(Ctx&, const T&) = delete;
+inline void toCore(Ctx&, const T&) = delete;
 
 //////////////////////////////////////////////////////////////
 // element building blocks
 //////////////////////////////////////////////////////////////
 
 template <typename Ctx>
-core::Coating toCore(Ctx& ctx, const ir::Coating& coating) {
+inline core::Coating toCore(Ctx& ctx, const ir::Coating& coating) {
     // copied straight from the ir, which stays alive until alpaka::wait(q)
     auto d_coating = alpaka::allocAsyncBufIfSupported<core::CoatingLayer, int32_t>(ctx.q, static_cast<int32_t>(coating.size()));
     alpaka::memcpy(ctx.q, d_coating, alpaka::createView(ctx.devHost, coating, static_cast<int32_t>(coating.size())));
@@ -60,7 +60,7 @@ core::Coating toCore(Ctx& ctx, const ir::Coating& coating) {
 }
 
 template <typename Ctx>
-core::Behavior toCore(Ctx& ctx, const ir::MirrorBehavior& behavior) {
+inline core::Behavior toCore(Ctx& ctx, const ir::MirrorBehavior& behavior) {
     return core::MirrorBehavior{
         .substrate = behavior.substrate,
         .coating   = toCore(ctx, behavior.coating),
@@ -68,7 +68,7 @@ core::Behavior toCore(Ctx& ctx, const ir::MirrorBehavior& behavior) {
 }
 
 template <typename Ctx>
-core::Behavior toCore(Ctx& ctx, const ir::FoilBehavior& behavior) {
+inline core::Behavior toCore(Ctx& ctx, const ir::FoilBehavior& behavior) {
     return core::FoilBehavior{
         .substrateThickness = behavior.substrateThickness,
         .substrateRoughness = behavior.substrateRoughness,
@@ -78,7 +78,7 @@ core::Behavior toCore(Ctx& ctx, const ir::FoilBehavior& behavior) {
 }
 
 template <typename Ctx>
-core::Behavior toCore(Ctx& ctx, const ir::Behavior& behavior) {
+inline core::Behavior toCore(Ctx& ctx, const ir::Behavior& behavior) {
     return std::visit(
         [&]<typename T>(const T& b) -> core::Behavior {
             if constexpr (variant_contains_v<T, core::Behavior>)
@@ -94,7 +94,7 @@ core::Behavior toCore(Ctx& ctx, const ir::Behavior& behavior) {
 //////////////////////////////////////////////////////////////
 
 template <typename R, typename Ctx>
-R toCore(Ctx& ctx, const ir::ValuesDistribution& dist) {
+inline R toCore(Ctx& ctx, const ir::ValuesDistribution& dist) {
     const auto size = dist.values.size();
 
     if (dist.weights && dist.weights->size() != size) {
@@ -104,6 +104,7 @@ R toCore(Ctx& ctx, const ir::ValuesDistribution& dist) {
 
     std::vector<double> prefixWeights(size);
 
+    // TODO: these algorithms can actually run on device
     if (dist.weights)
         std::inclusive_scan(dist.weights->begin(), dist.weights->end(), prefixWeights.begin());
     else
@@ -130,7 +131,7 @@ R toCore(Ctx& ctx, const ir::ValuesDistribution& dist) {
 }
 
 template <typename Ctx>
-core::Distribution toCore(Ctx& ctx, const ir::Distribution& dist) {
+inline core::Distribution toCore(Ctx& ctx, const ir::Distribution& dist) {
     return std::visit(
         [&]<typename T>(const T& d) -> core::Distribution {
             if constexpr (variant_contains_v<T, core::Distribution>)
@@ -142,7 +143,7 @@ core::Distribution toCore(Ctx& ctx, const ir::Distribution& dist) {
 }
 
 template <typename Ctx>
-core::ProductDistribution toCore(Ctx& ctx, const ir::ProductDistribution& dist) {
+inline core::ProductDistribution toCore(Ctx& ctx, const ir::ProductDistribution& dist) {
     return std::visit(
         [&]<typename T>(const T& d) -> core::ProductDistribution {
             if constexpr (variant_contains_v<T, core::ProductDistribution>)
@@ -158,7 +159,7 @@ core::ProductDistribution toCore(Ctx& ctx, const ir::ProductDistribution& dist) 
 //////////////////////////////////////////////////////////////
 
 template <typename Ctx>
-core::Source toCore(Ctx& ctx, const ir::PointSource& source) {
+inline core::Source toCore(Ctx& ctx, const ir::PointSource& source) {
     return core::PointSource{
         .numRays   = source.numRays,
         .rayOffset = source.rayOffset,
@@ -179,7 +180,7 @@ core::Source toCore(Ctx& ctx, const ir::PointSource& source) {
 }
 
 template <typename Ctx>
-core::Source toCore(Ctx& ctx, const ir::ProductSource& source) {
+inline core::Source toCore(Ctx& ctx, const ir::ProductSource& source) {
     return core::ProductSource{
         .numRaysPerCombination = source.numRaysPerCombination,
         .rayOffset             = source.rayOffset,
@@ -198,6 +199,39 @@ core::Source toCore(Ctx& ctx, const ir::ProductSource& source) {
         .polarization = source.polarization,
     };
 }
+
+template <typename Ctx>
+inline core::Source toCore(Ctx& ctx, const ir::SimpleUndulatorSource& source) {
+    return core::SimpleUndulatorSource{
+        undulatorSigmaType = source.undulatorSigmaType,
+        undulatorLength = source.undulatorLength,
+        electronSigmaX = source.electronSigmaX,
+        electronSigmaXs = source.electronSigmaXs,
+        electronSigmaY = source.electronSigmaY,
+        electronSigmaYs = source.electronSigmaYs,
+        depth = source.depth,
+        photonEnergy = source.photonEnergy,
+        polarization = source.polarization,
+    };
+}
+
+template <typename Ctx>
+inline core::Source toCore(Ctx& ctx, const ir::DipoleSource& source) {
+    return core::DipoleSource{
+        bendingRadius = source.bendingRadius,
+        electronEnergyOrientation = source.electronEnergyOrientation,
+        width = source.width,
+        height = source.height,
+        electronEnergy = source.electronEnergy,
+        criticalEnergy = source.criticalEnergy,
+        photonEnergy = source.photonEnergy,
+        verticalElectronBeamDivergence = source.verticalElectronBeamDivergence,
+        energySpread = source.energySpread,
+        horizontalDivergence = source.horizontalDivergence,
+    };
+}
+
+}  // namespace rayx::detail
 
 //////////////////////////////////////////////////////////////
 // materials
@@ -242,7 +276,7 @@ inline core::Transform toCore(const glm::dmat4& globalTransform) {
 }
 
 template <typename Acc, typename Queue, typename DevHost, typename DevAcc>
-core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devAcc, const ir::TraceParams& traceParams) {
+inline core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devAcc, const ir::TraceParams& traceParams) {
     auto ctx = Context<Queue, Acc>{
         .q                         = q,
         .devHost                   = devHost,
@@ -265,9 +299,7 @@ core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devAcc, const ir:
     alpaka::memcpy(q, d_transforms, alpaka::createView(ctx.devHost, globalTransforms, static_cast<int32_t>(globalTransforms.size())));
 
     auto isIrSurfaceElement = [](const ir::Object& object) { return ir::isSurfaceElement(object); };
-
     auto toIrSurfaceElement = [](const ir::Object& object) -> const ir::SurfaceElement& { return std::get<ir::SurfaceElement>(object); };
-
     auto irSurfaceElements = std::views::all(beamline.objects) | std::views::filter(isIrSurfaceElement) | std::views::transform(toIrSurfaceElement);
 
     auto toCoreElementGeometry = [](const ir::SurfaceElement& element) -> core::SurfaceElementGeometry {
@@ -312,12 +344,11 @@ core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devAcc, const ir:
     auto toCoreSource = [&](const ir::Object& object) -> core::Source {
         return std::visit(
             [&]<typename T>(const T& o) -> core::Source {
-                if constexpr (variant_contains_v<T, core::Source>)
-                    return o;
-                else if constexpr (variant_contains_v<T, ir::Source>)
+                if constexpr (variant_contains_v<T, ir::Source>)
                     return toCore(ctx, o);
                 else {
-                    // probably an element
+                    // should be unreachable because we filtered for sources
+                    // but we need to return something to satisfy the compiler
                     alpaka::wait(q);
                     throw std::invalid_argument("toCoreSource: unknown ir::Source variant");
                 }
@@ -328,8 +359,11 @@ core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devAcc, const ir:
     auto irSources = std::views::all(beamline.objects) | std::views::filter(isIrSource);
 
     std::vector<core::Source> h_sources;
+    std::vector<int> sourceNumRays;
     h_sources.reserve(beamline.objects.size());
-    for (const auto& source : irSources) h_sources.push_back(toCoreSource(source));
+    for (const auto& source : irSources) {
+        h_sources.push_back(toCoreSource(source));
+    }
     auto d_sources = alpaka::allocAsyncBufIfSupported<core::Source, int32_t>(q, static_cast<int32_t>(h_sources.size()));
     alpaka::memcpy(q, d_sources, alpaka::createView(ctx.devHost, h_sources, static_cast<int32_t>(h_sources.size())));
 
@@ -351,6 +385,7 @@ core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devAcc, const ir:
     alpaka::memcpy(q, d_materialRefractiveIndices,
                    alpaka::createView(ctx.devHost, h_materials.refractiveIndices, static_cast<int32_t>(h_materials.refractiveIndices.size())));
 
+    // TODO: the 8*2*numObjects is kinda obscured here. put it at a cozy place
     auto toMaxEvents = [&](const ir::TraceMode& traceMode) -> int {
         if (std::holds_alternative<ir::TraceModeSequential>(traceMode)) return beamline.objects.size();
         if (const auto* nonSeq = std::get_if<ir::TraceModeNonSequential>(&traceMode)) {
@@ -393,6 +428,7 @@ core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devAcc, const ir:
 
         // sources
         .sources         = std::move(d_sources),
+        .sourceNumRays   = sourceNumRays,
         .sourceObjectIds = std::move(d_sourceObjectIds),
         .numSources      = static_cast<int>(h_sources.size()),
 

@@ -320,7 +320,7 @@ struct BakedMaterialSet {
 struct TraceModeSequential {};  // requires one source at `beamline objects index = 0` and no other sources
 struct TraceModeNonSequential {
     std::optional<int> maxEvents;
-};  // TODO: indicate that the default is a computed number of maxEvents, not infinite
+};
 using TraceMode = std::variant<TraceModeSequential, TraceModeNonSequential>;
 
 struct TraceParams {
@@ -329,8 +329,8 @@ struct TraceParams {
     std::vector<bool> objectRecordMask;
     common::RayAttrMask attrRecordMask;
     std::optional<int> maxBatchSize;
-    Beamline beamline;
     BakedMaterialSet bakedMaterialSet;
+    Beamline beamline;
 };
 
 }  // namespace rayx::detail::ir

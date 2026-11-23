@@ -97,7 +97,6 @@ using ProductDistribution = std::variant<double, ValuesDistribution>;
 //////////////////////////////////////////////////////////////
 
 struct PointSource {
-    int numRays;
     double rayOffset;
     std::array<Distribution, 3> rayOrigin;
     std::array<Distribution, 2> rayAngle;
@@ -106,12 +105,40 @@ struct PointSource {
 };
 
 struct ProductSource {
-    int numRaysPerCombination;
     double rayOffset;
     std::array<ProductDistribution, 3> rayOrigin;
     std::array<ProductDistribution, 2> rayAngle;
     ProductDistribution photonEnergy;
     common::LocalElectricField polarization;
+};
+
+using UndulatorSigmaType = rayx::detail::ir::UndulatorSigmaType;
+
+struct SimpleUndulatorSource {
+    UndulatorSigmaType undulatorSigmaType;
+    double undulatorLength;
+    double electronSigmaX;
+    double electronSigmaXs;
+    double electronSigmaY;
+    double electronSigmaYs;
+    double depth;
+    double photonEnergy;
+    common::LocalElectricField polarization;
+};
+
+using ElectronEnergyOrientation = rayx::detail::ir::ElectronEnergyOrientation;
+
+struct DipoleSource {
+    double bendingRadius;
+    ElectronEnergyOrientation electronEnergyOrientation;
+    double width;
+    double height;
+    double electronEnergy;
+    double criticalEnergy;
+    double photonEnergy;
+    double verticalElectronBeamDivergence;
+    double energySpread;
+    double horizontalDivergence;
 };
 
 using SimpleUndulatorSource = ir::SimpleUndulatorSource;
@@ -177,6 +204,7 @@ struct TraceParams {
 
     Buf<Acc, Source> sources;
     Buf<Acc, int> sourceObjectIds;
+    std::vector<int> sourceNumRays;
     int numSources;
 
     MaterialTable materials;
