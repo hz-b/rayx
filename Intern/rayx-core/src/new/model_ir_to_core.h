@@ -6,11 +6,12 @@
  *  - upload the model to the device
  */
 
+#include <algorithm>
 #include <complex>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <numeric>
-#include <ranges>
 #include <stdexcept>
 #include <variant>
 #include <vector>
@@ -20,23 +21,79 @@
 
 namespace rayx::detail {
 
+/**
+ *  everything the conversion needs while it walks the ir:
+ *  - the host side of the core model, one buffer per field of core::TraceParams. filled by the collect() overloads.
+ *  - the device buffers that the core model points into. they are handed over to the returned core::TraceParams.
+ *
+ *  all copies to the device are async, so every host buffer they read from lives here and dies only after alpaka::wait(q).
+ */
 template <typename Queue, typename Acc>
 struct Context {
     Queue q;
     alpaka::DevCpu devHost;
     alpaka::Dev<Acc> devAcc;
 
-    std::vector<core::Buf<Acc, core::CoatingLayer>> coatings;       // one per coating
-    std::vector<core::Buf<Acc, double>> distributionPrefixWeights;  // one per ValuesDistribution
-    std::vector<core::Buf<Acc, double>> distributionValues;         // one per ValuesDistribution
+    // objects
+    std::vector<core::Transform> h_transforms;  // one per object
+    std::unique_ptr<bool[]> h_objectRecordMask;  // std::vector<bool> is a bitset, the copy needs real bools
 
-    // host data that async copies read from. must stay alive until alpaka::wait(q).
+    // elements
+    std::vector<core::SurfaceElementGeometry> h_surfaceElementGeometries;
+    std::vector<core::Behavior> h_surfaceElementBehaviors;
+    std::vector<int> h_surfaceElementObjectIds;
+
+    // sources
+    std::vector<core::Source> h_sources;
+    std::vector<int> h_sourceNumRays;
+    std::vector<int> h_sourceObjectIds;
+
+    // materials, all entries of the baked material set concatenated
+    std::vector<int32_t> h_materialOffsets;
+    std::vector<double> h_materialEnergies;
+    std::vector<std::complex<double>> h_materialRefractiveIndices;
+
+    // the prefix weights of the ValuesDistributions. they are computed here, so they need storage of their own.
     // moving the inner vectors (when the outer one grows) keeps their data pointers valid.
     std::vector<std::vector<double>> h_prefixWeights;
+
+    // device buffers that are referenced by pointer from within the core model, instead of being a field of core::TraceParams
+    std::vector<core::Buf<Acc, core::CoatingLayer>> d_coatings;       // one per coating
+    std::vector<core::Buf<Acc, double>> d_distributionPrefixWeights;  // one per ValuesDistribution
+    std::vector<core::Buf<Acc, double>> d_distributionValues;         // one per ValuesDistribution
+
+    /// the async copies read from the host buffers above, so the queue must be done with them before they die.
+    /// this also covers the paths that leave the conversion by throwing.
+    ~Context() { alpaka::wait(q); }
+
+    /// numObjects is an upper bound for the elements and the sources. the exact counts would need another pass.
+    void reserve(size_t numObjects) {
+        h_transforms.reserve(numObjects);
+        h_surfaceElementGeometries.reserve(numObjects);
+        h_surfaceElementBehaviors.reserve(numObjects);
+        h_surfaceElementObjectIds.reserve(numObjects);
+        h_sources.reserve(numObjects);
+        h_sourceNumRays.reserve(numObjects);
+        h_sourceObjectIds.reserve(numObjects);
+    }
 };
 
-// deleted function, that catches missing implementations of toIr() and prevents infinite recursion
-// when compiller tries to call this function, it is probably because an implementation of toCore() is missing for a type
+/// allocates a device buffer and starts copying the host data into it. the host data must outlive the copy, see ~Context()
+template <typename Ctx, typename T>
+inline auto upload(Ctx& ctx, const T* hostData, size_t size) {
+    const auto extent = static_cast<int32_t>(size);
+    auto d_buf        = alpaka::allocAsyncBufIfSupported<T, int32_t>(ctx.q, extent);
+    alpaka::memcpy(ctx.q, d_buf, alpaka::createView(ctx.devHost, hostData, extent));
+    return d_buf;
+}
+
+template <typename Ctx, typename T>
+inline auto upload(Ctx& ctx, const std::vector<T>& hostData) {
+    return upload(ctx, hostData.data(), hostData.size());
+}
+
+// deleted function, that catches missing implementations of toCore() and prevents infinite recursion
+// when compiler tries to call this function, it is probably because an implementation of toCore() is missing for a type
 template <typename Ctx, typename T>
 inline void toCore(Ctx&, const T&) = delete;
 
@@ -47,15 +104,14 @@ inline void toCore(Ctx&, const T&) = delete;
 template <typename Ctx>
 inline core::Coating toCore(Ctx& ctx, const ir::Coating& coating) {
     // copied straight from the ir, which stays alive until alpaka::wait(q)
-    auto d_coating = alpaka::allocAsyncBufIfSupported<core::CoatingLayer, int32_t>(ctx.q, static_cast<int32_t>(coating.size()));
-    alpaka::memcpy(ctx.q, d_coating, alpaka::createView(ctx.devHost, coating, static_cast<int32_t>(coating.size())));
+    auto d_coating = upload(ctx, coating);
 
     // material indices need no conversion: the device material table has the same order as ir::BakedMaterialSet
     auto result = core::Coating{
         .layers    = alpaka::getPtrNative(d_coating),
         .numLayers = static_cast<int>(coating.size()),
     };
-    ctx.coatings.push_back(std::move(d_coating));
+    ctx.d_coatings.push_back(std::move(d_coating));
     return result;
 }
 
@@ -97,10 +153,7 @@ template <typename R, typename Ctx>
 inline R toCore(Ctx& ctx, const ir::ValuesDistribution& dist) {
     const auto size = dist.values.size();
 
-    if (dist.weights && dist.weights->size() != size) {
-        alpaka::wait(ctx.q);
-        throw std::invalid_argument("ValuesDistribution: weights must have the same size as values");
-    }
+    if (dist.weights && dist.weights->size() != size) throw std::invalid_argument("ValuesDistribution: weights must have the same size as values");
 
     std::vector<double> prefixWeights(size);
 
@@ -110,14 +163,12 @@ inline R toCore(Ctx& ctx, const ir::ValuesDistribution& dist) {
     else
         std::iota(prefixWeights.begin(), prefixWeights.end(), 1.0);
 
-    // keep the host data alive until the async copy has finished
+    // keep the computed data alive until the async copy has finished
     const auto& h_prefixWeights = ctx.h_prefixWeights.emplace_back(std::move(prefixWeights));
 
-    // alloc device buffers and transfer data. the values are copied straight from the ir
-    auto d_prefixWeights = alpaka::allocAsyncBufIfSupported<double, int32_t>(ctx.q, static_cast<int32_t>(size));
-    auto d_values        = alpaka::allocAsyncBufIfSupported<double, int32_t>(ctx.q, static_cast<int32_t>(size));
-    alpaka::memcpy(ctx.q, d_prefixWeights, alpaka::createView(ctx.devHost, h_prefixWeights, static_cast<int32_t>(size)));
-    alpaka::memcpy(ctx.q, d_values, alpaka::createView(ctx.devHost, dist.values, static_cast<int32_t>(size)));
+    // the values are copied straight from the ir, which stays alive until alpaka::wait(q)
+    auto d_prefixWeights = upload(ctx, h_prefixWeights);
+    auto d_values        = upload(ctx, dist.values);
 
     auto result = core::ValuesDistribution{
         .prefixWeights = alpaka::getPtrNative(d_prefixWeights),
@@ -125,8 +176,8 @@ inline R toCore(Ctx& ctx, const ir::ValuesDistribution& dist) {
         .weightSum     = size > 0 ? h_prefixWeights.back() : 0.0,
         .size          = static_cast<int>(size),
     };
-    ctx.distributionPrefixWeights.push_back(std::move(d_prefixWeights));
-    ctx.distributionValues.push_back(std::move(d_values));
+    ctx.d_distributionPrefixWeights.push_back(std::move(d_prefixWeights));
+    ctx.d_distributionValues.push_back(std::move(d_values));
     return result;
 }
 
@@ -161,7 +212,6 @@ inline core::ProductDistribution toCore(Ctx& ctx, const ir::ProductDistribution&
 template <typename Ctx>
 inline core::Source toCore(Ctx& ctx, const ir::PointSource& source) {
     return core::PointSource{
-        .numRays   = source.numRays,
         .rayOffset = source.rayOffset,
         .rayOrigin =
             {
@@ -181,9 +231,9 @@ inline core::Source toCore(Ctx& ctx, const ir::PointSource& source) {
 
 template <typename Ctx>
 inline core::Source toCore(Ctx& ctx, const ir::ProductSource& source) {
+    // TODO: core::ProductSource has no numRaysPerCombination, so ray generation cannot tell the combinations apart yet
     return core::ProductSource{
-        .numRaysPerCombination = source.numRaysPerCombination,
-        .rayOffset             = source.rayOffset,
+        .rayOffset = source.rayOffset,
         .rayOrigin =
             {
                 toCore(ctx, source.rayOrigin[0]),
@@ -201,67 +251,34 @@ inline core::Source toCore(Ctx& ctx, const ir::ProductSource& source) {
 }
 
 template <typename Ctx>
-inline core::Source toCore(Ctx& ctx, const ir::SimpleUndulatorSource& source) {
+inline core::Source toCore(Ctx&, const ir::SimpleUndulatorSource& source) {
     return core::SimpleUndulatorSource{
-        undulatorSigmaType = source.undulatorSigmaType,
-        undulatorLength = source.undulatorLength,
-        electronSigmaX = source.electronSigmaX,
-        electronSigmaXs = source.electronSigmaXs,
-        electronSigmaY = source.electronSigmaY,
-        electronSigmaYs = source.electronSigmaYs,
-        depth = source.depth,
-        photonEnergy = source.photonEnergy,
-        polarization = source.polarization,
+        .undulatorSigmaType = source.undulatorSigmaType,
+        .undulatorLength    = source.undulatorLength,
+        .electronSigmaX     = source.electronSigmaX,
+        .electronSigmaXs    = source.electronSigmaXs,
+        .electronSigmaY     = source.electronSigmaY,
+        .electronSigmaYs    = source.electronSigmaYs,
+        .depth              = source.depth,
+        .photonEnergy       = source.photonEnergy,
+        .polarization       = source.polarization,
     };
 }
 
 template <typename Ctx>
-inline core::Source toCore(Ctx& ctx, const ir::DipoleSource& source) {
+inline core::Source toCore(Ctx&, const ir::DipoleSource& source) {
     return core::DipoleSource{
-        bendingRadius = source.bendingRadius,
-        electronEnergyOrientation = source.electronEnergyOrientation,
-        width = source.width,
-        height = source.height,
-        electronEnergy = source.electronEnergy,
-        criticalEnergy = source.criticalEnergy,
-        photonEnergy = source.photonEnergy,
-        verticalElectronBeamDivergence = source.verticalElectronBeamDivergence,
-        energySpread = source.energySpread,
-        horizontalDivergence = source.horizontalDivergence,
+        .bendingRadius                  = source.bendingRadius,
+        .electronEnergyOrientation      = source.electronEnergyOrientation,
+        .width                          = source.width,
+        .height                         = source.height,
+        .electronEnergy                 = source.electronEnergy,
+        .criticalEnergy                 = source.criticalEnergy,
+        .photonEnergy                   = source.photonEnergy,
+        .verticalElectronBeamDivergence = source.verticalElectronBeamDivergence,
+        .energySpread                   = source.energySpread,
+        .horizontalDivergence           = source.horizontalDivergence,
     };
-}
-
-}  // namespace rayx::detail
-
-//////////////////////////////////////////////////////////////
-// materials
-//////////////////////////////////////////////////////////////
-
-/// host side of core::MaterialTable
-struct HostMaterialTable {
-    std::vector<int32_t> offsets;
-    std::vector<double> energies;
-    std::vector<std::complex<double>> refractiveIndices;
-};
-
-template <typename Ctx>
-inline HostMaterialTable toHostMaterialTable(Ctx& ctx, const ir::BakedMaterialSet& bakedMaterialSet) {
-    HostMaterialTable table;
-    table.offsets.reserve(bakedMaterialSet.entries.size() + 1);
-    table.offsets.push_back(0);
-
-    for (const auto& entry : bakedMaterialSet.entries) {
-        if (entry.energies.size() != entry.refractiveIndices.size()) {
-            alpaka::wait(ctx.q);
-            throw std::invalid_argument("MaterialSetEntry: energies and refractiveIndices must have the same size");
-        }
-
-        table.energies.insert(table.energies.end(), entry.energies.begin(), entry.energies.end());
-        table.refractiveIndices.insert(table.refractiveIndices.end(), entry.refractiveIndices.begin(), entry.refractiveIndices.end());
-        table.offsets.push_back(static_cast<int32_t>(table.energies.size()));
-    }
-
-    return table;
 }
 
 //////////////////////////////////////////////////////////////
@@ -275,162 +292,126 @@ inline core::Transform toCore(const glm::dmat4& globalTransform) {
     };
 }
 
+/// collects one object into the host buffers of its kind. one overload per kind, picked while visiting the ir::Object.
+template <typename Ctx>
+inline void collect(Ctx& ctx, int objectId, const ir::SurfaceElement& element) {
+    ctx.h_surfaceElementGeometries.push_back(core::SurfaceElementGeometry{
+        .area       = element.area,
+        .curvature  = element.curvature,
+        .slopeError = element.slopeError,
+    });
+    ctx.h_surfaceElementBehaviors.push_back(toCore(ctx, element.behavior));
+    ctx.h_surfaceElementObjectIds.push_back(objectId);
+}
+
+template <typename Ctx, typename T>
+    requires variant_contains_v<T, ir::Source>
+inline void collect(Ctx& ctx, int objectId, const T& source) {
+    ctx.h_sources.push_back(toCore(ctx, source));
+    ctx.h_sourceNumRays.push_back(source.numRays);  // every ir source states its total number of rays
+    ctx.h_sourceObjectIds.push_back(objectId);
+}
+
+//////////////////////////////////////////////////////////////
+// materials
+//////////////////////////////////////////////////////////////
+
+/// collects the host side of core::MaterialTable: all entries concatenated, with an offset per material
+template <typename Ctx>
+inline void collect(Ctx& ctx, const ir::BakedMaterialSet& bakedMaterialSet) {
+    ctx.h_materialOffsets.reserve(bakedMaterialSet.entries.size() + 1);
+    ctx.h_materialOffsets.push_back(0);
+
+    for (const auto& entry : bakedMaterialSet.entries) {
+        if (entry.energies.size() != entry.refractiveIndices.size())
+            throw std::invalid_argument("MaterialSetEntry: energies and refractiveIndices must have the same size");
+
+        ctx.h_materialEnergies.insert(ctx.h_materialEnergies.end(), entry.energies.begin(), entry.energies.end());
+        ctx.h_materialRefractiveIndices.insert(ctx.h_materialRefractiveIndices.end(), entry.refractiveIndices.begin(), entry.refractiveIndices.end());
+        ctx.h_materialOffsets.push_back(static_cast<int32_t>(ctx.h_materialEnergies.size()));
+    }
+}
+
+//////////////////////////////////////////////////////////////
+// trace params
+//////////////////////////////////////////////////////////////
+
+// TODO: the 8 + 2 * numObjects is kinda obscured here. put it at a cozy place
+inline int toMaxEvents(const ir::TraceMode& traceMode, size_t numObjects) {
+    if (std::holds_alternative<ir::TraceModeSequential>(traceMode)) return static_cast<int>(numObjects);
+    if (const auto* nonSeq = std::get_if<ir::TraceModeNonSequential>(&traceMode))
+        return nonSeq->maxEvents ? *nonSeq->maxEvents : static_cast<int>(8 + 2 * numObjects);
+    throw std::invalid_argument("unknown TraceMode variant");
+}
+
 template <typename Acc, typename Queue, typename DevHost, typename DevAcc>
 inline core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devAcc, const ir::TraceParams& traceParams) {
-    auto ctx = Context<Queue, Acc>{
-        .q                         = q,
-        .devHost                   = devHost,
-        .devAcc                    = devAcc,
-        .coatings                  = {},
-        .distributionPrefixWeights = {},
-        .distributionValues        = {},
-        .h_prefixWeights           = {},
-    };
-
-    const auto& beamline = traceParams.beamline;
-
-    auto toIrTransform = [](const ir::Object& object) -> glm::dmat4 { return std::visit([](const auto& o) { return o.globalTransform; }, object); };
-
-    std::vector<core::Transform> globalTransforms;
-    globalTransforms.reserve(beamline.objects.size());
-    for (const auto& object : beamline.objects) globalTransforms.push_back(toCore(toIrTransform(object)));
-
-    auto d_transforms = alpaka::allocAsyncBufIfSupported<core::Transform, int32_t>(q, static_cast<int32_t>(globalTransforms.size()));
-    alpaka::memcpy(q, d_transforms, alpaka::createView(ctx.devHost, globalTransforms, static_cast<int32_t>(globalTransforms.size())));
-
-    auto isIrSurfaceElement = [](const ir::Object& object) { return ir::isSurfaceElement(object); };
-    auto toIrSurfaceElement = [](const ir::Object& object) -> const ir::SurfaceElement& { return std::get<ir::SurfaceElement>(object); };
-    auto irSurfaceElements = std::views::all(beamline.objects) | std::views::filter(isIrSurfaceElement) | std::views::transform(toIrSurfaceElement);
-
-    auto toCoreElementGeometry = [](const ir::SurfaceElement& element) -> core::SurfaceElementGeometry {
-        return core::SurfaceElementGeometry{
-            .area       = element.area,
-            .curvature  = element.curvature,
-            .slopeError = element.slopeError,
-        };
-    };
-
-    // reserves use beamline.objects.size() as upper bound, the exact counts would need another pass
-    std::vector<core::SurfaceElementGeometry> h_surfaceElementGeometries;
-    h_surfaceElementGeometries.reserve(beamline.objects.size());
-    for (const auto& element : irSurfaceElements) h_surfaceElementGeometries.push_back(toCoreElementGeometry(element));
-    auto d_surfaceElementGeometries =
-        alpaka::allocAsyncBufIfSupported<core::SurfaceElementGeometry, int32_t>(q, static_cast<int32_t>(h_surfaceElementGeometries.size()));
-    alpaka::memcpy(q, d_surfaceElementGeometries,
-                   alpaka::createView(ctx.devHost, h_surfaceElementGeometries, static_cast<int32_t>(h_surfaceElementGeometries.size())));
-
-    auto toIrBehavior = [](const ir::SurfaceElement& element) -> const ir::Behavior& { return element.behavior; };
-
-    auto toCoreBehavior = [&](const ir::Behavior& behavior) -> core::Behavior { return toCore(ctx, behavior); };
-
-    std::vector<core::Behavior> h_surfaceElementBehaviors;
-    h_surfaceElementBehaviors.reserve(beamline.objects.size());
-    for (const auto& element : irSurfaceElements) h_surfaceElementBehaviors.push_back(toCoreBehavior(toIrBehavior(element)));
-    auto d_surfaceElementBehaviors =
-        alpaka::allocAsyncBufIfSupported<core::Behavior, int32_t>(q, static_cast<int32_t>(h_surfaceElementBehaviors.size()));
-    alpaka::memcpy(q, d_surfaceElementBehaviors,
-                   alpaka::createView(ctx.devHost, h_surfaceElementBehaviors, static_cast<int32_t>(h_surfaceElementBehaviors.size())));
-
-    std::vector<int> h_surfaceElementObjectIds;
-    h_surfaceElementObjectIds.reserve(beamline.objects.size());
-    for (size_t i = 0; i < beamline.objects.size(); ++i)
-        if (ir::isSurfaceElement(beamline.objects[i])) h_surfaceElementObjectIds.push_back(static_cast<int32_t>(i));
-    auto d_surfaceElementObjectIds = alpaka::allocAsyncBufIfSupported<int32_t, int32_t>(q, static_cast<int32_t>(h_surfaceElementObjectIds.size()));
-    alpaka::memcpy(q, d_surfaceElementObjectIds,
-                   alpaka::createView(ctx.devHost, h_surfaceElementObjectIds, static_cast<int32_t>(h_surfaceElementObjectIds.size())));
-
-    auto isIrSource = [](const ir::Object& object) { return ir::isSource(object); };
-
-    auto toCoreSource = [&](const ir::Object& object) -> core::Source {
-        return std::visit(
-            [&]<typename T>(const T& o) -> core::Source {
-                if constexpr (variant_contains_v<T, ir::Source>)
-                    return toCore(ctx, o);
-                else {
-                    // should be unreachable because we filtered for sources
-                    // but we need to return something to satisfy the compiler
-                    alpaka::wait(q);
-                    throw std::invalid_argument("toCoreSource: unknown ir::Source variant");
-                }
-            },
-            object);
-    };
-
-    auto irSources = std::views::all(beamline.objects) | std::views::filter(isIrSource);
-
-    std::vector<core::Source> h_sources;
-    std::vector<int> sourceNumRays;
-    h_sources.reserve(beamline.objects.size());
-    for (const auto& source : irSources) {
-        h_sources.push_back(toCoreSource(source));
-    }
-    auto d_sources = alpaka::allocAsyncBufIfSupported<core::Source, int32_t>(q, static_cast<int32_t>(h_sources.size()));
-    alpaka::memcpy(q, d_sources, alpaka::createView(ctx.devHost, h_sources, static_cast<int32_t>(h_sources.size())));
-
-    std::vector<int> h_sourceObjectIds;
-    h_sourceObjectIds.reserve(beamline.objects.size());
-    for (size_t i = 0; i < beamline.objects.size(); ++i)
-        if (ir::isSource(beamline.objects[i])) h_sourceObjectIds.push_back(static_cast<int32_t>(i));
-    auto d_sourceObjectIds = alpaka::allocAsyncBufIfSupported<int32_t, int32_t>(q, static_cast<int32_t>(h_sourceObjectIds.size()));
-    alpaka::memcpy(q, d_sourceObjectIds, alpaka::createView(ctx.devHost, h_sourceObjectIds, static_cast<int32_t>(h_sourceObjectIds.size())));
-
-    // material tables
-    const auto h_materials  = toHostMaterialTable(ctx, traceParams.bakedMaterialSet);
-    auto d_materialOffsets  = alpaka::allocAsyncBufIfSupported<int32_t, int32_t>(q, static_cast<int32_t>(h_materials.offsets.size()));
-    auto d_materialEnergies = alpaka::allocAsyncBufIfSupported<double, int32_t>(q, static_cast<int32_t>(h_materials.energies.size()));
-    auto d_materialRefractiveIndices =
-        alpaka::allocAsyncBufIfSupported<std::complex<double>, int32_t>(q, static_cast<int32_t>(h_materials.refractiveIndices.size()));
-    alpaka::memcpy(q, d_materialOffsets, alpaka::createView(ctx.devHost, h_materials.offsets, static_cast<int32_t>(h_materials.offsets.size())));
-    alpaka::memcpy(q, d_materialEnergies, alpaka::createView(ctx.devHost, h_materials.energies, static_cast<int32_t>(h_materials.energies.size())));
-    alpaka::memcpy(q, d_materialRefractiveIndices,
-                   alpaka::createView(ctx.devHost, h_materials.refractiveIndices, static_cast<int32_t>(h_materials.refractiveIndices.size())));
-
-    // TODO: the 8*2*numObjects is kinda obscured here. put it at a cozy place
-    auto toMaxEvents = [&](const ir::TraceMode& traceMode) -> int {
-        if (std::holds_alternative<ir::TraceModeSequential>(traceMode)) return beamline.objects.size();
-        if (const auto* nonSeq = std::get_if<ir::TraceModeNonSequential>(&traceMode)) {
-            if (nonSeq->maxEvents) return *nonSeq->maxEvents;
-            return 8 + 2 * beamline.objects.size();
-        }
-        alpaka::wait(q);
-        throw std::invalid_argument("unknown TraceMode variant");
-    };
-
     constexpr int DEFAULT_MAX_BATCH_SIZE = 1 << 17;  // 131072 rays per batch. TODO: compute good batch size based on SM count and memory usage
 
-    // object record mask
-    auto d_objectRecordMask = alpaka::allocAsyncBufIfSupported<bool, int32_t>(q, static_cast<int32_t>(traceParams.objectRecordMask.size()));
-    auto h_objectRecordMask = std::make_unique<bool[]>(traceParams.objectRecordMask.size());
-    for (size_t i = 0; i < traceParams.objectRecordMask.size(); ++i) h_objectRecordMask[i] = traceParams.objectRecordMask[i];
-    alpaka::memcpy(q, d_objectRecordMask,
-                   alpaka::createView(ctx.devHost, h_objectRecordMask.get(), static_cast<int32_t>(traceParams.objectRecordMask.size())));
+    const auto& objects   = traceParams.beamline.objects;
+    const auto numObjects = objects.size();
 
-    // wait for all async copies to finish before returning the beamline
+    auto ctx = Context<Queue, Acc>{
+        .q       = q,
+        .devHost = devHost,
+        .devAcc  = devAcc,
+    };
+    ctx.reserve(numObjects);
+
+    // one pass over the objects: every object contributes a transform, everything else is up to the collect() overload of its kind
+    for (size_t objectId = 0; objectId < numObjects; ++objectId)
+        std::visit(
+            [&](const auto& object) {
+                ctx.h_transforms.push_back(toCore(object.globalTransform));
+                collect(ctx, static_cast<int>(objectId), object);
+            },
+            objects[objectId]);
+
+    collect(ctx, traceParams.bakedMaterialSet);
+
+    // std::vector<bool> is a bitset, so the copy needs an array of real bools to read from
+    ctx.h_objectRecordMask = std::make_unique<bool[]>(traceParams.objectRecordMask.size());
+    std::copy(traceParams.objectRecordMask.begin(), traceParams.objectRecordMask.end(), ctx.h_objectRecordMask.get());
+
+    // upload. the coatings and the distributions are already on their way, they were uploaded while collecting
+    auto d_transforms                = upload(ctx, ctx.h_transforms);
+    auto d_objectRecordMask          = upload(ctx, ctx.h_objectRecordMask.get(), traceParams.objectRecordMask.size());
+    auto d_surfaceElementGeometries  = upload(ctx, ctx.h_surfaceElementGeometries);
+    auto d_surfaceElementBehaviors   = upload(ctx, ctx.h_surfaceElementBehaviors);
+    auto d_surfaceElementObjectIds   = upload(ctx, ctx.h_surfaceElementObjectIds);
+    auto d_sources                   = upload(ctx, ctx.h_sources);
+    auto d_sourceObjectIds           = upload(ctx, ctx.h_sourceObjectIds);
+    auto d_materialOffsets           = upload(ctx, ctx.h_materialOffsets);
+    auto d_materialEnergies          = upload(ctx, ctx.h_materialEnergies);
+    auto d_materialRefractiveIndices = upload(ctx, ctx.h_materialRefractiveIndices);
+
+    // wait for all async copies to finish, before the host buffers are moved from and ctx goes away
     alpaka::wait(q);
 
     return core::TraceParams<Acc>{
         // meta data
         .seed           = traceParams.seed,
         .sequential     = std::holds_alternative<ir::TraceModeSequential>(traceParams.traceMode),
-        .maxEvents      = toMaxEvents(traceParams.traceMode),
+        .maxEvents      = toMaxEvents(traceParams.traceMode, numObjects),
         .attrRecordMask = traceParams.attrRecordMask,
-        .maxBatchSize   = traceParams.maxBatchSize.value_or(DEFAULT_MAX_BATCH_SIZE),  // 0 means "compute a good batch size"
+        .maxBatchSize   = traceParams.maxBatchSize.value_or(DEFAULT_MAX_BATCH_SIZE),
 
+        // objects
         .transforms       = std::move(d_transforms),
         .objectRecordMask = std::move(d_objectRecordMask),
-        .numObjects       = static_cast<int>(beamline.objects.size()),
+        .numObjects       = static_cast<int>(numObjects),
 
         // elements
         .surfaceElementGeometries = std::move(d_surfaceElementGeometries),
         .surfaceElementBehaviors  = std::move(d_surfaceElementBehaviors),
         .surfaceElementObjectIds  = std::move(d_surfaceElementObjectIds),
-        .numSurfaceElements       = static_cast<int>(h_surfaceElementGeometries.size()),
+        .numSurfaceElements       = static_cast<int>(ctx.h_surfaceElementGeometries.size()),
 
         // sources
         .sources         = std::move(d_sources),
-        .sourceNumRays   = sourceNumRays,
         .sourceObjectIds = std::move(d_sourceObjectIds),
-        .numSources      = static_cast<int>(h_sources.size()),
+        .sourceNumRays   = std::move(ctx.h_sourceNumRays),
+        .numSources      = static_cast<int>(ctx.h_sources.size()),
 
         // materials
         .materials =
@@ -442,9 +423,9 @@ inline core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devAcc, co
             },
 
         // additional resources for materials, coatings and distributions
-        .coatings                  = std::move(ctx.coatings),
-        .distributionPrefixWeights = std::move(ctx.distributionPrefixWeights),
-        .distributionValues        = std::move(ctx.distributionValues),
+        .coatings                  = std::move(ctx.d_coatings),
+        .distributionPrefixWeights = std::move(ctx.d_distributionPrefixWeights),
+        .distributionValues        = std::move(ctx.d_distributionValues),
         .materialOffsets           = std::move(d_materialOffsets),
         .materialEnergies          = std::move(d_materialEnergies),
         .materialRefractiveIndices = std::move(d_materialRefractiveIndices),
