@@ -22,7 +22,8 @@ inline std::shared_ptr<rayx::detail::TracerImpl> createTracerImpl(DeviceType dev
 #if defined(RAYX_OPENMP_ENABLED)
             using TagCpu = alpaka::TagCpuOmp2Blocks;
 #else
-            RAYX_WARN << "warning: Failed to create Tracer with OpenMP backend. OpenMP was disabled during build. The Tracer will fallback to executing on a single thread.";
+            RAYX_WARN << "warning: Failed to create Tracer with OpenMP backend. OpenMP was disabled during build. The Tracer will fallback to "
+                         "executing on a single thread.";
             using TagCpu = alpaka::TagCpuSerial;
 #endif
             return std::make_shared<rayx::detail::MegaKernelTracer<TagCpu>>(deviceIndex);

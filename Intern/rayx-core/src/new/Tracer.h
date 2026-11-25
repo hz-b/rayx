@@ -11,11 +11,12 @@ class Tracer {
   public:
     Tracer(const DeviceConfig& deviceConfig = DeviceConfig().enableBestDevice());
 
-    /// not thread save
+    /// not thread save. create multiple Tracer instances for multi-threading.
     rayx::common::Rays trace(const Beamline& beamline, const TraceParams& traceParams);
 
   private:
-    // we use pimpl to hide the actual implementation of the tracer from the rayx api
+    // use pimpl to hide the implementation from the rayx api.
+    // requires an interface, because impl is a template class.
     std::shared_ptr<detail::ITracerImpl> m_impl;
 };
 

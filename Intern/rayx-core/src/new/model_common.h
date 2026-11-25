@@ -40,6 +40,7 @@ enum class EventType {
 
 // clang-format off
 //    snake                upper_snake          camel              pascal             type
+// TODO: object_id and source_id are kinda missleading. what do they mean? be more explicit!
 #define RAYX_RAY_ATTRS(X)                                                                                             \
     X(path_id,             PATH_ID,             pathId,            PathId,            uint64_t)             \
     X(path_event_id,       PATH_EVENT_ID,       pathEventId,       PathEventId,       uint32_t)             \
@@ -57,8 +58,8 @@ enum class EventType {
     X(order,               ORDER,               order,             Order,             int32_t)              \
     X(object_id,           OBJECT_ID,           objectId,          ObjectId,          int32_t)              \
     X(source_id,           SOURCE_ID,           sourceId,          SourceId,          int32_t)              \
-    X(event_type,          EVENT_TYPE,          eventType,         EventType,         EventType)            \
-    X(rand_counter,        RAND_COUNTER,        randCounter,       RandCounter,       RandCounter)
+    X(event_type,          EVENT_TYPE,          eventType,         EventType,         rayx::common::EventType)            \
+    X(rand_counter,        RAND_COUNTER,        randCounter,       RandCounter,       rayx::common::RandCounter)
 // clang-format on
 
 enum class RayAttr {

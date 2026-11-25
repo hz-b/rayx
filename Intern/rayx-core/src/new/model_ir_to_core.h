@@ -35,7 +35,7 @@ struct Context {
     alpaka::Dev<Acc> devAcc;
 
     // objects
-    std::vector<core::Transform> h_transforms;  // one per object
+    std::vector<core::Transform> h_transforms;   // one per object
     std::unique_ptr<bool[]> h_objectRecordMask;  // std::vector<bool> is a bitset, the copy needs real bools
 
     // elements
