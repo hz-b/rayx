@@ -3,29 +3,84 @@
 #include <algorithm>
 #include <alpaka/alpaka.hpp>
 #include <cstdint>
-#include <memory>
 #include <numeric>
 #include <optional>
 #include <utility>
 #include <vector>
 
 #include "ITracerImpl.h"
-#include "SequentialElements.h"
-#include "Sources.h"
-#include "model_common.h"
-#include "model_core.h"
-#include "model_ir.h"
 #include "model_ir_to_core.h"
 
 namespace rayx::detail {
 
 namespace {
 
+//////////////////////////////////////////////////////////////
+// buffers
+//////////////////////////////////////////////////////////////
+
+// TODO: make non-blocking
+template <typename Acc>
+using TraceQueue = alpaka::Queue<Acc, alpaka::Blocking>;
+
+template <typename Acc, typename T>
+using OptBuf = std::optional<alpaka::Buf<Acc, T, alpaka::DimInt<1>, int32_t>>;
+template <typename T>
+using OptBufHost = std::optional<alpaka::Buf<alpaka::DevCpu, T, alpaka::DimInt<1>, int32_t>>;
+
+template <typename Acc>
+struct RaysBuf {
+#define X(snake, upper_snake, camel, pascal, type) OptBuf<Acc, type> camel;
+    RAYX_RAY_ATTRS(X)
+#undef X
+};
+
 struct RaysView {
 #define X(snake, upper_snake, camel, pascal, type) type* camel;
     RAYX_RAY_ATTRS(X)
 #undef X
 };
+
+int nextPowerOfTwo(const int value) { return static_cast<int>(glm::pow(2, glm::ceil(glm::log(value) / glm::log(2)))); }
+
+template <typename Queue, typename Buf>
+void allocOptBuf(Queue& q, std::optional<Buf>& buf, const int size) {
+    using Elem = alpaka::Elem<Buf>;
+    using Idx  = alpaka::Idx<Buf>;
+
+    const auto shouldAlloc = !buf || alpaka::getExtents(*buf)[0] < size;
+    if (shouldAlloc) buf = alpaka::allocAsyncBufIfSupported<Elem, Idx>(q, nextPowerOfTwo(size));
+}
+
+template <typename Buf>
+void allocOptBufHost(alpaka::DevCpu devHost, std::optional<Buf>& buf, const int size) {
+    using Elem = alpaka::Elem<Buf>;
+    using Idx  = alpaka::Idx<Buf>;
+
+    const auto shouldAlloc = !buf || alpaka::getExtents(*buf)[0] < size;
+    if (shouldAlloc) buf = alpaka::allocBuf<Elem, Idx>(devHost, nextPowerOfTwo(size));
+}
+
+template <typename Queue, typename Acc>
+void allocRaysBuf(Queue& q, RaysBuf<Acc>& rays, const int size, common::RayAttrMask attrRecordMask) {
+#define X(snake, upper_snake, camel, pascal, type) \
+    if (!!(attrRecordMask & common::RayAttrMask::pascal)) allocOptBuf(q, rays.camel, size);
+    RAYX_RAY_ATTRS(X)
+#undef X
+}
+
+template <typename Acc>
+RaysView createView(RaysBuf<Acc>& raysBuf) {
+    RaysView view;
+#define X(snake, upper_snake, camel, pascal, type) view.camel = raysBuf.camel ? alpaka::getPtrNative(*raysBuf.camel) : nullptr;
+    RAYX_RAY_ATTRS(X)
+#undef X
+    return view;
+}
+
+//////////////////////////////////////////////////////////////
+// kernels
+//////////////////////////////////////////////////////////////
 
 /// moves every flagged element of src to its dense position in dst, which is given by the prefix sum of the flags
 struct ScatterCompactKernel {
@@ -68,8 +123,6 @@ struct TraceSequentialKernel {
     }
 };
 
-int nextPowerOfTwo(const int value) { return static_cast<int>(glm::pow(2, glm::ceil(glm::log(value) / glm::log(2)))); }
-
 template <typename Acc, typename DevAcc, typename Queue, typename Kernel, typename... Args>
 void execWithValidWorkDiv(DevAcc devAcc, Queue q, const int numElements, const Kernel& kernel, Args&&... args) {
     const auto conf = alpaka::KernelCfg<Acc>{
@@ -82,146 +135,125 @@ void execWithValidWorkDiv(DevAcc devAcc, Queue q, const int numElements, const K
     alpaka::exec<Acc>(q, workDiv, kernel, std::forward<Args>(args)...);
 }
 
-}  // namespace
+//////////////////////////////////////////////////////////////
+// what the stages hand to each other
+//////////////////////////////////////////////////////////////
 
-/// manages ray generation from sources and tracing those rays through elements
-template <typename AccTag>
-class TracerImpl : public ITracerImpl {
-  public:
-    using Acc     = alpaka::TagToAcc<AccTag, alpaka::DimInt<1>, int32_t>;
-    using DevHost = alpaka::DevCpu;
-    using DevAcc  = alpaka::Dev<Acc>;
-    using Queue   = alpaka::Queue<Acc, alpaka::Blocking>;  // TODO: make non-blocking
+struct BatchIn {
+    int startIndexSource;
+    int startIndexGlobal;
+    int numRays;
+    int eventsCapacity;
+    int sourceObjectId;
+    const core::Source* source;  // points into core.sources, which resides on the device
+};
 
-    TracerImpl(int deviceIndex)
-        : devHost(alpaka::getDevByIdx(alpaka::PlatformCpu{}, 0)), devAcc(alpaka::getDevByIdx(alpaka::Platform<Acc>{}, deviceIndex)), q(devAcc) {}
+/// the events of one batch as the trace kernels leave them: scattered over the event slots of the rays, with one
+/// flag per slot telling whether it holds an event
+struct SparseEvents {
+    RaysView events;
+    bool* eventStoreFlags;
+};
 
-    // TODO: ITracerImpl::trace() still takes (const api::Beamline&, const api::TraceParams&), it must take the ir
-    rayx::common::Rays trace(const ir::TraceParams& traceParams) override {
-        auto core = toCore<Acc>(q, devHost, devAcc, traceParams);
+/// the events of one batch, moved to the front of the buffer. only the first numEvents entries hold events
+struct DenseEvents {
+    RaysView events;
+    int numEvents;
+};
 
-        auto numRaysTotal = std::accumulate(core.sourceNumRays.begin(), core.sourceNumRays.end(), 0);
-        if (numRaysTotal == 0) return rayx::common::Rays{};
+template <typename Acc>
+std::vector<BatchIn> createBatches(const core::TraceParams<Acc>& core) {
+    std::vector<BatchIn> batches;
+    auto startIndexGlobal = 0;
 
-        auto events = rayx::common::Rays();
+    for (int sourceIndex = 0; sourceIndex < core.numSources; ++sourceIndex) {
+        const auto* source          = alpaka::getPtrNative(core.sources) + sourceIndex;
+        const auto numRaysSource    = core.sourceNumRays[sourceIndex];
+        const auto numBatchesSource = (numRaysSource + core.maxBatchSize - 1) / core.maxBatchSize;
 
-        for (const auto& batchIn : createBatches(core)) {
-            // generate rays from sourc
-            generateRays(core, batchIn, numRaysTotal);
+        for (int batchIndex = 0; batchIndex < numBatchesSource; ++batchIndex) {
+            const auto startIndexSource = batchIndex * core.maxBatchSize;
+            const auto numRaysBatch     = std::min(core.maxBatchSize, numRaysSource - startIndexSource);
 
-            // trace rays through elements
-            traceBatch(core, batchIn);
+            batches.push_back(BatchIn{
+                .startIndexSource = startIndexSource,
+                .startIndexGlobal = startIndexGlobal,
+                .numRays          = numRaysBatch,
+                .eventsCapacity   = numRaysBatch * core.maxEvents,
+                .sourceObjectId   = core.sourceObjectIds[sourceIndex],
+                .source           = source,
+            });
 
-            // make events dense
-            auto numEventsBatch = compactEvents(core, batchIn);
-
-            // collect events
-            collectEvents(core, events, numEventsBatch);
+            startIndexGlobal += numRaysBatch;
         }
+    }
+
+    return batches;
+}
+
+//////////////////////////////////////////////////////////////
+// stages
+//////////////////////////////////////////////////////////////
+
+/*
+ *  every stage owns the buffers it fills, so they are reused across batches and across invocations of trace(), and
+ *  no stage can reach a buffer of another stage. what leaves a stage is a view of its buffers, which stays valid
+ *  until the stage runs again.
+ */
+
+/// generates the rays of one batch from its source
+template <typename Acc>
+class RayGenerator {
+  public:
+    RayGenerator(TraceQueue<Acc> q, alpaka::Dev<Acc> devAcc) : q(std::move(q)), devAcc(std::move(devAcc)) {}
+
+    RaysView generate(const core::TraceParams<Acc>& core, const BatchIn& batchIn, const int numRaysTotal) {
+        allocRaysBuf(q, d_rays, batchIn.numRays, common::RayAttrMask::All);
+        const auto rays = createView(d_rays);
+
+        execWithValidWorkDiv<Acc>(devAcc, q, batchIn.numRays, GenerateRaysKernel{}, rays, batchIn.startIndexSource, batchIn.startIndexGlobal,
+                                  numRaysTotal, core.seed, batchIn.sourceObjectId, batchIn.source, batchIn.numRays);
+
+        return rays;
+    }
+
+  private:
+    TraceQueue<Acc> q;
+    alpaka::Dev<Acc> devAcc;
+
+    RaysBuf<Acc> d_rays;
+};
+
+/// traces the rays of one batch through the elements and records their events
+template <typename Acc>
+class BatchTracer {
+  public:
+    BatchTracer(TraceQueue<Acc> q, alpaka::Dev<Acc> devAcc) : q(std::move(q)), devAcc(std::move(devAcc)) {}
+
+    SparseEvents trace(const core::TraceParams<Acc>& core, const BatchIn& batchIn, const RaysView rays) {
+        allocRaysBuf(q, d_events, batchIn.eventsCapacity, core.attrRecordMask);
+        allocOptBuf(q, d_eventStoreFlags, batchIn.eventsCapacity);
+        // the event attributes stay uninitialized, the flags tell which of them the kernel has written
+        alpaka::memset(q, *d_eventStoreFlags, 0, batchIn.eventsCapacity);
+
+        const auto events = SparseEvents{
+            .events          = createView(d_events),
+            .eventStoreFlags = alpaka::getPtrNative(*d_eventStoreFlags),
+        };
+
+        if (core.sequential)
+            traceSequentialBatch(core, batchIn, rays, events);
+        else
+            traceNonSequentialBatch(core, batchIn, rays, events);
 
         return events;
     }
 
   private:
-    template <typename T>
-    using OptBuf = std::optional<alpaka::Buf<Acc, T, alpaka::DimInt<1>, int32_t>>;
-
-    struct RaysBuf {
-#define X(snake, upper_snake, camel, pascal, type) OptBuf<type> camel;
-        RAYX_RAY_ATTRS(X)
-#undef X
-    };
-
-    // the element type is not deducible through OptBuf, because alpaka::Buf is an alias template itself
-    template <typename Buf>
-    void allocOptBuf(Queue& q, std::optional<Buf>& buf, const int size) {
-        using Elem = alpaka::Elem<Buf>;
-        using Idx  = alpaka::Idx<Buf>;
-
-        const auto shouldAlloc = !buf || alpaka::getExtents(*buf)[0] < size;
-        if (shouldAlloc) buf = alpaka::allocAsyncBufIfSupported<Elem, Idx>(q, nextPowerOfTwo(size));
-    }
-
-    void allocRaysBuf(Queue& q, RaysBuf& rays, const int size, common::RayAttrMask attrRecordMask){
-#define X(snake, upper_snake, camel, pascal, type) \
-    if (!!(attrRecordMask & common::RayAttrMask::pascal)) allocOptBuf(q, rays.camel, size);
-        RAYX_RAY_ATTRS(X)
-#undef X
-    }
-
-    RaysView createView(RaysBuf& raysBuf) {
-        RaysView view;
-#define X(snake, upper_snake, camel, pascal, type) view.camel = raysBuf.camel ? alpaka::getPtrNative(*raysBuf.camel) : nullptr;
-        RAYX_RAY_ATTRS(X)
-#undef X
-        return view;
-    }
-
-    struct BatchIn {
-        int startIndexSource;
-        int startIndexGlobal;
-        int numRays;
-        int sourceObjectId;
-        const core::Source* source;  // points into core.sources, which resides on the device
-    };
-
-    DevHost devHost;
-    DevAcc devAcc;
-    Queue q;
-    RaysBuf d_raysBatch;
-    RaysBuf d_eventsBatch;
-    RaysBuf d_eventsBatchCompact;
-    OptBuf<bool> d_eventStoreFlags;
-    OptBuf<int> d_eventStoreFlagsPrefixSum;
-
-    std::vector<BatchIn> createBatches(const core::TraceParams<Acc>& core) {
-        std::vector<BatchIn> batches;
-        auto startIndexGlobal = 0;
-
-        for (int sourceIndex = 0; sourceIndex < core.numSources; ++sourceIndex) {
-            const auto* source          = alpaka::getPtrNative(core.sources) + sourceIndex;
-            const auto numRaysSource    = core.sourceNumRays[sourceIndex];
-            const auto numBatchesSource = (numRaysSource + core.maxBatchSize - 1) / core.maxBatchSize;
-
-            for (int batchIndex = 0; batchIndex < numBatchesSource; ++batchIndex) {
-                const auto startIndexSource = batchIndex * core.maxBatchSize;
-                const auto numRaysBatch     = std::min(core.maxBatchSize, numRaysSource - startIndexSource);
-
-                batches.push_back(BatchIn{
-                    .startIndexSource = startIndexSource,
-                    .startIndexGlobal = startIndexGlobal,
-                    .numRays          = numRaysBatch,
-                    .eventsCapacity   = numRaysBatch * core.maxEvents,
-                    .sourceObjectId   = core.sourceObjectIds[sourceIndex],
-                    .source           = source,
-                });
-
-                startIndexGlobal += numRaysBatch;
-            }
-        }
-
-        return batches;
-    }
-
-    void generateRays(const core::TraceParams<Acc>& core, const BatchIn& batchIn, const int numRaysTotal) {
-        allocRaysBuf(q, d_raysBatch, batchIn.numRays, common::RayAttrMask::All);
-        execWithValidWorkDiv<Acc>(devAcc, q, batchIn.numRays, GenerateRaysKernel{}, createView(d_raysBatch), batchIn.startIndexSource,
-                                  batchIn.startIndexGlobal, numRaysTotal, core.seed, batchIn.sourceObjectId, batchIn.source, batchIn.numRays);
-    }
-
-    void traceBatch(const core::TraceParams<Acc>& core, const BatchIn& batchIn) {
-        allocRaysBuf(q, d_eventsBatch, batchIn.eventsCapacity, core.attrRecordMask);
-        allocOptBuf(q, d_eventStoreFlags, batchIn.eventsCapacity);
-        alpaka::memset(q, *d_eventStoreFlags, 0, batchIn.eventsCapacity);
-
-        if (core.sequential) traceBatchSequential(core, batchIn);
-        return traceBatchNonSequential(core, batchIn);
-    }
-
-    void traceBatchSequential(const core::TraceParams<Acc>& core, const BatchIn& batchIn) {
+    void traceSequentialBatch(const core::TraceParams<Acc>& core, const BatchIn& batchIn, const RaysView rays, const SparseEvents& events) {
         const auto constState = TraceKernelConstState{
             .maxEvents                = core.maxEvents,
-            .rays                     = alpaka::getPtrNative(*d_raysBatch),
+            .rays                     = rays,
             .objectTransforms         = alpaka::getPtrNative(core.transforms),
             .surfaceElementGeometries = alpaka::getPtrNative(core.surfaceElementGeometries),
             .surfaceElementBehaviors  = alpaka::getPtrNative(core.surfaceElementBehaviors),
@@ -234,55 +266,145 @@ class TracerImpl : public ITracerImpl {
         };
 
         auto mutableState = TraceKernelMutableState{
-            .events          = createView(d_eventsBatch),
-            .eventStoreFlags = alpaka::getPtrNative(*d_eventStoreFlags),
+            .events          = events.events,
+            .eventStoreFlags = events.eventStoreFlags,
         };
 
         execWithValidWorkDiv<Acc>(devAcc, q, batchIn.numRays, TraceSequentialKernel{}, constState, mutableState, batchIn.numRays);
     }
 
-    void traceBatchNonSequential(const core::TraceParams<Acc>& core, const BatchIn& batchIn) {
+    void traceNonSequentialBatch(const core::TraceParams<Acc>&, const BatchIn&, const RaysView, const SparseEvents&) {
         // TODO: implement
         throw std::runtime_error("non-sequential tracing is not yet implemented");
     }
 
-    int compactEvents(const core::TraceParams<Acc>& core, const BatchIn& batchIn) {
-        // TODO: temporary buffers can be cached to avoid reallocation
-        auto h_eventStoreFlags          = std::make_unique<bool[]>(batchIn.eventsCapacity);
-        auto h_eventStoreFlagsPrefixSum = std::vector<int>(batchIn.eventsCapacity);
-        alpaka::memcpy(q, alpaka::createView(devHost, h_eventStoreFlags.get(), batchIn.eventsCapacity), *d_eventStoreFlags, batchIn.eventsCapacity);
-        std::exclusive_scan(h_eventStoreFlags.get(), h_eventStoreFlags.get() + batchIn.eventsCapacity, h_eventStoreFlagsPrefixSum.begin(), 0);
-        // the exclusive scan does not account for the last flag, so it is added here to get the total count
-        const auto numEventsBatch = h_eventStoreFlagsPrefixSum[batchIn.eventsCapacity - 1] + (h_eventStoreFlags[batchIn.eventsCapacity - 1] ? 1 : 0);
-        allocOptBuf(q, d_eventStoreFlagsPrefixSum, batchIn.eventsCapacity);
-        alpaka::memcpy(q, *d_eventStoreFlagsPrefixSum, alpaka::createView(devHost, h_eventStoreFlagsPrefixSum, batchIn.eventsCapacity),
-                       batchIn.eventsCapacity);
-        allocRaysBuf(q, d_eventsBatchCompact, batchIn.eventsCapacity, core.attrRecordMask);
+    TraceQueue<Acc> q;
+    alpaka::Dev<Acc> devAcc;
 
-        auto execKernel = [&]<typename TOptBuf>(TOptBuf& compactAttrBuf, const TOptBuf& attrBuf) {
-            execWithValidWorkDiv<Acc>(devAcc, q, batchIn.eventsCapacity, ScatterCompactKernel{}, alpaka::getPtrNative(*compactAttrBuf),
-                                      alpaka::getPtrNative(*attrBuf), alpaka::getPtrNative(*d_eventStoreFlagsPrefixSum),
-                                      alpaka::getPtrNative(*d_eventStoreFlags), batchIn.eventsCapacity);
+    RaysBuf<Acc> d_events;
+    OptBuf<Acc, bool> d_eventStoreFlags;
+};
+
+/// moves the events of one batch to the front of a buffer, so they can be copied out in one piece
+template <typename Acc>
+class EventCompactor {
+  public:
+    EventCompactor(TraceQueue<Acc> q, alpaka::DevCpu devHost, alpaka::Dev<Acc> devAcc)
+        : q(std::move(q)), devHost(std::move(devHost)), devAcc(std::move(devAcc)) {}
+
+    DenseEvents compact(const core::TraceParams<Acc>& core, const BatchIn& batchIn, const SparseEvents& events) {
+        const auto n = batchIn.eventsCapacity;
+
+        // the prefix sum of the store flags is the dense position of every event. // TODO: scan on the device
+        allocOptBufHost(devHost, h_eventStoreFlags, n);
+        allocOptBufHost(devHost, h_eventStoreFlagsPrefixSum, n);
+        auto* const h_flags     = alpaka::getPtrNative(*h_eventStoreFlags);
+        auto* const h_prefixSum = alpaka::getPtrNative(*h_eventStoreFlagsPrefixSum);
+        // the queue is blocking, so the flags have arrived once the copy returns. // TODO: wait() once it is not
+        alpaka::memcpy(q, *h_eventStoreFlags, alpaka::createView(devAcc, events.eventStoreFlags, n), n);
+        std::exclusive_scan(h_flags, h_flags + n, h_prefixSum, 0);
+        // the exclusive scan does not account for the last flag, so it is added here to get the total count
+        const auto numEvents = h_prefixSum[n - 1] + (h_flags[n - 1] ? 1 : 0);
+
+        allocOptBuf(q, d_eventStoreFlagsPrefixSum, n);
+        alpaka::memcpy(q, *d_eventStoreFlagsPrefixSum, *h_eventStoreFlagsPrefixSum, n);
+        allocRaysBuf(q, d_eventsCompact, n, core.attrRecordMask);
+        const auto compact = createView(d_eventsCompact);
+
+        auto execKernel = [&]<typename T>(T* const dst, const T* const src) {
+            execWithValidWorkDiv<Acc>(devAcc, q, n, ScatterCompactKernel{}, dst, src, alpaka::getPtrNative(*d_eventStoreFlagsPrefixSum),
+                                      events.eventStoreFlags, n);
         };
 
 #define X(snake, upper_snake, camel, pascal, type) \
-    if (!!(core.attrRecordMask & common::RayAttrMask::pascal)) execKernel(d_eventsBatchCompact.camel, d_eventsBatch.camel);
+    if (!!(core.attrRecordMask & common::RayAttrMask::pascal)) execKernel(compact.camel, events.events.camel);
         RAYX_RAY_ATTRS(X)
 #undef X
 
-        return numEventsBatch;
+        return DenseEvents{
+            .events    = compact,
+            .numEvents = numEvents,
+        };
     }
 
-    void collectEvents(const core::TraceParams<Acc>& core, rayx::common::Rays& events, const int numEventsBatch) {
-#define X(snake, upper_snake, camel, pascal, type)                                                                                             \
-    if (!!(core.attrRecordMask & common::RayAttrMask::pascal)) {                                                                               \
-        events.camel.reserve(events.camel.size() + numEventsBatch);                                                                            \
-        alpaka::memcpy(q, alpaka::createView(devHost, events.camel.data() + events.camel.size(), numEventsBatch), *d_eventsBatchCompact.camel, \
-                       numEventsBatch);                                                                                                        \
+  private:
+    TraceQueue<Acc> q;
+    alpaka::DevCpu devHost;
+    alpaka::Dev<Acc> devAcc;
+
+    RaysBuf<Acc> d_eventsCompact;
+    OptBuf<Acc, int> d_eventStoreFlagsPrefixSum;
+    OptBufHost<bool> h_eventStoreFlags;
+    OptBufHost<int> h_eventStoreFlagsPrefixSum;
+};
+
+}  // unnamed namespace
+
+/// orchastrates the stages to trace a beamline and collect the events
+template <typename AccTag>
+class TracerImpl : public ITracerImpl {
+  public:
+    using Acc     = alpaka::TagToAcc<AccTag, alpaka::DimInt<1>, int32_t>;
+    using DevHost = alpaka::DevCpu;
+    using DevAcc  = alpaka::Dev<Acc>;
+    using Queue   = TraceQueue<Acc>;
+
+    TracerImpl(int deviceIndex)
+        : devHost(alpaka::getDevByIdx(alpaka::PlatformCpu{}, 0)),
+          devAcc(alpaka::getDevByIdx(alpaka::Platform<Acc>{}, deviceIndex)),
+          q(devAcc),
+          rayGenerator(q, devAcc),
+          batchTracer(q, devAcc),
+          eventCompactor(q, devHost, devAcc) {}
+
+    rayx::common::Rays trace(const ir::TraceParams& traceParams) override {
+        auto core = toCore<Acc>(q, devHost, devAcc, traceParams);
+
+        auto numRaysTotal = std::accumulate(core.sourceNumRays.begin(), core.sourceNumRays.end(), 0);
+        if (numRaysTotal == 0) return rayx::common::Rays{};
+
+        auto events = rayx::common::Rays();
+
+        for (const auto& batchIn : createBatches(core)) {
+            // generate rays from source
+            const auto rays = rayGenerator.generate(core, batchIn, numRaysTotal);
+
+            // trace rays through elements
+            const auto sparseEvents = batchTracer.trace(core, batchIn, rays);
+
+            // make events dense
+            const auto denseEvents = eventCompactor.compact(core, batchIn, sparseEvents);
+
+            // collect events
+            collectEvents(core, denseEvents, events);
+        }
+
+        return events;
+    }
+
+  private:
+    void collectEvents(const core::TraceParams<Acc>& core, const DenseEvents& dense, rayx::common::Rays& events) {
+        if (dense.numEvents == 0) return;
+
+#define X(snake, upper_snake, camel, pascal, type)                                                    \
+    if (!!(core.attrRecordMask & common::RayAttrMask::pascal)) {                                      \
+        const auto offset = events.camel.size();                                                      \
+        events.camel.resize(offset + dense.numEvents);                                                \
+        alpaka::memcpy(q, alpaka::createView(devHost, events.camel.data() + offset, dense.numEvents), \
+                       alpaka::createView(devAcc, dense.events.camel, dense.numEvents));              \
     }
         RAYX_RAY_ATTRS(X)
 #undef X
     }
+
+    DevHost devHost;
+    DevAcc devAcc;
+    Queue q;
+
+    // the stages share the queue; each one keeps its own buffers
+    RayGenerator<Acc> rayGenerator;
+    BatchTracer<Acc> batchTracer;
+    EventCompactor<Acc> eventCompactor;
 };
 
 }  // namespace rayx::detail
