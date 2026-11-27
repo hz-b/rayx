@@ -12,7 +12,6 @@ namespace {
 
 using rayx::detail::Device;
 using rayx::detail::ITracerImpl;
-using rayx::detail::verbose;
 
 /// opens `device` on its own backend. a DeviceConfig only ever lists devices of backends that this
 /// build has, so every type that arrives here is covered by the backend table.
@@ -35,7 +34,7 @@ namespace rayx {
 Tracer::Tracer(const api::DeviceConfig& deviceConfig) {
     const auto& device = deviceConfig.selectedDevice();
 
-    verbose() << "creating tracer on device " << deviceConfig.selectedDeviceIndex() << " - " << device;
+    RAYX_VERB << "creating tracer on device " << deviceConfig.selectedDeviceIndex() << " - " << device;
 
     m_impl = createTracerImpl(device);
 }

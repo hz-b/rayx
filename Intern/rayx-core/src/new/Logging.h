@@ -92,23 +92,38 @@ class LogMsg {
     std::optional<std::ostringstream> m_stream;
 };
 
-/// Diagnosis, for us. Formats nothing while verbose is off:
-///
-///     verbose() << "fetched " << count << " devices, best is " << type;
-///
-/// The arguments are still evaluated, because that is how function arguments work, so an expensive
-/// one needs a guard at the one call site that has it:
-///
-///     if (api::verboseEnabled()) verbose() << serialize(beamline);
+/// The message itself; write messages through RAYX_VERB, which skips the call while verbose is off.
 inline LogMsg verbose() { return LogMsg(LogLevel::Verbose, api::verboseEnabled()); }
 
-/// Something the user would want to change their input or expectations because of:
-///
-///     warn() << "no gpu device was found, falling back to " << DeviceType::CpuParallel;
-///
-/// A warning means the call still produced a usable result. If it cannot, throw instead, see
-/// Error.h. A problem found once per ray belongs in the ray's attributes, not here: count the
-/// outcomes and warn once with the total.
+/// The message itself; write messages through RAYX_WARN.
 inline LogMsg warn() { return LogMsg(LogLevel::Warning, true); }
 
 }  // namespace rayx::detail
+
+//////////////////////////////////////////////////////////////
+// the two macros to write with
+//////////////////////////////////////////////////////////////
+
+/// Diagnosis, for us:
+///
+///     RAYX_VERB << "fetched " << count << " devices, best is " << type;
+///
+/// While verbose is off, nothing behind the macro happens: no stream, no formatting, and not even
+/// the arguments are evaluated, so an expensive message costs one relaxed atomic load. No guard of
+/// your own needed, not even for RAYX_VERB << serialize(beamline).
+///
+/// The empty-then-else shape is what keeps the macro a single statement that swallows no else:
+/// `if (x) RAYX_VERB << "a"; else b();` still binds b() to `if (x)`.
+#define RAYX_VERB                         \
+    if (!::rayx::api::verboseEnabled()) { \
+    } else                                \
+        ::rayx::detail::verbose()
+
+/// Something the user would want to change their input or expectations because of:
+///
+///     RAYX_WARN << "no gpu device was found, falling back to " << DeviceType::CpuParallel;
+///
+/// Always written, so its arguments are always evaluated. A warning means the call still produced a
+/// usable result; if it cannot, throw instead, see Error.h. A problem found once per ray belongs in
+/// the ray's attributes, not here: count the outcomes and warn once with the total.
+#define RAYX_WARN ::rayx::detail::warn()

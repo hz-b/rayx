@@ -7,6 +7,7 @@ For anyone writing code in rayx. Pick by **who can act on the message**.
 | Who acts on it | Use | Lives in |
 | --- | --- | --- |
 | whoever wrote the input | `throw api::InvalidInputError() << ...` | `Error.h` |
+| nobody — we have not written it yet | `throw api::UnimplementedError() << ...` | `Error.h` |
 | us, from a bug report | `throw api::InternalError() << ...` | `Error.h` |
 | the user, but the call still works | `warn() << ...` | `Logging.h` |
 | us, while diagnosing | `verbose() << ...` | `Logging.h` |
@@ -24,6 +25,7 @@ the thrown type is not sliced, so `catch (const MalformedRmlError&)` keeps worki
 
 ```cpp
 throw api::InvalidInputError() << "material not found: '" << material << "'";
+throw api::UnimplementedError() << "non-sequential tracing, trace sequentially instead";
 throw api::InternalError() << "unknown TraceMode variant: index " << traceMode.index();
 ```
 
@@ -31,6 +33,9 @@ throw api::InternalError() << "unknown TraceMode variant: index " << traceMode.i
   wrote that input reads this message, so say what is wrong and name the offending values
   (`"3 weights for 4 values"`, not `"size mismatch"`). No rayx source location: it would not help
   them.
+- **`UnimplementedError`** — the path exists in the api but not in the code yet. Nobody is at
+  fault, so just name the feature and the way around it; the type prefixes
+  `not implemented yet: ` for you. Always better than a stub that returns something plausible.
 - **`InternalError`** — an invariant inside rayx broke. `what()` opens with
   `[rayx bug at Material.cpp:88]`, so the whole message is worth pasting into a bug report. Use it
   for the unreachable branch you still have to write, e.g. the `default:` of a switch that should
@@ -62,6 +67,10 @@ verbose() << "tracing " << numRays << " ray(s) in " << n << " batch(es)";  // on
   lowercase, no final period.
 - Arguments are evaluated even while verbose is off, so guard an expensive one at the call site:
   `if (api::verboseEnabled()) verbose() << serialize(beamline);`
+- **Speak api, not internals.** Whoever reads a message knows the api and nothing else: objects
+  and their object ids, sources, surface elements, materials, rays, events, batches. Our own
+  bookkeeping — source indices, ir or core structs, buffer slots, platform indices — has no meaning
+  to them, so name the api thing instead (`"of source object 3"`, not `"of source 0"`).
 - **Nothing per ray.** Count the outcomes and warn once with the total; a problem that belongs to
   one ray belongs in that ray's attributes.
 - Never `std::cout` or `printf` in host code. The application picked a destination with
@@ -112,6 +121,7 @@ message in a kernel fires once per ray and buries everything else.
 ## Quick check before you commit
 
 - bad input → `InvalidInputError`, offending value in the message
+- we have not written it yet → `UnimplementedError`
 - our bug, detectable at runtime → `InternalError`
 - our bug, impossible by construction → `assert`
 - user should know, we carry on → `warn()`

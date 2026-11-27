@@ -392,10 +392,10 @@ inline core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devAcc, co
     // wait for all async copies to finish, before the host buffers are moved from and ctx goes away
     alpaka::wait(q);
 
-    verbose() << "uploaded " << numObjects << " object(s) to the device: " << ctx.h_sources.size() << " source(s), "
+    RAYX_VERB << "uploaded " << numObjects << " object(s) to the device: " << ctx.h_sources.size() << " source(s), "
               << ctx.h_surfaceElementGeometries.size() << " surface element(s), " << ctx.d_coatings.size() << " coating(s) and "
               << ctx.d_distributionValues.size() << " values distribution(s)";
-    verbose() << "uploaded " << traceParams.bakedMaterialSet.entries.size() << " material(s) with " << ctx.h_materialEnergies.size()
+    RAYX_VERB << "uploaded " << traceParams.bakedMaterialSet.entries.size() << " material(s) with " << ctx.h_materialEnergies.size()
               << " refractive index value(s)";
 
     return core::TraceParams<Acc>{

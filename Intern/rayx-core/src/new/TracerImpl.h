@@ -308,7 +308,7 @@ class EventCompactor {
         // the exclusive scan does not account for the last flag, so it is added here to get the total count
         const auto numEvents = h_prefixSum[n - 1] + (h_flags[n - 1] ? 1 : 0);
 
-        verbose() << "recorded " << numEvents << " event(s) of the " << n << " this batch could hold";
+        RAYX_VERB << "recorded " << numEvents << " event(s) of the " << n << " this batch could hold";
 
         allocOptBuf(q, d_eventStoreFlagsPrefixSum, n);
         alpaka::memcpy(q, *d_eventStoreFlagsPrefixSum, *h_eventStoreFlagsPrefixSum, n);
@@ -364,14 +364,14 @@ class TracerImpl : public ITracerImpl {
     rayx::common::Rays trace(const ir::TraceParams& traceParams) override {
         auto core = toCore<Acc>(q, devHost, devAcc, traceParams);
 
-        verbose() << "tracing " << (core.sequential ? "sequentially" : "non-sequentially") << " through " << core.numObjects << " object(s): "
+        RAYX_VERB << "tracing " << (core.sequential ? "sequentially" : "non-sequentially") << " through " << core.numObjects << " object(s): "
                   << core.numSources << " source(s) and " << core.numSurfaceElements << " surface element(s)";
-        verbose() << "at most " << core.maxEvents << " event(s) per ray and " << core.maxBatchSize << " ray(s) per batch, seed " << core.seed;
-        verbose() << "recording ray attributes: " << core.attrRecordMask;
+        RAYX_VERB << "at most " << core.maxEvents << " event(s) per ray and " << core.maxBatchSize << " ray(s) per batch, seed " << core.seed;
+        RAYX_VERB << "recording ray attributes: " << core.attrRecordMask;
 
         auto numRaysTotal = std::accumulate(core.sourceNumRays.begin(), core.sourceNumRays.end(), 0);
         if (numRaysTotal == 0) {
-            verbose() << "no source generates a ray, nothing to trace";
+            RAYX_VERB << "no source generates a ray, nothing to trace";
             return rayx::common::Rays{};
         }
 
@@ -382,7 +382,7 @@ class TracerImpl : public ITracerImpl {
         for (size_t batchIndex = 0; batchIndex < batches.size(); ++batchIndex) {
             const auto& batchIn = batches[batchIndex];
 
-            verbose() << "batch " << (batchIndex + 1) << "/" << batches.size() << ": ray " << batchIn.startIndexSource << " to "
+            RAYX_VERB << "batch " << (batchIndex + 1) << "/" << batches.size() << ": ray " << batchIn.startIndexSource << " to "
                       << (batchIn.startIndexSource + batchIn.numRays - 1) << " of source object " << batchIn.sourceObjectId << ", room for "
                       << batchIn.eventsCapacity << " event(s)";
 
@@ -400,7 +400,7 @@ class TracerImpl : public ITracerImpl {
             numEventsTotal += denseEvents.numEvents;
         }
 
-        verbose() << "traced " << numRaysTotal << " ray(s) in " << batches.size() << " batch(es), recording " << numEventsTotal << " event(s)";
+        RAYX_VERB << "traced " << numRaysTotal << " ray(s) in " << batches.size() << " batch(es), recording " << numEventsTotal << " event(s)";
 
         return events;
     }

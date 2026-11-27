@@ -12,8 +12,6 @@ namespace {
 
 using rayx::api::DeviceType;
 using rayx::detail::Device;
-using rayx::detail::verbose;
-using rayx::detail::warn;
 
 //////////////////////////////////////////////////////////////
 // fetching
@@ -45,7 +43,7 @@ void appendBackendDevices(std::vector<Device>& devices, DeviceType type) {
                 .capacity      = static_cast<uint32_t>(props.m_multiProcessorCount),
             });
         } catch (const std::exception& e) {
-            warn() << "skipping unusable " << type << " device " << i << ": " << e.what();
+            RAYX_WARN << "skipping unusable " << type << " device " << i << ": " << e.what();
         }
     }
 }
@@ -91,17 +89,17 @@ void warnAboutMissingGroup(DeviceType group, const char* label, const std::vecto
     if (found) return;
 
     if (rayx::api::contains(rayx::api::DeviceConfig::compiledDeviceTypes(), group))
-        warn() << "no " << label << " device was found on this machine";
+        RAYX_WARN << "no " << label << " device was found on this machine";
     else
-        warn() << "this build has no " << label << " support";
+        RAYX_WARN << "this build has no " << label << " support";
 }
 
 void logDevices(const std::vector<Device>& devices, DeviceType fetchMask) {
-    verbose() << "fetched device types: " << fetchMask;
-    verbose() << "number of available devices: " << devices.size();
+    RAYX_VERB << "fetched device types: " << fetchMask;
+    RAYX_VERB << "number of available devices: " << devices.size();
 
     for (size_t i = 0; i < devices.size(); ++i) {
-        verbose() << "device " << i << " - " << devices[i];
+        RAYX_VERB << "device " << i << " - " << devices[i];
     }
 
     warnAboutMissingGroup(DeviceType::Cpu, "cpu", devices, fetchMask);
