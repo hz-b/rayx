@@ -4,15 +4,17 @@
 
 #include "DeviceConfig.h"
 #include "ITracerImpl.h"
+#include "model_api.h"
 
 namespace rayx {
 
 class Tracer {
   public:
-    Tracer(const DeviceConfig& deviceConfig = DeviceConfig().enableBestDevice());
+    /// traces on the device that `deviceConfig` selected; by default on the best available one
+    explicit Tracer(const api::DeviceConfig& deviceConfig = api::DeviceConfig());
 
     /// not thread save. create multiple Tracer instances for multi-threading.
-    rayx::common::Rays trace(const Beamline& beamline, const TraceParams& traceParams);
+    common::Rays trace(const api::Beamline& beamline, const api::TraceParams& traceParams);
 
   private:
     // use pimpl to hide the implementation from the rayx api.

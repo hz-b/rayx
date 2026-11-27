@@ -2,206 +2,185 @@
 
 #include <algorithm>
 #include <alpaka/alpaka.hpp>
-#include <ranges>
-#include <sstream>
+#include <stdexcept>
 
+#include "Backends.h"
 #include "Debug/Debug.h"
 #include "Debug/Instrumentor.h"
 
 namespace {
 
-using DeviceType = rayx::DeviceConfig::DeviceType;
-using Device     = rayx::DeviceConfig::Device;
-using Index      = Device::Index;
-using Score      = Device::Score;
+using rayx::api::DeviceType;
+using rayx::detail::Device;
 
-template <typename Platform>
-DeviceType platformToDeviceType();
-
-template <>
-DeviceType platformToDeviceType<alpaka::PlatformCpu>() {
-#if defined(RAYX_OPENMP_ENABLED)
-    return DeviceType::CpuParallel;
-#else
-    return DeviceType::CpuSerial;
-#endif
-}
-
-#if defined(RAYX_CUDA_ENABLED)
-template <>
-DeviceType platformToDeviceType<alpaka::PlatformCudaRt>() {
-    return DeviceType::GpuCuda;
-}
-#endif
+//////////////////////////////////////////////////////////////
+// fetching
+//////////////////////////////////////////////////////////////
 
 template <typename AccTag>
-std::vector<Device> getAvailableDevicesProps() {
-    std::vector<Device> devices;
+void appendBackendDevices(std::vector<Device>& devices, DeviceType type) {
+    // have to match the tracer, since the device properties depend on them
+    using Dim = alpaka::DimInt<1>;
+    using Idx = int32_t;
 
-    using Dim      = alpaka::DimInt<1>;
-    using Idx      = int32_t;
     using Acc      = alpaka::TagToAcc<AccTag, Dim, Idx>;
     using Platform = alpaka::Platform<Acc>;
 
     const auto platform   = Platform{};
     const auto numDevices = alpaka::getDevCount(platform);
+    devices.reserve(devices.size() + numDevices);
 
     for (size_t i = 0; i < numDevices; ++i) {
-        const auto dev   = alpaka::getDevByIdx(platform, i);
-        const auto props = alpaka::getAccDevProps<Acc>(dev);
-        const auto index = static_cast<Index>(i);
-        const auto score = static_cast<Score>(props.m_multiProcessorCount);
+        // a device can be counted and still be unusable, e.g. a gpu held exclusively by another process
+        try {
+            const auto dev   = alpaka::getDevByIdx(platform, i);
+            const auto props = alpaka::getAccDevProps<Acc>(dev);
 
-        const auto device = Device{
-            .type   = platformToDeviceType<Platform>(),
-            .name   = alpaka::getName(dev),
-            .index  = index,
-            .score  = score,
-            .enable = false,
-        };
-
-        devices.push_back(device);
+            devices.push_back(Device{
+                .type          = type,
+                .name          = alpaka::getName(dev),
+                .platformIndex = static_cast<int>(i),
+                .capacity      = static_cast<uint32_t>(props.m_multiProcessorCount),
+            });
+        } catch (const std::exception& e) {
+            RAYX_WARN << "skipping unusable " << rayx::api::toString(type) << " device " << i << ": " << e.what();
+        }
     }
-
-    return devices;
 }
 
-std::vector<Device> getAvailableDevices(DeviceType deviceType = DeviceType::All) {
-    RAYX_PROFILE_SCOPE_STDOUT("initDevices");
+std::vector<Device> fetchDevices(DeviceType fetchMask) {
+    RAYX_PROFILE_SCOPE_STDOUT("fetchDevices");
 
     auto devices = std::vector<Device>();
 
-    auto append = [&devices]<typename AccTag>(const AccTag&) mutable {
-        auto platformDevices = getAvailableDevicesProps<AccTag>();
-        devices.insert(devices.end(), platformDevices.begin(), platformDevices.end());
-    };
-
-#if defined(RAYX_OPENMP_ENABLED)
-    if (deviceType & DeviceType::CpuParallel) append(alpaka::TagCpuOmp2Blocks{});
-#else
-    if (deviceType & DeviceType::CpuSerial) append(alpaka::TagCpuSerial{});
-#endif
-
-#if defined(RAYX_CUDA_ENABLED)
-    if (deviceType & DeviceType::GpuCuda) append(alpaka::TagGpuCudaRt{});
-#endif
+    // calling into a backend is what loads its driver, so the mask has to gate the call itself
+#define X(TYPE, TAG) \
+    if (rayx::api::contains(fetchMask, TYPE)) appendBackendDevices<TAG>(devices, TYPE);
+    RAYX_FOR_EACH_COMPILED_BACKEND(X)
+#undef X
 
     return devices;
 }
 
-std::string deviceTypeToString(DeviceType deviceType) {
-    std::vector<const char*> names;
+//////////////////////////////////////////////////////////////
+// ranking
+//////////////////////////////////////////////////////////////
 
-    if (deviceType & DeviceType::CpuSerial) names.push_back("CpuSerial");
-    if (deviceType & DeviceType::CpuParallel) names.push_back("CpuParallel");
-    if (deviceType & DeviceType::GpuCuda) names.push_back("GpuCuda");
+// higher is better
+int typeRank(DeviceType type) {
+    switch (type) {
+        case DeviceType::Cuda: return 2;
+        case DeviceType::CpuParallel: return 1;
+        default: return 0;  // CpuSerial
+    }
+}
 
-    if (names.empty()) names.push_back("None");
+// The backend has to decide before the capacity does: a 64 core cpu reports more multiprocessors
+// than a gpu reports streaming multiprocessors, while still being the much slower device.
+bool isBetterDevice(const Device& a, const Device& b) {
+    if (typeRank(a.type) != typeRank(b.type)) return typeRank(a.type) > typeRank(b.type);
+    return a.capacity > b.capacity;
+}
 
-    std::stringstream ss;
+// Reports whole groups rather than single backends, because the absence of a single backend is
+// expected: of the two cpu backends, only one is ever part of a build.
+void warnAboutMissingGroup(DeviceType group, const char* label, const std::vector<Device>& devices, DeviceType fetchMask) {
+    if (!rayx::api::contains(fetchMask, group)) return;
 
-    // join names with separator
-    for (size_t i = 0; i < names.size(); ++i) {
-        if (i != 0) ss << " | ";
-        ss << names[i];
+    const auto found = std::ranges::any_of(devices, [group](const Device& device) { return rayx::api::contains(group, device.type); });
+    if (found) return;
+
+    if (rayx::api::contains(rayx::api::DeviceConfig::compiledDeviceTypes(), group))
+        RAYX_WARN << "no " << label << " device was found on this machine";
+    else
+        RAYX_WARN << "this build has no " << label << " support";
+}
+
+void logDevices(const std::vector<Device>& devices, DeviceType fetchMask) {
+    RAYX_LOG << "fetched device types: " << rayx::api::toString(fetchMask);
+    RAYX_LOG << "number of available devices: " << devices.size();
+
+    for (size_t i = 0; i < devices.size(); ++i) {
+        const auto& device = devices[i];
+        RAYX_LOG << "device " << i << " - type: " << rayx::api::toString(device.type) << ", name: " << device.name
+                 << ", multiprocessors: " << device.capacity;
     }
 
-    return ss.str();
+    warnAboutMissingGroup(DeviceType::Cpu, "cpu", devices, fetchMask);
+    warnAboutMissingGroup(DeviceType::Gpu, "gpu", devices, fetchMask);
 }
 
 }  // unnamed namespace
 
-namespace rayx {
+namespace rayx::api {
 
-DeviceConfig::DeviceConfig(DeviceType fetchedDeviceType) : devices(getAvailableDevices(fetchedDeviceType)), m_fetchedDeviceType(fetchedDeviceType) {}
+//////////////////////////////////////////////////////////////
+// device type
+//////////////////////////////////////////////////////////////
 
-void DeviceConfig::dumpDevices() const {
-    RAYX_LOG << "Number of available devices: " << devices.size();
-    RAYX_LOG << "Fetched device types: " << deviceTypeToString(m_fetchedDeviceType);
-    for (size_t i = 0; i < devices.size(); ++i) {
-        const auto& device = devices[i];
-        RAYX_LOG << "Device - index: " << i << ", type: " << deviceTypeToString(device.type) << ", name: " << device.name;
+std::string toString(DeviceType mask) {
+    auto names = std::vector<const char*>();
+
+    if (contains(mask, DeviceType::CpuSerial)) names.push_back("CpuSerial");
+    if (contains(mask, DeviceType::CpuParallel)) names.push_back("CpuParallel");
+    if (contains(mask, DeviceType::Cuda)) names.push_back("Cuda");
+
+    if (names.empty()) return "None";
+
+    auto str = std::string(names[0]);
+    for (size_t i = 1; i < names.size(); ++i) str += std::string(" | ") + names[i];
+    return str;
+}
+
+//////////////////////////////////////////////////////////////
+// device config
+//////////////////////////////////////////////////////////////
+
+DeviceType DeviceConfig::compiledDeviceTypes() {
+    auto types = DeviceType::None;
+
+#define X(TYPE, TAG) types = types | TYPE;
+    RAYX_FOR_EACH_COMPILED_BACKEND(X)
+#undef X
+
+    return types;
+}
+
+DeviceType DeviceConfig::defaultDeviceType() { return DeviceType::All; }
+
+void DeviceConfig::dumpDevices(DeviceType fetchMask) { logDevices(fetchDevices(fetchMask), fetchMask); }
+
+DeviceConfig::DeviceConfig(DeviceType fetchMask) : m_devices(fetchDevices(fetchMask)), m_fetchMask(fetchMask), m_selectedDevice(0) {
+    selectBestDevice();
+}
+
+DeviceConfig& DeviceConfig::selectDevice(size_t deviceIndex) {
+    if (deviceIndex >= m_devices.size()) {
+        logDevices(m_devices, m_fetchMask);
+        RAYX_EXIT << "there is no device at index " << deviceIndex;
+        return *this;  // keep the previous selection, in case RAYX_EXIT is configured to not terminate
     }
 
-#if !defined(RAYX_CUDA_ENABLED)
-    if (!(m_fetchedDeviceType & DeviceType::Cpu)) RAYX_WARN << "GPU support is not enabled in this build.";
-#endif
-}
-
-size_t DeviceConfig::enabledDevicesCount() const {
-    size_t count = 0;
-    for (const auto& device : devices) count += device.enable ? 1 : 0;
-    return count;
-}
-
-DeviceConfig& DeviceConfig::disableAllDevices(DeviceType deviceType) {
-    for (auto& device : devices) device.enable = !(device.type | deviceType);
-
+    m_selectedDevice = deviceIndex;
     return *this;
 }
 
-DeviceConfig& DeviceConfig::enableAllDevices(DeviceType deviceType) {
-    for (auto& device : devices) device.enable = device.type | deviceType;
+DeviceConfig& DeviceConfig::selectBestDevice(DeviceType mask) {
+    auto bestIndex = m_devices.size();  // size() means 'nothing found yet'
 
+    for (size_t i = 0; i < m_devices.size(); ++i) {
+        if (!contains(mask, m_devices[i].type)) continue;
+        if (bestIndex == m_devices.size() || isBetterDevice(m_devices[i], m_devices[bestIndex])) bestIndex = i;
+    }
+
+    if (bestIndex == m_devices.size()) {
+        logDevices(m_devices, m_fetchMask);
+        RAYX_EXIT << "found no device of type: " << toString(m_fetchMask & mask);
+        return *this;  // keep the previous selection, in case RAYX_EXIT is configured to not terminate
+    }
+
+    m_selectedDevice = bestIndex;
     return *this;
 }
 
-DeviceConfig& DeviceConfig::disableDeviceByIndex(const Device::Index deviceIndex) {
-    if (devices.size() <= deviceIndex) {
-        dumpDevices();
-        RAYX_EXIT << "Specified device index is out of range: " << deviceIndex;
-    }
-
-    devices[deviceIndex].enable = false;
-    return *this;
-}
-
-DeviceConfig& DeviceConfig::enableDeviceByIndex(const Device::Index deviceIndex) {
-    if (devices.size() <= deviceIndex) {
-        dumpDevices();
-        RAYX_EXIT << "Specified device index is out of range: " << deviceIndex;
-    }
-
-    devices[deviceIndex].enable = true;
-    return *this;
-}
-
-DeviceConfig& DeviceConfig::enableBestDevice(DeviceType deviceType) {
-    auto compare_score = [](const Device& a, const Device& b) { return a.score < b.score; };
-
-    // Manually filter devices by type
-    std::vector<Device*> filteredDevices;
-    for (auto& device : devices) {
-        if (device.type & deviceType) { filteredDevices.push_back(&device); }
-    }
-
-    // Use std::max_element on the filtered devices
-    auto bestIt =
-        std::max_element(filteredDevices.begin(), filteredDevices.end(), [compare_score](Device* a, Device* b) { return compare_score(*a, *b); });
-
-    if (bestIt == filteredDevices.end()) {
-        dumpDevices();
-        RAYX_EXIT << "Could not find best device for types: " << deviceTypeToString(static_cast<DeviceType>(m_fetchedDeviceType & deviceType));
-    }
-
-    (*bestIt)->enable = true;
-    return *this;
-}
-
-DeviceConfig::DeviceType DeviceConfig::availableDeviceTypes() {
-    DeviceType deviceType = DeviceType::None;
-
-#if defined(RAYX_OPENMP_ENABLED)
-    deviceType = static_cast<DeviceType>(deviceType | DeviceType::CpuParallel);
-#else
-    deviceType = static_cast<DeviceType>(deviceType | DeviceType::CpuSerial);
-#endif
-
-#if defined(RAYX_CUDA_ENABLED)
-    deviceType = static_cast<DeviceType>(deviceType | DeviceType::GpuCuda);
-#endif
-
-    return deviceType;
-}
-
-}  // namespace rayx
+}  // namespace rayx::api
