@@ -30,8 +30,9 @@ namespace rayx::api {
 ///     }
 ///
 /// Catch a derived type instead when you want to react differently: InvalidInputError means the
-/// beamline you handed in is at fault, InternalError means rayx is. There is no error code to
-/// switch on, because the type is the code.
+/// beamline you handed in is at fault, UnimplementedError that rayx cannot do this yet, and
+/// InternalError that rayx is at fault. There is no error code to switch on, because the type is
+/// the code.
 ///
 /// rayx never catches its own exceptions, so an exception reaching you always means the call it came
 /// from produced nothing. A problem rayx could work around is a warning instead, see Logging.h.
@@ -76,6 +77,17 @@ E&& operator<<(E&& error, const T& value) {
 ///         int rmlLine;
 ///     };
 struct RAYX_API InvalidInputError : Error {};
+
+/// A code path that rayx does not have yet. Neither your input nor rayx is at fault, so there is
+/// nothing to fix on either side: this version simply cannot serve the call.
+///
+///     throw UnimplementedError() << "non-sequential tracing";  // "not implemented yet: non-sequential tracing"
+///
+/// Name the feature that is missing, and the way around it where there is one. Always prefer this
+/// over a stub that returns something: a wrong result is worse than a refused call.
+struct RAYX_API UnimplementedError : Error {
+    UnimplementedError() { *this << "not implemented yet: "; }
+};
 
 /// An invariant inside rayx broke. This is a bug in rayx and not a problem with your input, so
 /// what() carries the source location and the whole message is worth pasting into a bug report:

@@ -9,7 +9,6 @@
 #include <array>
 #include <complex>
 #include <cstdint>
-#include <format>
 #include <functional>
 #include <glm.hpp>
 #include <map>
@@ -17,12 +16,13 @@
 #include <mutex>
 #include <optional>
 #include <random>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <variant>
 #include <vector>
+
+#include "Error.h"
 
 // TODO: decide wether we want to ship ir to the user or not. right now we do ship it
 // if we dont want to, then we have to define common enums in common.h and use no aliases here
@@ -358,7 +358,7 @@ class MaterialSet {
             if (auto it = m_cache.find(material); it != m_cache.end()) return it->second;
         }
 
-        if (!m_getMaterial) throw std::runtime_error(std::format("material not found: '{}'", material));
+        if (!m_getMaterial) throw InvalidInputError() << "material not found: '" << material << "'";
 
         // load outside the lock: it may be slow, or call into python and wait for the GIL while another thread holds it
         auto entry = m_getMaterial(material);

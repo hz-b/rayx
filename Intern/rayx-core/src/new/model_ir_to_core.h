@@ -12,10 +12,11 @@
 #include <cstdint>
 #include <memory>
 #include <numeric>
-#include <stdexcept>
 #include <variant>
 #include <vector>
 
+#include "Error.h"
+#include "Logging.h"
 #include "model_core.h"
 #include "model_ir.h"
 
@@ -153,7 +154,9 @@ template <typename R, typename Ctx>
 inline R toCore(Ctx& ctx, const ir::ValuesDistribution& dist) {
     const auto size = dist.values.size();
 
-    if (dist.weights && dist.weights->size() != size) throw std::invalid_argument("ValuesDistribution: weights must have the same size as values");
+    if (dist.weights && dist.weights->size() != size)
+        throw api::InvalidInputError() << "ValuesDistribution: " << dist.weights->size() << " weights for " << size
+                                       << " values, they must have the same size";
 
     std::vector<double> prefixWeights(size);
 
@@ -324,7 +327,8 @@ inline void collect(Ctx& ctx, const ir::BakedMaterialSet& bakedMaterialSet) {
 
     for (const auto& entry : bakedMaterialSet.entries) {
         if (entry.energies.size() != entry.refractiveIndices.size())
-            throw std::invalid_argument("MaterialSetEntry: energies and refractiveIndices must have the same size");
+            throw api::InvalidInputError() << "MaterialSetEntry: " << entry.energies.size() << " energies and " << entry.refractiveIndices.size()
+                                           << " refractive indices, they must have the same size";
 
         ctx.h_materialEnergies.insert(ctx.h_materialEnergies.end(), entry.energies.begin(), entry.energies.end());
         ctx.h_materialRefractiveIndices.insert(ctx.h_materialRefractiveIndices.end(), entry.refractiveIndices.begin(), entry.refractiveIndices.end());
@@ -341,7 +345,7 @@ inline int toMaxEvents(const ir::TraceMode& traceMode, size_t numObjects) {
     if (std::holds_alternative<ir::TraceModeSequential>(traceMode)) return static_cast<int>(numObjects);
     if (const auto* nonSeq = std::get_if<ir::TraceModeNonSequential>(&traceMode))
         return nonSeq->maxEvents ? *nonSeq->maxEvents : static_cast<int>(8 + 2 * numObjects);
-    throw std::invalid_argument("unknown TraceMode variant");
+    throw api::InternalError() << "unknown TraceMode variant: index " << traceMode.index();
 }
 
 template <typename Acc, typename Queue, typename DevHost, typename DevAcc>
@@ -387,6 +391,12 @@ inline core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devAcc, co
 
     // wait for all async copies to finish, before the host buffers are moved from and ctx goes away
     alpaka::wait(q);
+
+    verbose() << "uploaded " << numObjects << " object(s) to the device: " << ctx.h_sources.size() << " source(s), "
+              << ctx.h_surfaceElementGeometries.size() << " surface element(s), " << ctx.d_coatings.size() << " coating(s) and "
+              << ctx.d_distributionValues.size() << " values distribution(s)";
+    verbose() << "uploaded " << traceParams.bakedMaterialSet.entries.size() << " material(s) with " << ctx.h_materialEnergies.size()
+              << " refractive index value(s)";
 
     return core::TraceParams<Acc>{
         // meta data

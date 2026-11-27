@@ -4,6 +4,7 @@
 #include <complex>
 #include <cstddef>
 #include <cstdint>
+#include <ostream>
 #include <string_view>
 #include <type_traits>
 #include <vector>
@@ -108,6 +109,20 @@ inline constexpr RayAttrMask& operator^=(RayAttrMask& lhs, const RayAttrMask rhs
 
 inline constexpr RayAttrMask toMask(const RayAttr attr) {
     return static_cast<RayAttrMask>(1u << static_cast<std::underlying_type_t<RayAttrMask>>(attr));
+}
+
+/// the attributes in `mask` by name, e.g. "POSITION_X | ENERGY"
+inline std::ostream& operator<<(std::ostream& os, const RayAttrMask mask) {
+    auto first = true;
+
+    for (size_t i = 0; i < static_cast<size_t>(RayAttr::Count); ++i) {
+        if (!(mask & toMask(static_cast<RayAttr>(i)))) continue;
+        os << (first ? "" : " | ") << rayAttrNames[i];
+        first = false;
+    }
+
+    if (first) os << "Empty";
+    return os;
 }
 
 struct Rays {

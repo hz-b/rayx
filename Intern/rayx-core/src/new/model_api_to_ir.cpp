@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "Error.h"
+#include "Logging.h"
 
 namespace rayx::detail {
 
@@ -409,7 +411,9 @@ void bakeMaterialSetEntry(ir::MaterialSetEntry& dst, const api::MaterialSetEntry
 
     const double lo = dst.energies.front(), hi = dst.energies.back();
     // TODO: allowing gaps will result in nasty interpolation, but should we throw here?
-    if (src.energies.back() < lo || src.energies.front() > hi) throw std::runtime_error("gap between material sets");
+    if (src.energies.back() < lo || src.energies.front() > hi)
+        throw api::InvalidInputError() << "gap between material sets: [" << src.energies.front() << ", " << src.energies.back()
+                                       << "] eV does not meet the already baked [" << lo << ", " << hi << "] eV";
 
     const auto below = std::lower_bound(src.energies.begin(), src.energies.end(), lo) - src.energies.begin();  // [0, below): < lo
     const auto above = std::upper_bound(src.energies.begin(), src.energies.end(), hi) - src.energies.begin();  // [above, end): > hi
@@ -443,11 +447,9 @@ ir::BakedMaterialSet toIr(Context ctx, const std::vector<std::shared_ptr<api::Ma
 
     // TODO: what should we do here? throw?
     if (!notFoundMaterials.empty()) {
-        std::string errorMessage = "The following materials were not found in any of the provided material sets: ";
-        for (const auto& material : notFoundMaterials) { errorMessage += material + ", "; }
-        errorMessage.pop_back();  // Remove the last comma
-        errorMessage.pop_back();  // Remove the last space
-        throw std::runtime_error(errorMessage);
+        auto names = std::string();
+        for (const auto& material : notFoundMaterials) names += (names.empty() ? "" : ", ") + material;
+        throw api::InvalidInputError() << "the following materials were not found in any of the provided material sets: " << names;
     }
 
     return ir::BakedMaterialSet{
@@ -462,9 +464,14 @@ ir::BakedMaterialSet toIr(Context ctx, const std::vector<std::shared_ptr<api::Ma
 //////////////////////////////////////////////////////////////
 
 ir::TraceParams toIr(const api::Beamline& apiBeamline, const api::TraceParams& apiParams) {
+    verbose() << "lowering a beamline of " << apiBeamline.objects.size() << " object(s) with " << apiParams.materialSets.size()
+              << " material set(s)";
+
     Context ctx;
     auto irBeamline    = toIr(ctx, apiBeamline);
     auto irMaterialSet = toIr(std::move(ctx), apiParams.materialSets);
+
+    verbose() << "lowered to " << irBeamline.objects.size() << " object(s) and " << irMaterialSet.entries.size() << " material(s)";
 
     return ir::TraceParams{
         .seed             = apiParams.seed,

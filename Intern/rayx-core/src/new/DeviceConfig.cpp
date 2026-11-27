@@ -2,16 +2,18 @@
 
 #include <algorithm>
 #include <alpaka/alpaka.hpp>
-#include <stdexcept>
+#include <exception>
 
 #include "Backends.h"
-#include "Debug/Debug.h"
-#include "Debug/Instrumentor.h"
+#include "Error.h"
+#include "Logging.h"
 
 namespace {
 
 using rayx::api::DeviceType;
 using rayx::detail::Device;
+using rayx::detail::verbose;
+using rayx::detail::warn;
 
 //////////////////////////////////////////////////////////////
 // fetching
@@ -43,14 +45,12 @@ void appendBackendDevices(std::vector<Device>& devices, DeviceType type) {
                 .capacity      = static_cast<uint32_t>(props.m_multiProcessorCount),
             });
         } catch (const std::exception& e) {
-            RAYX_WARN << "skipping unusable " << rayx::api::toString(type) << " device " << i << ": " << e.what();
+            warn() << "skipping unusable " << type << " device " << i << ": " << e.what();
         }
     }
 }
 
 std::vector<Device> fetchDevices(DeviceType fetchMask) {
-    RAYX_PROFILE_SCOPE_STDOUT("fetchDevices");
-
     auto devices = std::vector<Device>();
 
     // calling into a backend is what loads its driver, so the mask has to gate the call itself
@@ -91,19 +91,17 @@ void warnAboutMissingGroup(DeviceType group, const char* label, const std::vecto
     if (found) return;
 
     if (rayx::api::contains(rayx::api::DeviceConfig::compiledDeviceTypes(), group))
-        RAYX_WARN << "no " << label << " device was found on this machine";
+        warn() << "no " << label << " device was found on this machine";
     else
-        RAYX_WARN << "this build has no " << label << " support";
+        warn() << "this build has no " << label << " support";
 }
 
 void logDevices(const std::vector<Device>& devices, DeviceType fetchMask) {
-    RAYX_LOG << "fetched device types: " << rayx::api::toString(fetchMask);
-    RAYX_LOG << "number of available devices: " << devices.size();
+    verbose() << "fetched device types: " << fetchMask;
+    verbose() << "number of available devices: " << devices.size();
 
     for (size_t i = 0; i < devices.size(); ++i) {
-        const auto& device = devices[i];
-        RAYX_LOG << "device " << i << " - type: " << rayx::api::toString(device.type) << ", name: " << device.name
-                 << ", multiprocessors: " << device.capacity;
+        verbose() << "device " << i << " - " << devices[i];
     }
 
     warnAboutMissingGroup(DeviceType::Cpu, "cpu", devices, fetchMask);
@@ -118,18 +116,21 @@ namespace rayx::api {
 // device type
 //////////////////////////////////////////////////////////////
 
-std::string toString(DeviceType mask) {
-    auto names = std::vector<const char*>();
+std::ostream& operator<<(std::ostream& os, DeviceType mask) {
+    auto first = true;
 
-    if (contains(mask, DeviceType::CpuSerial)) names.push_back("CpuSerial");
-    if (contains(mask, DeviceType::CpuParallel)) names.push_back("CpuParallel");
-    if (contains(mask, DeviceType::Cuda)) names.push_back("Cuda");
+    const auto write = [&](DeviceType type, const char* name) {
+        if (!contains(mask, type)) return;
+        os << (first ? "" : " | ") << name;
+        first = false;
+    };
 
-    if (names.empty()) return "None";
+    write(DeviceType::CpuSerial, "CpuSerial");
+    write(DeviceType::CpuParallel, "CpuParallel");
+    write(DeviceType::Cuda, "Cuda");
 
-    auto str = std::string(names[0]);
-    for (size_t i = 1; i < names.size(); ++i) str += std::string(" | ") + names[i];
-    return str;
+    if (first) os << "None";
+    return os;
 }
 
 //////////////////////////////////////////////////////////////
@@ -157,8 +158,8 @@ DeviceConfig::DeviceConfig(DeviceType fetchMask) : m_devices(fetchDevices(fetchM
 DeviceConfig& DeviceConfig::selectDevice(size_t deviceIndex) {
     if (deviceIndex >= m_devices.size()) {
         logDevices(m_devices, m_fetchMask);
-        RAYX_EXIT << "there is no device at index " << deviceIndex;
-        return *this;  // keep the previous selection, in case RAYX_EXIT is configured to not terminate
+        throw InvalidInputError() << "there is no device at index " << deviceIndex << ": " << m_devices.size() << " device(s) were fetched with "
+                                  << m_fetchMask;
     }
 
     m_selectedDevice = deviceIndex;
@@ -175,8 +176,7 @@ DeviceConfig& DeviceConfig::selectBestDevice(DeviceType mask) {
 
     if (bestIndex == m_devices.size()) {
         logDevices(m_devices, m_fetchMask);
-        RAYX_EXIT << "found no device of type: " << toString(m_fetchMask & mask);
-        return *this;  // keep the previous selection, in case RAYX_EXIT is configured to not terminate
+        throw InvalidInputError() << "found no device of type: " << (m_fetchMask & mask);
     }
 
     m_selectedDevice = bestIndex;

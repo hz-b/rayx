@@ -8,7 +8,9 @@
 #include <utility>
 #include <vector>
 
+#include "Error.h"
 #include "ITracerImpl.h"
+#include "Logging.h"
 #include "model_ir_to_core.h"
 
 namespace rayx::detail {
@@ -275,7 +277,7 @@ class BatchTracer {
 
     void traceNonSequentialBatch(const core::TraceParams<Acc>&, const BatchIn&, const RaysView, const SparseEvents&) {
         // TODO: implement
-        throw std::runtime_error("non-sequential tracing is not yet implemented");
+        throw api::UnimplementedError() << "non-sequential tracing, trace with ir::TraceModeSequential instead";
     }
 
     TraceQueue<Acc> q;
@@ -305,6 +307,8 @@ class EventCompactor {
         std::exclusive_scan(h_flags, h_flags + n, h_prefixSum, 0);
         // the exclusive scan does not account for the last flag, so it is added here to get the total count
         const auto numEvents = h_prefixSum[n - 1] + (h_flags[n - 1] ? 1 : 0);
+
+        verbose() << "recorded " << numEvents << " event(s) of the " << n << " this batch could hold";
 
         allocOptBuf(q, d_eventStoreFlagsPrefixSum, n);
         alpaka::memcpy(q, *d_eventStoreFlagsPrefixSum, *h_eventStoreFlagsPrefixSum, n);
@@ -360,12 +364,28 @@ class TracerImpl : public ITracerImpl {
     rayx::common::Rays trace(const ir::TraceParams& traceParams) override {
         auto core = toCore<Acc>(q, devHost, devAcc, traceParams);
 
+        verbose() << "tracing " << (core.sequential ? "sequentially" : "non-sequentially") << " through " << core.numObjects << " object(s): "
+                  << core.numSources << " source(s) and " << core.numSurfaceElements << " surface element(s)";
+        verbose() << "at most " << core.maxEvents << " event(s) per ray and " << core.maxBatchSize << " ray(s) per batch, seed " << core.seed;
+        verbose() << "recording ray attributes: " << core.attrRecordMask;
+
         auto numRaysTotal = std::accumulate(core.sourceNumRays.begin(), core.sourceNumRays.end(), 0);
-        if (numRaysTotal == 0) return rayx::common::Rays{};
+        if (numRaysTotal == 0) {
+            verbose() << "no source generates a ray, nothing to trace";
+            return rayx::common::Rays{};
+        }
 
-        auto events = rayx::common::Rays();
+        const auto batches  = createBatches(core);
+        auto events         = rayx::common::Rays();
+        auto numEventsTotal = 0;
 
-        for (const auto& batchIn : createBatches(core)) {
+        for (size_t batchIndex = 0; batchIndex < batches.size(); ++batchIndex) {
+            const auto& batchIn = batches[batchIndex];
+
+            verbose() << "batch " << (batchIndex + 1) << "/" << batches.size() << ": ray " << batchIn.startIndexSource << " to "
+                      << (batchIn.startIndexSource + batchIn.numRays - 1) << " of source object " << batchIn.sourceObjectId << ", room for "
+                      << batchIn.eventsCapacity << " event(s)";
+
             // generate rays from source
             const auto rays = rayGenerator.generate(core, batchIn, numRaysTotal);
 
@@ -377,7 +397,10 @@ class TracerImpl : public ITracerImpl {
 
             // collect events
             collectEvents(core, denseEvents, events);
+            numEventsTotal += denseEvents.numEvents;
         }
+
+        verbose() << "traced " << numRaysTotal << " ray(s) in " << batches.size() << " batch(es), recording " << numEventsTotal << " event(s)";
 
         return events;
     }

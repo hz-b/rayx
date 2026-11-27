@@ -3,7 +3,8 @@
 #include <memory>
 
 #include "Backends.h"
-#include "Debug/Debug.h"
+#include "Error.h"
+#include "Logging.h"
 #include "TracerImpl.h"
 #include "model_api_to_ir.h"
 
@@ -11,6 +12,7 @@ namespace {
 
 using rayx::detail::Device;
 using rayx::detail::ITracerImpl;
+using rayx::detail::verbose;
 
 /// opens `device` on its own backend. a DeviceConfig only ever lists devices of backends that this
 /// build has, so every type that arrives here is covered by the backend table.
@@ -20,9 +22,9 @@ std::shared_ptr<ITracerImpl> createTracerImpl(const Device& device) {
     case TYPE: return std::make_shared<rayx::detail::TracerImpl<TAG>>(device.platformIndex);
         RAYX_FOR_EACH_COMPILED_BACKEND(X)
 #undef X
-        default:
-            RAYX_EXIT << "this build cannot trace on a " << rayx::api::toString(device.type) << " device";
-            return nullptr;
+        // a DeviceConfig never lists a device of a backend this build does not have, so reaching
+        // this means the config and the backend table disagree
+        default: throw rayx::api::InternalError() << "no backend to trace on a " << device.type << " device";
     }
 }
 
@@ -33,8 +35,7 @@ namespace rayx {
 Tracer::Tracer(const api::DeviceConfig& deviceConfig) {
     const auto& device = deviceConfig.selectedDevice();
 
-    RAYX_VERB << "creating tracer on device " << deviceConfig.selectedDeviceIndex() << " - type: " << api::toString(device.type)
-              << ", name: " << device.name;
+    verbose() << "creating tracer on device " << deviceConfig.selectedDeviceIndex() << " - " << device;
 
     m_impl = createTracerImpl(device);
 }

@@ -1,8 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <ostream>
 #include <string>
 #include <vector>
+
+#include "Core.h"
+#include "Error.h"
 
 namespace rayx {
 class Tracer;
@@ -37,7 +41,7 @@ constexpr DeviceType operator~(DeviceType a) { return static_cast<DeviceType>(~s
 constexpr bool contains(DeviceType mask, DeviceType types) { return (mask & types) != DeviceType::None; }
 
 /// the backends in `mask`, e.g. "CpuParallel | Cuda"
-RAYX_API std::string toString(DeviceType mask);
+RAYX_API std::ostream& operator<<(std::ostream& os, DeviceType mask);
 
 }  // namespace rayx::api
 
@@ -55,6 +59,10 @@ struct Device {
     int platformIndex;  ///< index of this device within its own backend
     uint32_t capacity;  ///< number of multiprocessors: streaming multiprocessors on a gpu, hardware threads on a cpu
 };
+
+inline std::ostream& operator<<(std::ostream& os, const Device& device) {
+    return os << "type: " << device.type << ", name: " << device.name << ", multiprocessors: " << device.capacity;
+}
 
 }  // namespace rayx::detail
 
@@ -86,11 +94,12 @@ class RAYX_API DeviceConfig {
     /// gpu fall back to the cpu on their own.
     static DeviceType defaultDeviceType();
 
-    /// log every device of `fetchMask`, along with the index it is addressed by
+    /// log every device of `fetchMask`, along with the index it is addressed by. the lines are
+    /// verbose diagnostics, so they only appear once the application called api::setVerbose(true).
     static void dumpDevices(DeviceType fetchMask = defaultDeviceType());
 
     /// fetch the devices of `fetchMask` and select the best of them.
-    /// terminates, if the mask yields no device.
+    /// throws InvalidInputError, if the mask yields no device.
     explicit DeviceConfig(DeviceType fetchMask = defaultDeviceType());
 
     /// the mask that the devices were fetched with
@@ -100,28 +109,36 @@ class RAYX_API DeviceConfig {
     /// backends are listed in DeviceType.
     size_t deviceCount() const { return m_devices.size(); }
 
-    /// name of the hardware behind the device at `index`
-    const std::string& deviceName(size_t index) const { return m_devices.at(index).name; }
+    /// name of the hardware behind the device at `index`.
+    /// throws InvalidInputError, if there is no device at `index`.
+    const std::string& deviceName(size_t index) const { return deviceAt(index).name; }
 
-    /// backend of the device at `index`
-    DeviceType deviceType(size_t index) const { return m_devices.at(index).type; }
+    /// backend of the device at `index`.
+    /// throws InvalidInputError, if there is no device at `index`.
+    DeviceType deviceType(size_t index) const { return deviceAt(index).type; }
 
     /// index of the device that rays are traced on. there is always exactly one.
     size_t selectedDeviceIndex() const { return m_selectedDevice; }
 
     /// select the device at index `deviceIndex`.
-    /// terminates, if there is no such device.
+    /// throws InvalidInputError, if there is no such device. the previous selection is kept.
     DeviceConfig& selectDevice(size_t deviceIndex);
 
     /// select the most capable device of `mask`: a gpu beats a cpu, a multi threaded cpu beats a
     /// single threaded one, and the number of multiprocessors breaks the tie.
-    /// terminates, if the mask yields no device.
+    /// throws InvalidInputError, if the mask yields no device. the previous selection is kept.
     DeviceConfig& selectBestDevice(DeviceType mask = DeviceType::All);
 
   private:
+    const detail::Device& deviceAt(size_t index) const {
+        if (index >= m_devices.size())
+            throw InvalidInputError() << "there is no device at index " << index << ": this config has " << m_devices.size();
+        return m_devices[index];
+    }
+
     // the tracer is the only one that needs the device itself, to open it on its backend
     friend class rayx::Tracer;
-    const detail::Device& selectedDevice() const { return m_devices.at(m_selectedDevice); }
+    const detail::Device& selectedDevice() const { return m_devices[m_selectedDevice]; }  // there is always exactly one
 
     std::vector<detail::Device> m_devices;
     DeviceType m_fetchMask;
