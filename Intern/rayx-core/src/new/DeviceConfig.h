@@ -12,7 +12,7 @@ namespace rayx {
 class Tracer;
 }  // namespace rayx
 
-namespace rayx::api {
+namespace rayx::common {
 
 //////////////////////////////////////////////////////////////
 // device type
@@ -43,7 +43,7 @@ constexpr bool contains(DeviceType mask, DeviceType types) { return (mask & type
 /// the backends in `mask`, e.g. "CpuParallel | Cuda"
 RAYX_API std::ostream& operator<<(std::ostream& os, DeviceType mask);
 
-}  // namespace rayx::api
+}  // namespace rayx::common
 
 namespace rayx::detail {
 
@@ -52,9 +52,9 @@ namespace rayx::detail {
 //////////////////////////////////////////////////////////////
 
 /// A device that rays can be traced on, as the tracer needs it. Devices are addressed by their
-/// index in a DeviceConfig, see api::DeviceConfig.
+/// index in a DeviceConfig, see common::DeviceConfig.
 struct Device {
-    api::DeviceType type;
+    common::DeviceType type;
     std::string name;
     int platformIndex;  ///< index of this device within its own backend
     uint32_t capacity;  ///< number of multiprocessors: streaming multiprocessors on a gpu, hardware threads on a cpu
@@ -66,7 +66,7 @@ inline std::ostream& operator<<(std::ostream& os, const Device& device) {
 
 }  // namespace rayx::detail
 
-namespace rayx::api {
+namespace rayx::common {
 
 //////////////////////////////////////////////////////////////
 // device config
@@ -95,7 +95,7 @@ class RAYX_API DeviceConfig {
     static DeviceType defaultDeviceType();
 
     /// log every device of `fetchMask`, along with the index it is addressed by. the lines are
-    /// verbose diagnostics, so they only appear once the application called api::setVerbose(true).
+    /// verbose diagnostics, so they only appear once the application called common::setVerbose(true).
     static void dumpDevices(DeviceType fetchMask = defaultDeviceType());
 
     /// fetch the devices of `fetchMask` and select the best of them.
@@ -145,4 +145,4 @@ class RAYX_API DeviceConfig {
     size_t m_selectedDevice;
 };
 
-}  // namespace rayx::api
+}  // namespace rayx::common

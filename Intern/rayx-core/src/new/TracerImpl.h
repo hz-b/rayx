@@ -98,7 +98,7 @@ struct ScatterCompactKernel {
 struct GenerateRaysKernel {
     template <typename Acc>
     ALPAKA_FN_ACC void operator()(const Acc& __restrict acc, RaysView dstRays, const int startIndexSource, const int startIndexGlobal,
-                                  const int numRaysTotal, const uint64_t seed, const int sourceObjectId, const core::Source* __restrict source,
+                                  const int numRaysTotal, const uint64_t seed, const int sourceObjectId, const model_core::Source* __restrict source,
                                   const int n) const {
         const auto gid = static_cast<int>(alpaka::getIdx<alpaka::Grid, alpaka::Threads>(acc)[0]);
 
@@ -106,7 +106,7 @@ struct GenerateRaysKernel {
             // the ray path index is unique across all sources and batches, so the rng does not depend on the batch size
             const auto rayPathIndex = startIndexGlobal + gid;
             auto rand               = Rand(rayPathIndex, numRaysTotal, seed);
-            // TODO: core::Source is a variant, Sources.h must provide a genRay() that visits it
+            // TODO: model_core::Source is a variant, Sources.h must provide a genRay() that visits it
             // TODO: decide which index genRay gets. ProductSource needs the index within its source to pick its
             // combination, while the rng above needs the index across all sources
             const auto ray = source->genRay(startIndexSource + gid, sourceObjectId, rand);
@@ -147,7 +147,7 @@ struct BatchIn {
     int numRays;
     int eventsCapacity;
     int sourceObjectId;
-    const core::Source* source;  // points into core.sources, which resides on the device
+    const model_core::Source* source;  // points into core.sources, which resides on the device
 };
 
 /// the events of one batch as the trace kernels leave them: scattered over the event slots of the rays, with one
@@ -164,7 +164,7 @@ struct DenseEvents {
 };
 
 template <typename Acc>
-std::vector<BatchIn> createBatches(const core::TraceParams<Acc>& core) {
+std::vector<BatchIn> createBatches(const model_core::TraceParams<Acc>& core) {
     std::vector<BatchIn> batches;
     auto startIndexGlobal = 0;
 
@@ -209,7 +209,7 @@ class RayGenerator {
   public:
     RayGenerator(TraceQueue<Acc> q, alpaka::Dev<Acc> devAcc) : q(std::move(q)), devAcc(std::move(devAcc)) {}
 
-    RaysView generate(const core::TraceParams<Acc>& core, const BatchIn& batchIn, const int numRaysTotal) {
+    RaysView generate(const model_core::TraceParams<Acc>& core, const BatchIn& batchIn, const int numRaysTotal) {
         allocRaysBuf(q, d_rays, batchIn.numRays, common::RayAttrMask::All);
         const auto rays = createView(d_rays);
 
@@ -232,7 +232,7 @@ class BatchTracer {
   public:
     BatchTracer(TraceQueue<Acc> q, alpaka::Dev<Acc> devAcc) : q(std::move(q)), devAcc(std::move(devAcc)) {}
 
-    SparseEvents trace(const core::TraceParams<Acc>& core, const BatchIn& batchIn, const RaysView rays) {
+    SparseEvents trace(const model_core::TraceParams<Acc>& core, const BatchIn& batchIn, const RaysView rays) {
         allocRaysBuf(q, d_events, batchIn.eventsCapacity, core.attrRecordMask);
         allocOptBuf(q, d_eventStoreFlags, batchIn.eventsCapacity);
         // the event attributes stay uninitialized, the flags tell which of them the kernel has written
@@ -252,7 +252,7 @@ class BatchTracer {
     }
 
   private:
-    void traceSequentialBatch(const core::TraceParams<Acc>& core, const BatchIn& batchIn, const RaysView rays, const SparseEvents& events) {
+    void traceSequentialBatch(const model_core::TraceParams<Acc>& core, const BatchIn& batchIn, const RaysView rays, const SparseEvents& events) {
         const auto constState = TraceKernelConstState{
             .maxEvents                = core.maxEvents,
             .rays                     = rays,
@@ -262,7 +262,7 @@ class BatchTracer {
             .surfaceElementObjectIds  = alpaka::getPtrNative(core.surfaceElementObjectIds),
             .numSurfaceElements       = core.numSurfaceElements,
             .source                   = batchIn.source,
-            .materials                = core.materials,  // core::MaterialTable holds device pointers already
+            .materials                = core.materials,  // model_core::MaterialTable holds device pointers already
             .objectRecordMask         = alpaka::getPtrNative(core.objectRecordMask),
             .attrRecordMask           = core.attrRecordMask,
         };
@@ -275,9 +275,9 @@ class BatchTracer {
         execWithValidWorkDiv<Acc>(devAcc, q, batchIn.numRays, TraceSequentialKernel{}, constState, mutableState, batchIn.numRays);
     }
 
-    void traceNonSequentialBatch(const core::TraceParams<Acc>&, const BatchIn&, const RaysView, const SparseEvents&) {
+    void traceNonSequentialBatch(const model_core::TraceParams<Acc>&, const BatchIn&, const RaysView, const SparseEvents&) {
         // TODO: implement
-        throw api::UnimplementedError() << "non-sequential tracing, trace with ir::TraceModeSequential instead";
+        throw common::UnimplementedError() << "non-sequential tracing, trace with TraceModeSequential instead";
     }
 
     TraceQueue<Acc> q;
@@ -294,7 +294,7 @@ class EventCompactor {
     EventCompactor(TraceQueue<Acc> q, alpaka::DevCpu devHost, alpaka::Dev<Acc> devAcc)
         : q(std::move(q)), devHost(std::move(devHost)), devAcc(std::move(devAcc)) {}
 
-    DenseEvents compact(const core::TraceParams<Acc>& core, const BatchIn& batchIn, const SparseEvents& events) {
+    DenseEvents compact(const model_core::TraceParams<Acc>& core, const BatchIn& batchIn, const SparseEvents& events) {
         const auto n = batchIn.eventsCapacity;
 
         // the prefix sum of the store flags is the dense position of every event. // TODO: scan on the device
@@ -361,7 +361,7 @@ class TracerImpl : public ITracerImpl {
           batchTracer(q, devAcc),
           eventCompactor(q, devHost, devAcc) {}
 
-    rayx::common::Rays trace(const ir::TraceParams& traceParams) override {
+    rayx::common::Rays trace(const model_ir::TraceParams& traceParams) override {
         auto core = toCore<Acc>(q, devHost, devAcc, traceParams);
 
         RAYX_VERB << "tracing " << (core.sequential ? "sequentially" : "non-sequentially") << " through " << core.numObjects
@@ -406,7 +406,7 @@ class TracerImpl : public ITracerImpl {
     }
 
   private:
-    void collectEvents(const core::TraceParams<Acc>& core, const DenseEvents& dense, rayx::common::Rays& events) {
+    void collectEvents(const model_core::TraceParams<Acc>& core, const DenseEvents& dense, rayx::common::Rays& events) {
         if (dense.numEvents == 0) return;
 
 #define X(snake, upper_snake, camel, pascal, type)                                                    \

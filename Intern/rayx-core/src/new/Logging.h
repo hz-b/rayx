@@ -9,7 +9,7 @@
 // configuration -- this is all a user of rayx touches
 //////////////////////////////////////////////////////////////
 
-namespace rayx::api {
+namespace rayx::common {
 
 /// Sends rayx's diagnostics somewhere other than std::cout, or nowhere at all:
 ///
@@ -33,7 +33,7 @@ void RAYX_API setVerbose(bool enabled);
 /// whether verbose diagnostics are currently on
 bool RAYX_API verboseEnabled();
 
-}  // namespace rayx::api
+}  // namespace rayx::common
 
 //////////////////////////////////////////////////////////////
 // writing -- internal to rayx
@@ -93,7 +93,7 @@ class LogMsg {
 };
 
 /// The message itself; write messages through RAYX_VERB, which skips the call while verbose is off.
-inline LogMsg verbose() { return LogMsg(LogLevel::Verbose, api::verboseEnabled()); }
+inline LogMsg verbose() { return LogMsg(LogLevel::Verbose, common::verboseEnabled()); }
 
 /// The message itself; write messages through RAYX_WARN.
 inline LogMsg warn() { return LogMsg(LogLevel::Warning, true); }
@@ -115,7 +115,7 @@ inline LogMsg warn() { return LogMsg(LogLevel::Warning, true); }
 /// The empty-then-else shape is what keeps the macro a single statement that swallows no else:
 /// `if (x) RAYX_VERB << "a"; else b();` still binds b() to `if (x)`.
 #define RAYX_VERB                         \
-    if (!::rayx::api::verboseEnabled()) { \
+    if (!::rayx::common::verboseEnabled()) { \
     } else                                \
         ::rayx::detail::verbose()
 

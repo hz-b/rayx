@@ -15,25 +15,25 @@
 
 #include "model_ir.h"
 
-namespace rayx::detail::core {
+namespace rayx::detail::model_core {
 
 //////////////////////////////////////////////////////////////
 // element building blocks
 //////////////////////////////////////////////////////////////
 
-using Area            = ir::Area;
-using LimitedArea     = ir::LimitedArea;
-using DiffractiveArea = ir::DiffractiveArea;
+using Area            = model_ir::Area;
+using LimitedArea     = model_ir::LimitedArea;
+using DiffractiveArea = model_ir::DiffractiveArea;
 
-using FlatCurvature    = ir::FlatCurvature;
-using QuadricCurvature = ir::QuadricCurvature;
-using ToroidCurvature  = ir::ToroidCurvature;
-using CubicCurvature   = ir::CubicCurvature;
-using Curvature        = ir::Curvature;
+using FlatCurvature    = model_ir::FlatCurvature;
+using QuadricCurvature = model_ir::QuadricCurvature;
+using ToroidCurvature  = model_ir::ToroidCurvature;
+using CubicCurvature   = model_ir::CubicCurvature;
+using Curvature        = model_ir::Curvature;
 
-using SlopeError = ir::SlopeError;
+using SlopeError = model_ir::SlopeError;
 
-using CoatingLayer = ir::CoatingLayer;
+using CoatingLayer = model_ir::CoatingLayer;
 
 /// points into one of Bufs::coatings
 struct Coating {
@@ -41,9 +41,9 @@ struct Coating {
     int numLayers;
 };
 
-using DetectorBehavior = ir::DetectorBehavior;
-using ApertureBehavior = ir::ApertureBehavior;
-using SlitBehavior     = ir::SlitBehavior;
+using DetectorBehavior = model_ir::DetectorBehavior;
+using ApertureBehavior = model_ir::ApertureBehavior;
+using SlitBehavior     = model_ir::SlitBehavior;
 
 struct FoilBehavior {
     double substrateThickness;
@@ -57,9 +57,9 @@ struct MirrorBehavior {
     Coating coating;
 };
 
-using GratingBehavior = ir::GratingBehavior;
-using RzpBehavior     = ir::RzpBehavior;
-using CrystalBehavior = ir::CrystalBehavior;
+using GratingBehavior = model_ir::GratingBehavior;
+using RzpBehavior     = model_ir::RzpBehavior;
+using CrystalBehavior = model_ir::CrystalBehavior;
 
 using Behavior =
     std::variant<DetectorBehavior, ApertureBehavior, SlitBehavior, FoilBehavior, MirrorBehavior, GratingBehavior, RzpBehavior, CrystalBehavior>;
@@ -78,8 +78,8 @@ struct SurfaceElementGeometry {
 // source building blocks
 //////////////////////////////////////////////////////////////
 
-using UniformDistribution  = ir::UniformDistribution;
-using GaussianDistribution = ir::GaussianDistribution;
+using UniformDistribution  = model_ir::UniformDistribution;
+using GaussianDistribution = model_ir::GaussianDistribution;
 
 /// points into one of Bufs::distributionPrefixWeights and one of Bufs::distributionValues
 struct ValuesDistribution {
@@ -112,7 +112,7 @@ struct ProductSource {
     common::LocalElectricField polarization;
 };
 
-using UndulatorSigmaType = rayx::detail::ir::UndulatorSigmaType;
+using UndulatorSigmaType = rayx::detail::model_ir::UndulatorSigmaType;
 
 struct SimpleUndulatorSource {
     UndulatorSigmaType undulatorSigmaType;
@@ -126,7 +126,7 @@ struct SimpleUndulatorSource {
     common::LocalElectricField polarization;
 };
 
-using ElectronEnergyOrientation = rayx::detail::ir::ElectronEnergyOrientation;
+using ElectronEnergyOrientation = rayx::detail::model_ir::ElectronEnergyOrientation;
 
 struct DipoleSource {
     double bendingRadius;
@@ -141,8 +141,8 @@ struct DipoleSource {
     double horizontalDivergence;
 };
 
-using SimpleUndulatorSource = ir::SimpleUndulatorSource;
-using DipoleSource          = ir::DipoleSource;
+using SimpleUndulatorSource = model_ir::SimpleUndulatorSource;
+using DipoleSource          = model_ir::DipoleSource;
 
 using Source = std::variant<PointSource, ProductSource, SimpleUndulatorSource, DipoleSource>;
 
@@ -218,4 +218,4 @@ struct TraceParams {
     Buf<Acc, std::complex<double>> materialRefractiveIndices;
 };
 
-}  // namespace rayx::detail::core
+}  // namespace rayx::detail::model_core

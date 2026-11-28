@@ -38,7 +38,7 @@ const char* label(detail::LogLevel level) {
 
 }  // namespace
 
-namespace api {
+namespace common {
 
 void setLogStream(std::ostream* stream) {
     const auto lock = std::lock_guard(logMutex());
@@ -49,7 +49,7 @@ void setVerbose(bool enabled) { verboseFlag().store(enabled, std::memory_order_r
 
 bool verboseEnabled() { return verboseFlag().load(std::memory_order_relaxed); }
 
-}  // namespace api
+}  // namespace common
 
 namespace detail {
 

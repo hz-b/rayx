@@ -16,6 +16,6 @@ namespace rayx::detail {
  *  - materials are looked up in apiParams.materialSets
  *  - material names become indices into the baked material set
  */
-ir::TraceParams toIr(const api::Beamline& apiBeamline, const api::TraceParams& apiParams);
+model_ir::TraceParams toIr(const model_api::Beamline& apiBeamline, const model_api::TraceParams& apiParams);
 
 }  // namespace rayx::detail

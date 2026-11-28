@@ -25,7 +25,7 @@ std::shared_ptr<ITracerImpl> createTracerImpl(const Device& device) {
         // a DeviceConfig never lists a device of a backend this build does not have, so reaching
         // this means the config and the backend table disagree
         default:
-            throw rayx::api::InternalError() << "no backend to trace on a " << device.type << " device";
+            throw rayx::common::InternalError() << "no backend to trace on a " << device.type << " device";
     }
 }
 
@@ -33,7 +33,7 @@ std::shared_ptr<ITracerImpl> createTracerImpl(const Device& device) {
 
 namespace rayx {
 
-Tracer::Tracer(const api::DeviceConfig& deviceConfig) {
+Tracer::Tracer(const common::DeviceConfig& deviceConfig) {
     const auto& device = deviceConfig.selectedDevice();
 
     RAYX_VERB << "creating tracer on device " << deviceConfig.selectedDeviceIndex() << " - " << device;
@@ -41,7 +41,7 @@ Tracer::Tracer(const api::DeviceConfig& deviceConfig) {
     m_impl = createTracerImpl(device);
 }
 
-common::Rays Tracer::trace(const api::Beamline& beamline, const api::TraceParams& traceParams) {
+common::Rays Tracer::trace(const model_api::Beamline& beamline, const model_api::TraceParams& traceParams) {
     const auto ir = detail::toIr(beamline, traceParams);
     return m_impl->trace(ir);
 }

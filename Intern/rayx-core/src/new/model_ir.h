@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <complex>
 #include <cstdint>
@@ -14,7 +15,7 @@
 /**
  *  lowered, intermediate representation of the model, used by both api and core.
  */
-namespace rayx::detail::ir {
+namespace rayx::detail::model_ir {
 
 //////////////////////////////////////////////////////////////
 // element building blocks
@@ -303,11 +304,7 @@ struct Beamline {
 // materials
 //////////////////////////////////////////////////////////////
 
-/// must be sorted by energy in ascending order
-struct MaterialSetEntry {
-    std::vector<double> energies;
-    std::vector<std::complex<double>> refractiveIndices;  // must be same size as energies
-};
+using MaterialSetEntry = common::MaterialSetEntry;
 
 struct BakedMaterialSet {
     std::vector<MaterialSetEntry> entries;
@@ -333,4 +330,37 @@ struct TraceParams {
     Beamline beamline;
 };
 
-}  // namespace rayx::detail::ir
+}  // namespace rayx::detail::model_ir
+
+namespace rayx::detail {
+
+inline bool isFixed(const model_ir::Distribution& dist) {
+    return std::visit(overload{
+                          [](double) { return true; },
+                          [](const model_ir::UniformDistribution& d) { return d.width == 0; },
+                          [](const model_ir::GaussianDistribution& d) { return d.standardDeviation == 0; },
+                          [](const model_ir::ValuesDistribution& d) {
+                              return std::all_of(d.values.begin(), d.values.end(), [&](double v) { return v == d.values.front(); });
+                          },
+                      },
+                      dist);
+}
+
+inline bool isFixed(const model_ir::ProductDistribution& dist) {
+    return std::visit(overload{
+                          [](double) { return true; },
+                          [](const model_ir::ValuesDistribution& d) {
+                              return std::all_of(d.values.begin(), d.values.end(), [&](double v) { return v == d.values.front(); });
+                          },
+                      },
+                      dist);
+}
+
+template <typename D>
+inline bool isCoherent(const std::array<D, 3>& origin, const std::array<D, 2>& angle, const D& energy) {
+    const bool transverseOriginFixed = isFixed(origin[0]) && isFixed(origin[1]);
+    const bool angleFixed            = isFixed(angle[0]) && isFixed(angle[1]);
+    return (transverseOriginFixed || angleFixed) && isFixed(origin[2]) && isFixed(energy);
+}
+
+}  // namespace rayx::detail

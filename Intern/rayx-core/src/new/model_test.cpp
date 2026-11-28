@@ -5,7 +5,7 @@
 #include "model_ir_to_core.h"
 
 auto beamline_api() {
-    using namespace rayx::api;
+    using namespace rayx::model_api;
     using namespace rayx::common;
     using namespace std::literals;
 

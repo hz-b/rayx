@@ -11,10 +11,10 @@ namespace rayx {
 class Tracer {
   public:
     /// traces on the device that `deviceConfig` selected; by default on the best available one
-    explicit Tracer(const api::DeviceConfig& deviceConfig = api::DeviceConfig());
+    explicit Tracer(const common::DeviceConfig& deviceConfig = common::DeviceConfig());
 
     /// not thread save. create multiple Tracer instances for multi-threading.
-    common::Rays trace(const api::Beamline& beamline, const api::TraceParams& traceParams);
+    common::Rays trace(const model_api::Beamline& beamline, const model_api::TraceParams& traceParams);
 
   private:
     // use pimpl to hide the implementation from the rayx api.

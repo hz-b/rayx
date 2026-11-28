@@ -24,8 +24,8 @@ namespace rayx::detail {
 
 /**
  *  everything the conversion needs while it walks the ir:
- *  - the host side of the core model, one buffer per field of core::TraceParams. filled by the collect() overloads.
- *  - the device buffers that the core model points into. they are handed over to the returned core::TraceParams.
+ *  - the host side of the core model, one buffer per field of model_core::TraceParams. filled by the collect() overloads.
+ *  - the device buffers that the core model points into. they are handed over to the returned model_core::TraceParams.
  *
  *  all copies to the device are async, so every host buffer they read from lives here and dies only after alpaka::wait(q).
  */
@@ -36,16 +36,16 @@ struct Context {
     alpaka::Dev<Acc> devAcc;
 
     // objects
-    std::vector<core::Transform> h_transforms;   // one per object
+    std::vector<model_core::Transform> h_transforms;   // one per object
     std::unique_ptr<bool[]> h_objectRecordMask;  // std::vector<bool> is a bitset, the copy needs real bools
 
     // elements
-    std::vector<core::SurfaceElementGeometry> h_surfaceElementGeometries;
-    std::vector<core::Behavior> h_surfaceElementBehaviors;
+    std::vector<model_core::SurfaceElementGeometry> h_surfaceElementGeometries;
+    std::vector<model_core::Behavior> h_surfaceElementBehaviors;
     std::vector<int> h_surfaceElementObjectIds;
 
     // sources
-    std::vector<core::Source> h_sources;
+    std::vector<model_core::Source> h_sources;
     std::vector<int> h_sourceNumRays;
     std::vector<int> h_sourceObjectIds;
 
@@ -58,10 +58,10 @@ struct Context {
     // moving the inner vectors (when the outer one grows) keeps their data pointers valid.
     std::vector<std::vector<double>> h_prefixWeights;
 
-    // device buffers that are referenced by pointer from within the core model, instead of being a field of core::TraceParams
-    std::vector<core::Buf<Acc, core::CoatingLayer>> d_coatings;       // one per coating
-    std::vector<core::Buf<Acc, double>> d_distributionPrefixWeights;  // one per ValuesDistribution
-    std::vector<core::Buf<Acc, double>> d_distributionValues;         // one per ValuesDistribution
+    // device buffers that are referenced by pointer from within the core model, instead of being a field of model_core::TraceParams
+    std::vector<model_core::Buf<Acc, model_core::CoatingLayer>> d_coatings;       // one per coating
+    std::vector<model_core::Buf<Acc, double>> d_distributionPrefixWeights;  // one per ValuesDistribution
+    std::vector<model_core::Buf<Acc, double>> d_distributionValues;         // one per ValuesDistribution
 
     /// the async copies read from the host buffers above, so the queue must be done with them before they die.
     /// this also covers the paths that leave the conversion by throwing.
@@ -103,12 +103,12 @@ inline void toCore(Ctx&, const T&) = delete;
 //////////////////////////////////////////////////////////////
 
 template <typename Ctx>
-inline core::Coating toCore(Ctx& ctx, const ir::Coating& coating) {
+inline model_core::Coating toCore(Ctx& ctx, const model_ir::Coating& coating) {
     // copied straight from the ir, which stays alive until alpaka::wait(q)
     auto d_coating = upload(ctx, coating);
 
-    // material indices need no conversion: the device material table has the same order as ir::BakedMaterialSet
-    auto result = core::Coating{
+    // material indices need no conversion: the device material table has the same order as model_ir::BakedMaterialSet
+    auto result = model_core::Coating{
         .layers    = alpaka::getPtrNative(d_coating),
         .numLayers = static_cast<int>(coating.size()),
     };
@@ -117,16 +117,16 @@ inline core::Coating toCore(Ctx& ctx, const ir::Coating& coating) {
 }
 
 template <typename Ctx>
-inline core::Behavior toCore(Ctx& ctx, const ir::MirrorBehavior& behavior) {
-    return core::MirrorBehavior{
+inline model_core::Behavior toCore(Ctx& ctx, const model_ir::MirrorBehavior& behavior) {
+    return model_core::MirrorBehavior{
         .substrate = behavior.substrate,
         .coating   = toCore(ctx, behavior.coating),
     };
 }
 
 template <typename Ctx>
-inline core::Behavior toCore(Ctx& ctx, const ir::FoilBehavior& behavior) {
-    return core::FoilBehavior{
+inline model_core::Behavior toCore(Ctx& ctx, const model_ir::FoilBehavior& behavior) {
+    return model_core::FoilBehavior{
         .substrateThickness = behavior.substrateThickness,
         .substrateRoughness = behavior.substrateRoughness,
         .coating            = toCore(ctx, behavior.coating),
@@ -135,10 +135,10 @@ inline core::Behavior toCore(Ctx& ctx, const ir::FoilBehavior& behavior) {
 }
 
 template <typename Ctx>
-inline core::Behavior toCore(Ctx& ctx, const ir::Behavior& behavior) {
+inline model_core::Behavior toCore(Ctx& ctx, const model_ir::Behavior& behavior) {
     return std::visit(
-        [&]<typename T>(const T& b) -> core::Behavior {
-            if constexpr (variant_contains_v<T, core::Behavior>)
+        [&]<typename T>(const T& b) -> model_core::Behavior {
+            if constexpr (variant_contains_v<T, model_core::Behavior>)
                 return b;
             else
                 return toCore(ctx, b);
@@ -151,11 +151,11 @@ inline core::Behavior toCore(Ctx& ctx, const ir::Behavior& behavior) {
 //////////////////////////////////////////////////////////////
 
 template <typename R, typename Ctx>
-inline R toCore(Ctx& ctx, const ir::ValuesDistribution& dist) {
+inline R toCore(Ctx& ctx, const model_ir::ValuesDistribution& dist) {
     const auto size = dist.values.size();
 
     if (dist.weights && dist.weights->size() != size)
-        throw api::InvalidInputError() << "ValuesDistribution: " << dist.weights->size() << " weights for " << size
+        throw common::InvalidInputError() << "ValuesDistribution: " << dist.weights->size() << " weights for " << size
                                        << " values, they must have the same size";
 
     std::vector<double> prefixWeights(size);
@@ -173,7 +173,7 @@ inline R toCore(Ctx& ctx, const ir::ValuesDistribution& dist) {
     auto d_prefixWeights = upload(ctx, h_prefixWeights);
     auto d_values        = upload(ctx, dist.values);
 
-    auto result = core::ValuesDistribution{
+    auto result = model_core::ValuesDistribution{
         .prefixWeights = alpaka::getPtrNative(d_prefixWeights),
         .values        = alpaka::getPtrNative(d_values),
         .weightSum     = size > 0 ? h_prefixWeights.back() : 0.0,
@@ -185,25 +185,25 @@ inline R toCore(Ctx& ctx, const ir::ValuesDistribution& dist) {
 }
 
 template <typename Ctx>
-inline core::Distribution toCore(Ctx& ctx, const ir::Distribution& dist) {
+inline model_core::Distribution toCore(Ctx& ctx, const model_ir::Distribution& dist) {
     return std::visit(
-        [&]<typename T>(const T& d) -> core::Distribution {
-            if constexpr (variant_contains_v<T, core::Distribution>)
+        [&]<typename T>(const T& d) -> model_core::Distribution {
+            if constexpr (variant_contains_v<T, model_core::Distribution>)
                 return d;
             else
-                return toCore<core::Distribution>(ctx, d);
+                return toCore<model_core::Distribution>(ctx, d);
         },
         dist);
 }
 
 template <typename Ctx>
-inline core::ProductDistribution toCore(Ctx& ctx, const ir::ProductDistribution& dist) {
+inline model_core::ProductDistribution toCore(Ctx& ctx, const model_ir::ProductDistribution& dist) {
     return std::visit(
-        [&]<typename T>(const T& d) -> core::ProductDistribution {
-            if constexpr (variant_contains_v<T, core::ProductDistribution>)
+        [&]<typename T>(const T& d) -> model_core::ProductDistribution {
+            if constexpr (variant_contains_v<T, model_core::ProductDistribution>)
                 return d;
             else
-                return toCore<core::ProductDistribution>(ctx, d);
+                return toCore<model_core::ProductDistribution>(ctx, d);
         },
         dist);
 }
@@ -213,8 +213,8 @@ inline core::ProductDistribution toCore(Ctx& ctx, const ir::ProductDistribution&
 //////////////////////////////////////////////////////////////
 
 template <typename Ctx>
-inline core::Source toCore(Ctx& ctx, const ir::PointSource& source) {
-    return core::PointSource{
+inline model_core::Source toCore(Ctx& ctx, const model_ir::PointSource& source) {
+    return model_core::PointSource{
         .rayOffset = source.rayOffset,
         .rayOrigin =
             {
@@ -233,9 +233,9 @@ inline core::Source toCore(Ctx& ctx, const ir::PointSource& source) {
 }
 
 template <typename Ctx>
-inline core::Source toCore(Ctx& ctx, const ir::ProductSource& source) {
-    // TODO: core::ProductSource has no numRaysPerCombination, so ray generation cannot tell the combinations apart yet
-    return core::ProductSource{
+inline model_core::Source toCore(Ctx& ctx, const model_ir::ProductSource& source) {
+    // TODO: model_core::ProductSource has no numRaysPerCombination, so ray generation cannot tell the combinations apart yet
+    return model_core::ProductSource{
         .rayOffset = source.rayOffset,
         .rayOrigin =
             {
@@ -254,8 +254,8 @@ inline core::Source toCore(Ctx& ctx, const ir::ProductSource& source) {
 }
 
 template <typename Ctx>
-inline core::Source toCore(Ctx&, const ir::SimpleUndulatorSource& source) {
-    return core::SimpleUndulatorSource{
+inline model_core::Source toCore(Ctx&, const model_ir::SimpleUndulatorSource& source) {
+    return model_core::SimpleUndulatorSource{
         .undulatorSigmaType = source.undulatorSigmaType,
         .undulatorLength    = source.undulatorLength,
         .electronSigmaX     = source.electronSigmaX,
@@ -269,8 +269,8 @@ inline core::Source toCore(Ctx&, const ir::SimpleUndulatorSource& source) {
 }
 
 template <typename Ctx>
-inline core::Source toCore(Ctx&, const ir::DipoleSource& source) {
-    return core::DipoleSource{
+inline model_core::Source toCore(Ctx&, const model_ir::DipoleSource& source) {
+    return model_core::DipoleSource{
         .bendingRadius                  = source.bendingRadius,
         .electronEnergyOrientation      = source.electronEnergyOrientation,
         .width                          = source.width,
@@ -288,17 +288,17 @@ inline core::Source toCore(Ctx&, const ir::DipoleSource& source) {
 // beamline
 //////////////////////////////////////////////////////////////
 
-inline core::Transform toCore(const glm::dmat4& globalTransform) {
-    return core::Transform{
+inline model_core::Transform toCore(const glm::dmat4& globalTransform) {
+    return model_core::Transform{
         .in  = glm::inverse(globalTransform),
         .out = globalTransform,
     };
 }
 
-/// collects one object into the host buffers of its kind. one overload per kind, picked while visiting the ir::Object.
+/// collects one object into the host buffers of its kind. one overload per kind, picked while visiting the model_ir::Object.
 template <typename Ctx>
-inline void collect(Ctx& ctx, int objectId, const ir::SurfaceElement& element) {
-    ctx.h_surfaceElementGeometries.push_back(core::SurfaceElementGeometry{
+inline void collect(Ctx& ctx, int objectId, const model_ir::SurfaceElement& element) {
+    ctx.h_surfaceElementGeometries.push_back(model_core::SurfaceElementGeometry{
         .area       = element.area,
         .curvature  = element.curvature,
         .slopeError = element.slopeError,
@@ -308,7 +308,7 @@ inline void collect(Ctx& ctx, int objectId, const ir::SurfaceElement& element) {
 }
 
 template <typename Ctx, typename T>
-    requires variant_contains_v<T, ir::Source>
+    requires variant_contains_v<T, model_ir::Source>
 inline void collect(Ctx& ctx, int objectId, const T& source) {
     ctx.h_sources.push_back(toCore(ctx, source));
     ctx.h_sourceNumRays.push_back(source.numRays);  // every ir source states its total number of rays
@@ -319,15 +319,15 @@ inline void collect(Ctx& ctx, int objectId, const T& source) {
 // materials
 //////////////////////////////////////////////////////////////
 
-/// collects the host side of core::MaterialTable: all entries concatenated, with an offset per material
+/// collects the host side of model_core::MaterialTable: all entries concatenated, with an offset per material
 template <typename Ctx>
-inline void collect(Ctx& ctx, const ir::BakedMaterialSet& bakedMaterialSet) {
+inline void collect(Ctx& ctx, const model_ir::BakedMaterialSet& bakedMaterialSet) {
     ctx.h_materialOffsets.reserve(bakedMaterialSet.entries.size() + 1);
     ctx.h_materialOffsets.push_back(0);
 
     for (const auto& entry : bakedMaterialSet.entries) {
         if (entry.energies.size() != entry.refractiveIndices.size())
-            throw api::InvalidInputError() << "MaterialSetEntry: " << entry.energies.size() << " energies and " << entry.refractiveIndices.size()
+            throw common::InvalidInputError() << "MaterialSetEntry: " << entry.energies.size() << " energies and " << entry.refractiveIndices.size()
                                            << " refractive indices, they must have the same size";
 
         ctx.h_materialEnergies.insert(ctx.h_materialEnergies.end(), entry.energies.begin(), entry.energies.end());
@@ -341,15 +341,15 @@ inline void collect(Ctx& ctx, const ir::BakedMaterialSet& bakedMaterialSet) {
 //////////////////////////////////////////////////////////////
 
 // TODO: the 8 + 2 * numObjects is kinda obscured here. put it at a cozy place
-inline int toMaxEvents(const ir::TraceMode& traceMode, size_t numObjects) {
-    if (std::holds_alternative<ir::TraceModeSequential>(traceMode)) return static_cast<int>(numObjects);
-    if (const auto* nonSeq = std::get_if<ir::TraceModeNonSequential>(&traceMode))
+inline int toMaxEvents(const model_ir::TraceMode& traceMode, size_t numObjects) {
+    if (std::holds_alternative<model_ir::TraceModeSequential>(traceMode)) return static_cast<int>(numObjects);
+    if (const auto* nonSeq = std::get_if<model_ir::TraceModeNonSequential>(&traceMode))
         return nonSeq->maxEvents ? *nonSeq->maxEvents : static_cast<int>(8 + 2 * numObjects);
-    throw api::InternalError() << "unknown TraceMode variant: index " << traceMode.index();
+    throw common::InternalError() << "unknown TraceMode variant: index " << traceMode.index();
 }
 
 template <typename Acc, typename Queue, typename DevHost, typename DevAcc>
-inline core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devAcc, const ir::TraceParams& traceParams) {
+inline model_core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devAcc, const model_ir::TraceParams& traceParams) {
     constexpr int DEFAULT_MAX_BATCH_SIZE = 1 << 17;  // 131072 rays per batch. TODO: compute good batch size based on SM count and memory usage
 
     const auto& objects   = traceParams.beamline.objects;
@@ -398,10 +398,10 @@ inline core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devAcc, co
     RAYX_VERB << "uploaded " << traceParams.bakedMaterialSet.entries.size() << " material(s) with " << ctx.h_materialEnergies.size()
               << " refractive index value(s)";
 
-    return core::TraceParams<Acc>{
+    return model_core::TraceParams<Acc>{
         // meta data
         .seed           = traceParams.seed,
-        .sequential     = std::holds_alternative<ir::TraceModeSequential>(traceParams.traceMode),
+        .sequential     = std::holds_alternative<model_ir::TraceModeSequential>(traceParams.traceMode),
         .maxEvents      = toMaxEvents(traceParams.traceMode, numObjects),
         .attrRecordMask = traceParams.attrRecordMask,
         .maxBatchSize   = traceParams.maxBatchSize.value_or(DEFAULT_MAX_BATCH_SIZE),
@@ -425,7 +425,7 @@ inline core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devAcc, co
 
         // materials
         .materials =
-            core::MaterialTable{
+            model_core::MaterialTable{
                 .offsets           = alpaka::getPtrNative(d_materialOffsets),
                 .energies          = alpaka::getPtrNative(d_materialEnergies),
                 .refractiveIndices = alpaka::getPtrNative(d_materialRefractiveIndices),

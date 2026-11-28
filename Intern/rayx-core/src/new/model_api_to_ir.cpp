@@ -50,10 +50,10 @@ void toIr(Context&, const T&) = delete;
 
 // TODO: rework curvature lowering. all of these functions may be wrong and need testing
 
-ir::Curvature toIr(Context&, const api::SphereCurvature& curv) {
+model_ir::Curvature toIr(Context&, const model_api::SphereCurvature& curv) {
     auto radius = curv.radius;
 
-    return ir::QuadricCurvature{
+    return model_ir::QuadricCurvature{
         .icurv = 1,
         .a11   = 1,
         .a12   = 0,
@@ -68,7 +68,7 @@ ir::Curvature toIr(Context&, const api::SphereCurvature& curv) {
     };
 }
 
-ir::Curvature toIr(Context&, const api::EllipsoidCurvature& curv) {
+model_ir::Curvature toIr(Context&, const model_api::EllipsoidCurvature& curv) {
     auto entranceArmLength  = curv.entranceArmLength;
     auto exitArmLength      = curv.exitArmLength;
     auto shortHalfAxisB     = curv.shortHalfAxisB;
@@ -106,9 +106,9 @@ ir::Curvature toIr(Context&, const api::EllipsoidCurvature& curv) {
     if (longHalfAxisA > 0.0 && y0 < 0.0) { mt = std::pow(shortHalfAxisB / longHalfAxisA, 2) * z0 / y0; }
 
     // calculate a11
-    if (figureRotation == api::FigureRotation::Yes) {
+    if (figureRotation == model_api::FigureRotation::Yes) {
         a11 = 1;
-    } else if (figureRotation == api::FigureRotation::Plane) {
+    } else if (figureRotation == model_api::FigureRotation::Plane) {
         a11 = 0;
     }
 
@@ -125,7 +125,7 @@ ir::Curvature toIr(Context&, const api::EllipsoidCurvature& curv) {
     auto a34 = std::pow(shortHalfAxisB / longHalfAxisA, 2) * z0 * std::cos(tangentAngle) - y0 * std::sin(tangentAngle);
     auto a44 = -std::pow(shortHalfAxisB, 2) + std::pow(y0, 2) + std::pow(z0 * shortHalfAxisB / longHalfAxisA, 2);
 
-    return ir::QuadricCurvature{
+    return model_ir::QuadricCurvature{
         .icurv = 1,
         .a11   = a11,
         .a12   = 0,
@@ -140,7 +140,7 @@ ir::Curvature toIr(Context&, const api::EllipsoidCurvature& curv) {
     };
 }
 
-ir::Curvature toIr(Context&, const api::ParaboloidCurvature& curv) {
+model_ir::Curvature toIr(Context&, const model_api::ParaboloidCurvature& curv) {
     auto ArmLength       = curv.armLength;
     auto parameterP      = curv.parameterP;
     auto parameterPType  = curv.parameterPType;
@@ -161,7 +161,7 @@ ir::Curvature toIr(Context&, const api::ParaboloidCurvature& curv) {
     a34 = -parameterP;
     a44 = std::pow(y0, 2) - 2 * parameterP * z0 - std::pow(parameterP, 2);
     //---------------------------- Serialization -------------------------------
-    return ir::QuadricCurvature{
+    return model_ir::QuadricCurvature{
         .icurv = 1,
         .a11   = a11,
         .a12   = 0,
@@ -176,7 +176,7 @@ ir::Curvature toIr(Context&, const api::ParaboloidCurvature& curv) {
     };
 }
 
-ir::Curvature toIr(Context&, const api::ConeCurvature& curv) {
+model_ir::Curvature toIr(Context&, const model_api::ConeCurvature& curv) {
     double incidence         = curv.incidenceAngle;
     double entranceArmLength = curv.entranceArmLength;
     double exitArmLength     = curv.exitArmLength;
@@ -215,7 +215,7 @@ ir::Curvature toIr(Context&, const api::ConeCurvature& curv) {
         a24 = -upstreamRadius_R;
     }
 
-    return ir::QuadricCurvature{
+    return model_ir::QuadricCurvature{
         .icurv = icurv,
         .a11   = a11,
         .a12   = 0,
@@ -230,7 +230,7 @@ ir::Curvature toIr(Context&, const api::ConeCurvature& curv) {
     };
 }
 
-ir::Curvature toIr(Context&, const api::CylinderCurvature& curv) {
+model_ir::Curvature toIr(Context&, const model_api::CylinderCurvature& curv) {
     auto cyl_direction     = curv.direction;
     auto radius            = curv.radius;
     auto incidence         = curv.incidenceAngle;
@@ -238,7 +238,7 @@ ir::Curvature toIr(Context&, const api::CylinderCurvature& curv) {
     auto exitArmLength     = curv.exitArmLength;
 
     double a11 = 0, a33 = 0, a24 = 0;
-    if (cyl_direction == api::CylinderDirection::LongRadiusR) {  // X-DIR
+    if (cyl_direction == model_api::CylinderDirection::LongRadiusR) {  // X-DIR
         a11 = 0;
         a33 = 1;
         a24 = -radius;
@@ -252,7 +252,7 @@ ir::Curvature toIr(Context&, const api::CylinderCurvature& curv) {
 
     // TODO: this is definitely wrong
     if (radius == 0) {
-        if (cyl_direction == api::CylinderDirection::LongRadiusR) {
+        if (cyl_direction == model_api::CylinderDirection::LongRadiusR) {
             radius = 2.0 / std::sin(incidence) / (1.0 / entranceArmLength + 1.0 / exitArmLength);
         } else {
             if (entranceArmLength == 0.0 || exitArmLength == 0.0 || incidence == 0.0) {
@@ -263,7 +263,7 @@ ir::Curvature toIr(Context&, const api::CylinderCurvature& curv) {
         }
     }
 
-    return ir::QuadricCurvature{
+    return model_ir::QuadricCurvature{
         .icurv = icurv,
         .a11   = a11,
         .a12   = 0,
@@ -278,10 +278,10 @@ ir::Curvature toIr(Context&, const api::CylinderCurvature& curv) {
     };
 }
 
-ir::Curvature toIr(Context& ctx, const api::Curvature& curv) {
+model_ir::Curvature toIr(Context& ctx, const model_api::Curvature& curv) {
     return std::visit(
-        [&]<typename T>(const T& c) -> ir::Curvature {
-            if constexpr (variant_contains_v<T, ir::Curvature>)
+        [&]<typename T>(const T& c) -> model_ir::Curvature {
+            if constexpr (variant_contains_v<T, model_ir::Curvature>)
                 return c;
             else
                 return toIr(ctx, c);
@@ -289,23 +289,23 @@ ir::Curvature toIr(Context& ctx, const api::Curvature& curv) {
         curv);
 }
 
-ir::CoatingLayer toIr(Context& ctx, const api::CoatingLayer& layer) {
-    return ir::CoatingLayer{
+model_ir::CoatingLayer toIr(Context& ctx, const model_api::CoatingLayer& layer) {
+    return model_ir::CoatingLayer{
         .thickness = layer.thickness,
         .roughness = layer.roughness,
         .material  = ctx.registerMaterial(layer.material),
     };
 }
 
-ir::Coating toIr(Context& ctx, const api::Coating& coating) {
-    ir::Coating result;
+model_ir::Coating toIr(Context& ctx, const model_api::Coating& coating) {
+    model_ir::Coating result;
     result.reserve(coating.size());
     for (const auto& layer : coating) result.push_back(toIr(ctx, layer));
     return result;
 }
 
-ir::Behavior toIr(Context& ctx, const api::FoilBehavior& behavior) {
-    return ir::FoilBehavior{
+model_ir::Behavior toIr(Context& ctx, const model_api::FoilBehavior& behavior) {
+    return model_ir::FoilBehavior{
         .substrate          = ctx.registerMaterial(behavior.substrate),
         .substrateThickness = behavior.substrateThickness,
         .substrateRoughness = behavior.substrateRoughness,
@@ -313,17 +313,17 @@ ir::Behavior toIr(Context& ctx, const api::FoilBehavior& behavior) {
     };
 }
 
-ir::Behavior toIr(Context& ctx, const api::MirrorBehavior& behavior) {
-    return ir::MirrorBehavior{
+model_ir::Behavior toIr(Context& ctx, const model_api::MirrorBehavior& behavior) {
+    return model_ir::MirrorBehavior{
         .substrate = ctx.registerMaterial(behavior.substrate),
         .coating   = toIr(ctx, behavior.coating),
     };
 }
 
-ir::Behavior toIr(Context& ctx, const api::Behavior& behavior) {
+model_ir::Behavior toIr(Context& ctx, const model_api::Behavior& behavior) {
     return std::visit(
-        [&]<typename T>(const T& b) -> ir::Behavior {
-            if constexpr (variant_contains_v<T, ir::Behavior>)
+        [&]<typename T>(const T& b) -> model_ir::Behavior {
+            if constexpr (variant_contains_v<T, model_ir::Behavior>)
                 return b;
             else
                 return toIr(ctx, b);
@@ -335,8 +335,8 @@ ir::Behavior toIr(Context& ctx, const api::Behavior& behavior) {
 // elements
 //////////////////////////////////////////////////////////////
 
-ir::SurfaceElement toIr(Context& ctx, const api::SurfaceElement& element) {
-    return ir::SurfaceElement{
+model_ir::SurfaceElement toIr(Context& ctx, const model_api::SurfaceElement& element) {
+    return model_ir::SurfaceElement{
         .globalTransform = element.globalTransform,
         .area            = element.area,
         .curvature       = toIr(ctx, element.curvature),
@@ -349,8 +349,8 @@ ir::SurfaceElement toIr(Context& ctx, const api::SurfaceElement& element) {
 // sources
 //////////////////////////////////////////////////////////////
 
-ir::PointSource toIr(Context&, const api::PointSource& source) {
-    return ir::PointSource{
+model_ir::PointSource toIr(Context&, const model_api::PointSource& source) {
+    return model_ir::PointSource{
         .globalTransform = source.globalTransform,
         .numRays         = source.numRays,
         .rayOffset       = source.rayOffset,
@@ -361,8 +361,8 @@ ir::PointSource toIr(Context&, const api::PointSource& source) {
     };
 }
 
-ir::ProductSource toIr(Context&, const api::ProductSource& source) {
-    return ir::ProductSource{.globalTransform       = source.globalTransform,
+model_ir::ProductSource toIr(Context&, const model_api::ProductSource& source) {
+    return model_ir::ProductSource{.globalTransform       = source.globalTransform,
                              .numRaysPerCombination = source.numRaysPerCombination,
                              .rayOffset             = source.rayOffset,
                              .rayOrigin             = source.rayOrigin,
@@ -376,10 +376,10 @@ ir::ProductSource toIr(Context&, const api::ProductSource& source) {
 // beamline
 //////////////////////////////////////////////////////////////
 
-ir::Object toIr(Context& ctx, const api::Object& object) {
+model_ir::Object toIr(Context& ctx, const model_api::Object& object) {
     return std::visit(
-        [&]<typename T>(const T& o) -> ir::Object {
-            if constexpr (variant_contains_v<T, ir::Object>)
+        [&]<typename T>(const T& o) -> model_ir::Object {
+            if constexpr (variant_contains_v<T, model_ir::Object>)
                 return o;
             else
                 return toIr(ctx, o);
@@ -387,12 +387,12 @@ ir::Object toIr(Context& ctx, const api::Object& object) {
         object);
 }
 
-ir::Beamline toIr(Context& ctx, const api::Beamline& beamline) {
-    std::vector<ir::Object> objects;
+model_ir::Beamline toIr(Context& ctx, const model_api::Beamline& beamline) {
+    std::vector<model_ir::Object> objects;
     objects.reserve(beamline.objects.size());
     for (const auto& object : beamline.objects) objects.push_back(toIr(ctx, object));
 
-    return ir::Beamline{
+    return model_ir::Beamline{
         .objects = std::move(objects),
     };
 }
@@ -401,7 +401,7 @@ ir::Beamline toIr(Context& ctx, const api::Beamline& beamline) {
 // materials
 //////////////////////////////////////////////////////////////
 
-void bakeMaterialSetEntry(ir::MaterialSetEntry& dst, const api::MaterialSetEntry& src) {
+void bakeMaterialSetEntry(model_ir::MaterialSetEntry& dst, const common::MaterialSetEntry& src) {
     // TODO: materials need validation. passing an empty src will result in UB here, since src.energies.back() is called.
 
     if (dst.energies.empty()) {
@@ -412,7 +412,7 @@ void bakeMaterialSetEntry(ir::MaterialSetEntry& dst, const api::MaterialSetEntry
     const double lo = dst.energies.front(), hi = dst.energies.back();
     // TODO: allowing gaps will result in nasty interpolation, but should we throw here?
     if (src.energies.back() < lo || src.energies.front() > hi)
-        throw api::InvalidInputError() << "gap between material sets: [" << src.energies.front() << ", " << src.energies.back()
+        throw common::InvalidInputError() << "gap between material sets: [" << src.energies.front() << ", " << src.energies.back()
                                        << "] eV does not meet the already baked [" << lo << ", " << hi << "] eV";
 
     const auto below = std::lower_bound(src.energies.begin(), src.energies.end(), lo) - src.energies.begin();  // [0, below): < lo
@@ -424,9 +424,9 @@ void bakeMaterialSetEntry(ir::MaterialSetEntry& dst, const api::MaterialSetEntry
     dst.refractiveIndices.insert(dst.refractiveIndices.end(), src.refractiveIndices.begin() + above, src.refractiveIndices.end());
 }
 
-ir::BakedMaterialSet toIr(Context ctx, const std::vector<std::shared_ptr<api::MaterialSet>>& materialSets) {
+model_ir::BakedMaterialSet toIr(Context ctx, const std::vector<std::shared_ptr<common::MaterialSet>>& materialSets) {
     const auto usedMaterials     = ctx.releaseMaterials();
-    auto bakedMaterialSetEntries = std::vector<ir::MaterialSetEntry>(usedMaterials.size());
+    auto bakedMaterialSetEntries = std::vector<model_ir::MaterialSetEntry>(usedMaterials.size());
     std::vector<std::string> notFoundMaterials;
 
     for (size_t i = 0; i < usedMaterials.size(); ++i) {
@@ -449,10 +449,10 @@ ir::BakedMaterialSet toIr(Context ctx, const std::vector<std::shared_ptr<api::Ma
     if (!notFoundMaterials.empty()) {
         auto names = std::string();
         for (const auto& material : notFoundMaterials) names += (names.empty() ? "" : ", ") + material;
-        throw api::InvalidInputError() << "the following materials were not found in any of the provided material sets: " << names;
+        throw common::InvalidInputError() << "the following materials were not found in any of the provided material sets: " << names;
     }
 
-    return ir::BakedMaterialSet{
+    return model_ir::BakedMaterialSet{
         .entries = std::move(bakedMaterialSetEntries),
     };
 }
@@ -463,7 +463,7 @@ ir::BakedMaterialSet toIr(Context ctx, const std::vector<std::shared_ptr<api::Ma
 // tacing
 //////////////////////////////////////////////////////////////
 
-ir::TraceParams toIr(const api::Beamline& apiBeamline, const api::TraceParams& apiParams) {
+model_ir::TraceParams toIr(const model_api::Beamline& apiBeamline, const model_api::TraceParams& apiParams) {
     RAYX_VERB << "lowering a beamline of " << apiBeamline.objects.size() << " object(s) with " << apiParams.materialSets.size() << " material set(s)";
 
     Context ctx;
@@ -472,7 +472,7 @@ ir::TraceParams toIr(const api::Beamline& apiBeamline, const api::TraceParams& a
 
     RAYX_VERB << "lowered to " << irBeamline.objects.size() << " object(s) and " << irMaterialSet.entries.size() << " material(s)";
 
-    return ir::TraceParams{
+    return model_ir::TraceParams{
         .seed             = apiParams.seed,
         .traceMode        = apiParams.traceMode,
         .objectRecordMask = apiParams.objectRecordMask,

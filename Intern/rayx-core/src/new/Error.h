@@ -19,13 +19,13 @@ inline std::string_view errorFileName(const std::source_location& location) {
 
 }  // namespace rayx::detail
 
-namespace rayx::api {
+namespace rayx::common {
 
 /// Base of every exception thrown out of rayx.
 ///
 ///     try {
 ///         tracer.trace(beamline);
-///     } catch (const rayx::api::Error& error) {
+///     } catch (const rayx::common::Error& error) {
 ///         std::cerr << error.what() << '\n';
 ///     }
 ///
@@ -115,4 +115,4 @@ class RAYX_API InternalError : public Error {
     std::source_location m_location;
 };
 
-}  // namespace rayx::api
+}  // namespace rayx::common
