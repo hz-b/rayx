@@ -364,8 +364,8 @@ class TracerImpl : public ITracerImpl {
     rayx::common::Rays trace(const ir::TraceParams& traceParams) override {
         auto core = toCore<Acc>(q, devHost, devAcc, traceParams);
 
-        RAYX_VERB << "tracing " << (core.sequential ? "sequentially" : "non-sequentially") << " through " << core.numObjects << " object(s): "
-                  << core.numSources << " source(s) and " << core.numSurfaceElements << " surface element(s)";
+        RAYX_VERB << "tracing " << (core.sequential ? "sequentially" : "non-sequentially") << " through " << core.numObjects
+                  << " object(s): " << core.numSources << " source(s) and " << core.numSurfaceElements << " surface element(s)";
         RAYX_VERB << "at most " << core.maxEvents << " event(s) per ray and " << core.maxBatchSize << " ray(s) per batch, seed " << core.seed;
         RAYX_VERB << "recording ray attributes: " << core.attrRecordMask;
 

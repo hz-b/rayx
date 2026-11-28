@@ -28,8 +28,10 @@ std::atomic<bool>& verboseFlag() {
 
 const char* label(detail::LogLevel level) {
     switch (level) {
-        case detail::LogLevel::Verbose: return "verb";
-        case detail::LogLevel::Warning: return "warn";
+        case detail::LogLevel::Verbose:
+            return "verb";
+        case detail::LogLevel::Warning:
+            return "warn";
     }
     return "?";
 }
@@ -40,7 +42,7 @@ namespace api {
 
 void setLogStream(std::ostream* stream) {
     const auto lock = std::lock_guard(logMutex());
-    logStream() = stream;
+    logStream()     = stream;
 }
 
 void setVerbose(bool enabled) { verboseFlag().store(enabled, std::memory_order_relaxed); }

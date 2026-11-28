@@ -43,11 +43,11 @@ class RAYX_API Error : public std::exception {
     Error(const Error& other) : m_what(other.m_what) { m_stream.copyfmt(other.m_stream); }
     Error(Error&& other) : m_what(std::move(other.m_what)) { m_stream.copyfmt(other.m_stream); }
 
-    const char* what() const noexcept override { return m_what.c_str(); } // must be noexcept because std::exception::what() is
+    const char* what() const noexcept override { return m_what.c_str(); }  // must be noexcept because std::exception::what() is
 
     template <typename T>
     void append(const T& value) {
-        m_stream.str({});           // the stream never holds the message, only how to format it
+        m_stream.str({});  // the stream never holds the message, only how to format it
         m_stream << value;
         m_what += m_stream.view();
     }

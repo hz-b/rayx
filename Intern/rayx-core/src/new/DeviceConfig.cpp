@@ -42,9 +42,7 @@ void appendBackendDevices(std::vector<Device>& devices, DeviceType type) {
                 .platformIndex = static_cast<int>(i),
                 .capacity      = static_cast<uint32_t>(props.m_multiProcessorCount),
             });
-        } catch (const std::exception& e) {
-            RAYX_WARN << "skipping unusable " << type << " device " << i << ": " << e.what();
-        }
+        } catch (const std::exception& e) { RAYX_WARN << "skipping unusable " << type << " device " << i << ": " << e.what(); }
     }
 }
 
@@ -67,9 +65,12 @@ std::vector<Device> fetchDevices(DeviceType fetchMask) {
 // higher is better
 int typeRank(DeviceType type) {
     switch (type) {
-        case DeviceType::Cuda: return 2;
-        case DeviceType::CpuParallel: return 1;
-        default: return 0;  // CpuSerial
+        case DeviceType::Cuda:
+            return 2;
+        case DeviceType::CpuParallel:
+            return 1;
+        default:
+            return 0;  // CpuSerial
     }
 }
 
@@ -98,9 +99,7 @@ void logDevices(const std::vector<Device>& devices, DeviceType fetchMask) {
     RAYX_VERB << "fetched device types: " << fetchMask;
     RAYX_VERB << "number of available devices: " << devices.size();
 
-    for (size_t i = 0; i < devices.size(); ++i) {
-        RAYX_VERB << "device " << i << " - " << devices[i];
-    }
+    for (size_t i = 0; i < devices.size(); ++i) { RAYX_VERB << "device " << i << " - " << devices[i]; }
 
     warnAboutMissingGroup(DeviceType::Cpu, "cpu", devices, fetchMask);
     warnAboutMissingGroup(DeviceType::Gpu, "gpu", devices, fetchMask);

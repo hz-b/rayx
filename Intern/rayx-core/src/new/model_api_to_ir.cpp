@@ -464,8 +464,7 @@ ir::BakedMaterialSet toIr(Context ctx, const std::vector<std::shared_ptr<api::Ma
 //////////////////////////////////////////////////////////////
 
 ir::TraceParams toIr(const api::Beamline& apiBeamline, const api::TraceParams& apiParams) {
-    RAYX_VERB << "lowering a beamline of " << apiBeamline.objects.size() << " object(s) with " << apiParams.materialSets.size()
-              << " material set(s)";
+    RAYX_VERB << "lowering a beamline of " << apiBeamline.objects.size() << " object(s) with " << apiParams.materialSets.size() << " material set(s)";
 
     Context ctx;
     auto irBeamline    = toIr(ctx, apiBeamline);

@@ -18,12 +18,14 @@ using rayx::detail::ITracerImpl;
 std::shared_ptr<ITracerImpl> createTracerImpl(const Device& device) {
     switch (device.type) {
 #define X(TYPE, TAG) \
-    case TYPE: return std::make_shared<rayx::detail::TracerImpl<TAG>>(device.platformIndex);
+    case TYPE:       \
+        return std::make_shared<rayx::detail::TracerImpl<TAG>>(device.platformIndex);
         RAYX_FOR_EACH_COMPILED_BACKEND(X)
 #undef X
         // a DeviceConfig never lists a device of a backend this build does not have, so reaching
         // this means the config and the backend table disagree
-        default: throw rayx::api::InternalError() << "no backend to trace on a " << device.type << " device";
+        default:
+            throw rayx::api::InternalError() << "no backend to trace on a " << device.type << " device";
     }
 }
 
