@@ -38,17 +38,22 @@ namespace rayx::api {
 /// from produced nothing. A problem rayx could work around is a warning instead, see Logging.h.
 class RAYX_API Error : public std::exception {
   public:
-    const char* what() const noexcept override { return m_what.c_str(); }
+    Error() = default;
 
-    /// appends to the message; prefer the stream operator below
+    Error(const Error& other) : m_what(other.m_what) { m_stream.copyfmt(other.m_stream); }
+    Error(Error&& other) : m_what(std::move(other.m_what)) { m_stream.copyfmt(other.m_stream); }
+
+    const char* what() const noexcept override { return m_what.c_str(); } // must be noexcept because std::exception::what() is
+
     template <typename T>
     void append(const T& value) {
+        m_stream.str({});           // the stream never holds the message, only how to format it
         m_stream << value;
-        m_what = m_stream.str();  // kept ready, because what() is noexcept
+        m_what += m_stream.view();
     }
 
   private:
-    std::ostringstream m_stream;
+    std::ostringstream m_stream;  // formatting state only: flags, precision, width, fill, locale
     std::string m_what;
 };
 
