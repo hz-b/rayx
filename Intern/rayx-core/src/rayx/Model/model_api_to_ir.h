@@ -1,9 +1,12 @@
-#pragma once
-
-/*
+/**
+ *  @file
+ *  @brief Lowering the api model to the intermediate representation.
+ *
  *  what goes here:
  *  - lowering (implemented in model_api_to_ir.cpp)
  */
+
+#pragma once
 
 #include "rayx/Model/model_api.h"
 #include "rayx/Model/model_ir.h"

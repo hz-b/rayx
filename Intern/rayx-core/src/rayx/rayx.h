@@ -1,8 +1,9 @@
-#pragma once
-
-/*
- *  the public header of rayx. including this one is enough.
+/**
+ *  @file
+ *  @brief The public header of rayx. Including this one is enough.
  */
+
+#pragma once
 
 #include "rayx/Tracer/DeviceConfig.h"
 #include "rayx/Io/Error.h"

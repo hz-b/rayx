@@ -1,3 +1,8 @@
+/**
+ *  @file
+ *  @brief Lowered, intermediate representation of the model, used by both api and core.
+ */
+
 #pragma once
 
 #include <algorithm>
@@ -13,9 +18,6 @@
 #include "rayx/Material/ScatteringFactorDatabase.h"
 #include "rayx/misc.h"
 
-/**
- *  lowered, intermediate representation of the model, used by both api and core.
- */
 namespace rayx::detail::model_ir {
 
 //////////////////////////////////////////////////////////////

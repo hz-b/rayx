@@ -1,9 +1,12 @@
-#pragma once
-
-/*
+/**
+ *  @file
+ *  @brief The model as the device sees it.
+ *
  *  rules:
  *  - alias ir until it diverges
  */
+
+#pragma once
 
 #include <alpaka/alpaka.hpp>
 #include <array>

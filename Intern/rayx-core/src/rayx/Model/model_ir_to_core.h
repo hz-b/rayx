@@ -1,10 +1,13 @@
-#pragma once
-
-/*
+/**
+ *  @file
+ *  @brief Lowering the intermediate representation to the device model.
+ *
  *  what goes here:
  *  - reorganize the model to suit tracing
  *  - upload the model to the device
  */
+
+#pragma once
 
 #include <algorithm>
 #include <complex>

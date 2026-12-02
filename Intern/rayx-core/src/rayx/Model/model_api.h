@@ -1,9 +1,12 @@
-#pragma once
-
-/*
- * rules:
- * - alias ir until it diverges
+/**
+ *  @file
+ *  @brief The model as a user of rayx writes it.
+ *
+ *  rules:
+ *  - alias ir until it diverges
  */
+
+#pragma once
 
 #include <array>
 #include <complex>
