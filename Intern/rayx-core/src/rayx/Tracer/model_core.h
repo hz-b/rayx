@@ -1,0 +1,221 @@
+#pragma once
+
+/*
+ *  rules:
+ *  - alias ir until it diverges
+ */
+
+#include <alpaka/alpaka.hpp>
+#include <array>
+#include <complex>
+#include <cstdint>
+#include <type_traits>
+#include <variant>
+#include <vector>
+
+#include "rayx/Model/model_ir.h"
+
+namespace rayx::detail::model_core {
+
+//////////////////////////////////////////////////////////////
+// element building blocks
+//////////////////////////////////////////////////////////////
+
+using Area            = model_ir::Area;
+using LimitedArea     = model_ir::LimitedArea;
+using DiffractiveArea = model_ir::DiffractiveArea;
+
+using FlatCurvature    = model_ir::FlatCurvature;
+using QuadricCurvature = model_ir::QuadricCurvature;
+using ToroidCurvature  = model_ir::ToroidCurvature;
+using CubicCurvature   = model_ir::CubicCurvature;
+using Curvature        = model_ir::Curvature;
+
+using SlopeError = model_ir::SlopeError;
+
+using CoatingLayer = model_ir::CoatingLayer;
+
+/// points into one of Bufs::coatings
+struct Coating {
+    CoatingLayer* layers;
+    int numLayers;
+};
+
+using DetectorBehavior = model_ir::DetectorBehavior;
+using ApertureBehavior = model_ir::ApertureBehavior;
+using SlitBehavior     = model_ir::SlitBehavior;
+
+struct FoilBehavior {
+    double substrateThickness;
+    double substrateRoughness;
+    Coating coating;
+    int substrate;
+};
+
+struct MirrorBehavior {
+    int substrate;
+    Coating coating;
+};
+
+using GratingBehavior = model_ir::GratingBehavior;
+using RzpBehavior     = model_ir::RzpBehavior;
+using CrystalBehavior = model_ir::CrystalBehavior;
+
+using Behavior =
+    std::variant<DetectorBehavior, ApertureBehavior, SlitBehavior, FoilBehavior, MirrorBehavior, GratingBehavior, RzpBehavior, CrystalBehavior>;
+
+//////////////////////////////////////////////////////////////
+// elements
+//////////////////////////////////////////////////////////////
+
+struct SurfaceElementGeometry {
+    Area area;
+    Curvature curvature;
+    SlopeError slopeError;
+};
+
+//////////////////////////////////////////////////////////////
+// source building blocks
+//////////////////////////////////////////////////////////////
+
+using UniformDistribution  = model_ir::UniformDistribution;
+using GaussianDistribution = model_ir::GaussianDistribution;
+
+/// points into one of Bufs::distributionPrefixWeights and one of Bufs::distributionValues
+struct ValuesDistribution {
+    double* prefixWeights;
+    double* values;
+    double weightSum;
+    int size;
+};
+
+using Distribution        = std::variant<double, UniformDistribution, GaussianDistribution, ValuesDistribution>;
+using ProductDistribution = std::variant<double, ValuesDistribution>;
+
+//////////////////////////////////////////////////////////////
+// sources
+//////////////////////////////////////////////////////////////
+
+struct PointSource {
+    double rayOffset;
+    std::array<Distribution, 3> rayOrigin;
+    std::array<Distribution, 2> rayAngle;
+    Distribution photonEnergy;
+    LocalElectricField polarization;
+};
+
+struct ProductSource {
+    double rayOffset;
+    std::array<ProductDistribution, 3> rayOrigin;
+    std::array<ProductDistribution, 2> rayAngle;
+    ProductDistribution photonEnergy;
+    LocalElectricField polarization;
+};
+
+using UndulatorSigmaType = rayx::detail::model_ir::UndulatorSigmaType;
+
+struct SimpleUndulatorSource {
+    UndulatorSigmaType undulatorSigmaType;
+    double undulatorLength;
+    double electronSigmaX;
+    double electronSigmaXs;
+    double electronSigmaY;
+    double electronSigmaYs;
+    double depth;
+    double photonEnergy;
+    LocalElectricField polarization;
+};
+
+using ElectronEnergyOrientation = rayx::detail::model_ir::ElectronEnergyOrientation;
+
+struct DipoleSource {
+    double bendingRadius;
+    ElectronEnergyOrientation electronEnergyOrientation;
+    double width;
+    double height;
+    double electronEnergy;
+    double criticalEnergy;
+    double photonEnergy;
+    double verticalElectronBeamDivergence;
+    double energySpread;
+    double horizontalDivergence;
+};
+
+using SimpleUndulatorSource = model_ir::SimpleUndulatorSource;
+using DipoleSource          = model_ir::DipoleSource;
+
+using Source = std::variant<PointSource, ProductSource, SimpleUndulatorSource, DipoleSource>;
+
+//////////////////////////////////////////////////////////////
+// materials
+//////////////////////////////////////////////////////////////
+
+/**
+ *  all baked materials, concatenated. points into Bufs::material*.
+ *  material m (the index used by CoatingLayer::material and the substrates) covers the entries [offsets[m], offsets[m + 1]).
+ *  the energies of one material are sorted in ascending order.
+ */
+struct MaterialTable {
+    const int32_t* offsets;  // numMaterials + 1 entries
+    const double* energies;
+    const std::complex<double>* refractiveIndices;  // same size as energies
+    int numMaterials;
+};
+
+//////////////////////////////////////////////////////////////
+// beamline
+//////////////////////////////////////////////////////////////
+
+struct Transform {
+    glm::dmat4 in;
+    glm::dmat4 out;
+};
+
+// these are copied to the device with a plain memcpy, so they must be trivially copyable.
+// it also makes growing the host vectors cheap while they are collected.
+static_assert(std::is_trivially_copyable_v<Transform>);
+static_assert(std::is_trivially_copyable_v<SurfaceElementGeometry>);
+static_assert(std::is_trivially_copyable_v<Behavior>);
+static_assert(std::is_trivially_copyable_v<Source>);
+static_assert(std::is_trivially_copyable_v<CoatingLayer>);
+static_assert(std::is_trivially_copyable_v<MaterialTable>);
+static_assert(std::is_trivially_copyable_v<std::complex<double>>);
+
+template <typename Acc, typename T>
+using Buf = alpaka::Buf<Acc, T, alpaka::DimInt<1>, int32_t>;
+
+// TODO: reorganize Beamline and TraceParams to fit how tracing actually uses it.
+template <typename Acc>
+struct TraceParams {
+    uint64_t seed;
+    bool sequential;
+    int maxEvents;
+    RayAttrMask attrRecordMask;
+    int maxBatchSize;
+
+    Buf<Acc, Transform> transforms;
+    Buf<Acc, bool> objectRecordMask;
+    int numObjects;
+
+    Buf<Acc, SurfaceElementGeometry> surfaceElementGeometries;
+    Buf<Acc, Behavior> surfaceElementBehaviors;
+    Buf<Acc, int> surfaceElementObjectIds;
+    int numSurfaceElements;
+
+    Buf<Acc, Source> sources;
+    Buf<Acc, int> sourceObjectIds;
+    std::vector<int> sourceNumRays;
+    int numSources;
+
+    MaterialTable materials;
+
+    // additional resources for materials, coatings and distributions
+    std::vector<Buf<Acc, CoatingLayer>> coatings;             // one per coating
+    std::vector<Buf<Acc, double>> distributionPrefixWeights;  // one per ValuesDistribution
+    std::vector<Buf<Acc, double>> distributionValues;         // one per ValuesDistribution
+    Buf<Acc, int32_t> materialOffsets;
+    Buf<Acc, double> materialEnergies;
+    Buf<Acc, std::complex<double>> materialRefractiveIndices;
+};
+
+}  // namespace rayx::detail::model_core
