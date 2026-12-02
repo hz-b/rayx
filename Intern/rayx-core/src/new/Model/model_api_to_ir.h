@@ -13,9 +13,9 @@ namespace rayx::detail {
 /**
  *  lowers the api model to the intermediate representation:
  *  - some curvatures become quadrics
- *  - materials are looked up in apiParams.materialSets
- *  - material names become indices into the baked material set
+ *  - materials are synthesized from the built-in nff database, see Material/Nff.h
+ *  - materials become indices into the baked material set
  */
-model_ir::TraceParams toIr(const model_api::Beamline& apiBeamline, const model_api::TraceParams& apiParams);
+model_ir::Beamline toIr(const model_api::Beamline& beamline);
 
 }  // namespace rayx::detail

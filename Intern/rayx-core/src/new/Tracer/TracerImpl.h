@@ -8,10 +8,10 @@
 #include <utility>
 #include <vector>
 
-#include "Error.h"
+#include "../Io/Error.h"
 #include "ITracerImpl.h"
-#include "Logging.h"
-#include "model_ir_to_core.h"
+#include "../Io/Logging.h"
+#include "../Model/model_ir_to_core.h"
 
 namespace rayx::detail {
 
@@ -64,9 +64,9 @@ void allocOptBufHost(alpaka::DevCpu devHost, std::optional<Buf>& buf, const int 
 }
 
 template <typename Queue, typename Acc>
-void allocRaysBuf(Queue& q, RaysBuf<Acc>& rays, const int size, common::RayAttrMask attrRecordMask) {
+void allocRaysBuf(Queue& q, RaysBuf<Acc>& rays, const int size, RayAttrMask attrRecordMask) {
 #define X(snake, upper_snake, camel, pascal, type) \
-    if (!!(attrRecordMask & common::RayAttrMask::pascal)) allocOptBuf(q, rays.camel, size);
+    if (!!(attrRecordMask & RayAttrMask::pascal)) allocOptBuf(q, rays.camel, size);
     RAYX_RAY_ATTRS(X)
 #undef X
 }
@@ -150,8 +150,10 @@ struct BatchIn {
     const model_core::Source* source;  // points into core.sources, which resides on the device
 };
 
-/// the events of one batch as the trace kernels leave them: scattered over the event slots of the rays, with one
-/// flag per slot telling whether it holds an event
+/**
+ *  the events of one batch as the trace kernels leave them: scattered over the event slots of the rays, with one
+ *  flag per slot telling whether it holds an event
+ */
 struct SparseEvents {
     RaysView events;
     bool* eventStoreFlags;
@@ -210,7 +212,7 @@ class RayGenerator {
     RayGenerator(TraceQueue<Acc> q, alpaka::Dev<Acc> devAcc) : q(std::move(q)), devAcc(std::move(devAcc)) {}
 
     RaysView generate(const model_core::TraceParams<Acc>& core, const BatchIn& batchIn, const int numRaysTotal) {
-        allocRaysBuf(q, d_rays, batchIn.numRays, common::RayAttrMask::All);
+        allocRaysBuf(q, d_rays, batchIn.numRays, RayAttrMask::All);
         const auto rays = createView(d_rays);
 
         execWithValidWorkDiv<Acc>(devAcc, q, batchIn.numRays, GenerateRaysKernel{}, rays, batchIn.startIndexSource, batchIn.startIndexGlobal,
@@ -277,7 +279,7 @@ class BatchTracer {
 
     void traceNonSequentialBatch(const model_core::TraceParams<Acc>&, const BatchIn&, const RaysView, const SparseEvents&) {
         // TODO: implement
-        throw common::UnimplementedError() << "non-sequential tracing, trace with TraceModeSequential instead";
+        throw UnimplementedError() << "non-sequential tracing, trace with TraceModeSequential instead";
     }
 
     TraceQueue<Acc> q;
@@ -321,7 +323,7 @@ class EventCompactor {
         };
 
 #define X(snake, upper_snake, camel, pascal, type) \
-    if (!!(core.attrRecordMask & common::RayAttrMask::pascal)) execKernel(compact.camel, events.events.camel);
+    if (!!(core.attrRecordMask & RayAttrMask::pascal)) execKernel(compact.camel, events.events.camel);
         RAYX_RAY_ATTRS(X)
 #undef X
 
@@ -361,8 +363,8 @@ class TracerImpl : public ITracerImpl {
           batchTracer(q, devAcc),
           eventCompactor(q, devHost, devAcc) {}
 
-    rayx::common::Rays trace(const model_ir::TraceParams& traceParams) override {
-        auto core = toCore<Acc>(q, devHost, devAcc, traceParams);
+    rayx::Rays trace(const model_ir::Beamline& beamline, const struct TraceParams& traceParams) override {
+        auto core = toCore<Acc>(q, devHost, devAcc, beamline);
 
         RAYX_VERB << "tracing " << (core.sequential ? "sequentially" : "non-sequentially") << " through " << core.numObjects
                   << " object(s): " << core.numSources << " source(s) and " << core.numSurfaceElements << " surface element(s)";
@@ -372,11 +374,11 @@ class TracerImpl : public ITracerImpl {
         auto numRaysTotal = std::accumulate(core.sourceNumRays.begin(), core.sourceNumRays.end(), 0);
         if (numRaysTotal == 0) {
             RAYX_VERB << "no source generates a ray, nothing to trace";
-            return rayx::common::Rays{};
+            return rayx::Rays{};
         }
 
         const auto batches  = createBatches(core);
-        auto events         = rayx::common::Rays();
+        auto events         = rayx::Rays();
         auto numEventsTotal = 0;
 
         for (size_t batchIndex = 0; batchIndex < batches.size(); ++batchIndex) {
@@ -406,11 +408,11 @@ class TracerImpl : public ITracerImpl {
     }
 
   private:
-    void collectEvents(const model_core::TraceParams<Acc>& core, const DenseEvents& dense, rayx::common::Rays& events) {
+    void collectEvents(const model_core::TraceParams<Acc>& core, const DenseEvents& dense, rayx::Rays& events) {
         if (dense.numEvents == 0) return;
 
 #define X(snake, upper_snake, camel, pascal, type)                                                    \
-    if (!!(core.attrRecordMask & common::RayAttrMask::pascal)) {                                      \
+    if (!!(core.attrRecordMask & RayAttrMask::pascal)) {                                              \
         const auto offset = events.camel.size();                                                      \
         events.camel.resize(offset + dense.numEvents);                                                \
         alpaka::memcpy(q, alpaka::createView(devHost, events.camel.data() + offset, dense.numEvents), \

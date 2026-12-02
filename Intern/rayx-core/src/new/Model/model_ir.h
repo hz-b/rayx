@@ -9,8 +9,9 @@
 #include <variant>
 #include <vector>
 
-#include "model_common.h"
-#include "model_misc.h"
+#include "../ElectricField.h"
+#include "../Material/ScatteringFactorDatabase.h"
+#include "../misc.h"
 
 /**
  *  lowered, intermediate representation of the model, used by both api and core.
@@ -191,7 +192,8 @@ struct UniformDistribution {
 struct GaussianDistribution {
     double mean;
     double standardDeviation;
-    std::optional<double> clipping;  // if provided, the distribution is truncated at mean +/- clipping * standardDeviation
+    double min;
+    double max;
 };
 
 struct ValuesDistribution {
@@ -215,7 +217,7 @@ struct PointSource {
     std::array<Distribution, 3> rayOrigin;
     std::array<Distribution, 2> rayAngle;
     Distribution rayEnergy;
-    common::LocalElectricField polarization;
+    LocalElectricField polarization;
 };
 
 struct ProductSource {
@@ -226,7 +228,7 @@ struct ProductSource {
     std::array<ProductDistribution, 3> rayOrigin;
     std::array<ProductDistribution, 2> rayAngle;
     ProductDistribution rayEnergy;
-    common::LocalElectricField polarization;
+    LocalElectricField polarization;
 
     int numRays;
 };
@@ -245,7 +247,7 @@ struct SimpleUndulatorSource {
     double electronSigmaYs;
     double depth;
     double photonEnergy;
-    common::LocalElectricField polarization;
+    LocalElectricField polarization;
 };
 
 enum class ElectronEnergyOrientation { Clockwise, Counterclockwise };
@@ -264,6 +266,14 @@ struct DipoleSource {
     double verticalElectronBeamDivergence;
     double energySpread;
     double horizontalDivergence;
+};
+
+//////////////////////////////////////////////////////////////
+// materials
+//////////////////////////////////////////////////////////////
+
+struct BakedMaterialSet {
+    std::vector<MaterialRefractiveIndices> entries;
 };
 
 //////////////////////////////////////////////////////////////
@@ -298,69 +308,7 @@ constexpr bool isSource(const Object& object) {
 
 struct Beamline {
     std::vector<Object> objects;
-};
-
-//////////////////////////////////////////////////////////////
-// materials
-//////////////////////////////////////////////////////////////
-
-using MaterialSetEntry = common::MaterialSetEntry;
-
-struct BakedMaterialSet {
-    std::vector<MaterialSetEntry> entries;
-};
-
-//////////////////////////////////////////////////////////////
-// tacing
-//////////////////////////////////////////////////////////////
-
-struct TraceModeSequential {};  // requires one source at `beamline objects index = 0` and no other sources
-struct TraceModeNonSequential {
-    std::optional<int> maxEvents;
-};
-using TraceMode = std::variant<TraceModeSequential, TraceModeNonSequential>;
-
-struct TraceParams {
-    uint64_t seed;
-    TraceMode traceMode;
-    std::vector<bool> objectRecordMask;
-    common::RayAttrMask attrRecordMask;
-    std::optional<int> maxBatchSize;
     BakedMaterialSet bakedMaterialSet;
-    Beamline beamline;
 };
 
 }  // namespace rayx::detail::model_ir
-
-namespace rayx::detail {
-
-inline bool isFixed(const model_ir::Distribution& dist) {
-    return std::visit(overload{
-                          [](double) { return true; },
-                          [](const model_ir::UniformDistribution& d) { return d.width == 0; },
-                          [](const model_ir::GaussianDistribution& d) { return d.standardDeviation == 0; },
-                          [](const model_ir::ValuesDistribution& d) {
-                              return std::all_of(d.values.begin(), d.values.end(), [&](double v) { return v == d.values.front(); });
-                          },
-                      },
-                      dist);
-}
-
-inline bool isFixed(const model_ir::ProductDistribution& dist) {
-    return std::visit(overload{
-                          [](double) { return true; },
-                          [](const model_ir::ValuesDistribution& d) {
-                              return std::all_of(d.values.begin(), d.values.end(), [&](double v) { return v == d.values.front(); });
-                          },
-                      },
-                      dist);
-}
-
-template <typename D>
-inline bool isCoherent(const std::array<D, 3>& origin, const std::array<D, 2>& angle, const D& energy) {
-    const bool transverseOriginFixed = isFixed(origin[0]) && isFixed(origin[1]);
-    const bool angleFixed            = isFixed(angle[0]) && isFixed(angle[1]);
-    return (transverseOriginFixed || angleFixed) && isFixed(origin[2]) && isFixed(energy);
-}
-
-}  // namespace rayx::detail

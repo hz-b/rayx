@@ -11,8 +11,7 @@
 #include <utility>
 #include <vector>
 
-#include "../../Core.h"  // Error.h uses RAYX_API without declaring it, so it has to come first
-#include "../Error.h"
+#include "../Io/Error.h"
 
 namespace rayx::detail {
 
@@ -43,9 +42,11 @@ bool isUpper(char c) { return c >= 'A' && c <= 'Z'; }
 bool isLower(char c) { return c >= 'a' && c <= 'z'; }
 bool isDigit(char c) { return c >= '0' && c <= '9'; }
 
-/// "Al2O3" -> {{"Al", 2}, {"O", 3}}, summing an element that occurs twice. Empty if `formula` is
-/// not a chemical formula: a symbol is one upper case letter and at most one lower case one, so
-/// "CO" is carbon monoxide and "Co" is cobalt, and a count, when written, is a positive integer.
+/**
+ *  "Al2O3" -> {{"Al", 2}, {"O", 3}}, summing an element that occurs twice. Empty if `formula` is
+ *  not a chemical formula: a symbol is one upper case letter and at most one lower case one, so
+ *  "CO" is carbon monoxide and "Co" is cobalt, and a count, when written, is a positive integer.
+ */
 std::map<std::string, int, std::less<>> parseFormula(std::string_view formula) {
     auto terms = std::map<std::string, int, std::less<>>();
 
@@ -79,9 +80,11 @@ std::map<std::string, int, std::less<>> parseFormula(std::string_view formula) {
 // synthesizing a compound from scattering factors
 //////////////////////////////////////////////////////////////
 
-/// r_e N_A (hc)^2 / (2 pi) in eV^2 cm^3/mol: n = 1 - c rho f1 / (E^2 M), k = c rho f2 / (E^2 M).
-/// Exactly 415.172; 415.252 is what rayx and Ray-UI have always used, 0.02% off and kept so the new
-/// code agrees with the old. rayx writes absorption as +ik, the nff readme as -i*beta.
+/**
+ *  r_e N_A (hc)^2 / (2 pi) in eV^2 cm^3/mol: n = 1 - c rho f1 / (E^2 M), k = c rho f2 / (E^2 M).
+ *  Exactly 415.172; 415.252 is what rayx and Ray-UI have always used, 0.02% off and kept so the new
+ *  code agrees with the old. rayx writes absorption as +ik, the nff readme as -i*beta.
+ */
 constexpr double ScatteringFactorToIndex = 415.252;
 
 struct Term {

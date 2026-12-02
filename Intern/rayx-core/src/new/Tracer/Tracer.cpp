@@ -3,18 +3,20 @@
 #include <memory>
 
 #include "Backends.h"
-#include "Error.h"
-#include "Logging.h"
+#include "../Io/Error.h"
+#include "../Io/Logging.h"
 #include "TracerImpl.h"
-#include "model_api_to_ir.h"
+#include "../Model/model_api_to_ir.h"
 
 namespace {
 
 using rayx::detail::Device;
 using rayx::detail::ITracerImpl;
 
-/// opens `device` on its own backend. a DeviceConfig only ever lists devices of backends that this
-/// build has, so every type that arrives here is covered by the backend table.
+/**
+ *  opens `device` on its own backend. a DeviceConfig only ever lists devices of backends that this
+ *  build has, so every type that arrives here is covered by the backend table.
+ */
 std::shared_ptr<ITracerImpl> createTracerImpl(const Device& device) {
     switch (device.type) {
 #define X(TYPE, TAG) \
@@ -25,7 +27,7 @@ std::shared_ptr<ITracerImpl> createTracerImpl(const Device& device) {
         // a DeviceConfig never lists a device of a backend this build does not have, so reaching
         // this means the config and the backend table disagree
         default:
-            throw rayx::common::InternalError() << "no backend to trace on a " << device.type << " device";
+            throw rayx::InternalError() << "no backend to trace on a " << device.type << " device";
     }
 }
 
@@ -33,7 +35,7 @@ std::shared_ptr<ITracerImpl> createTracerImpl(const Device& device) {
 
 namespace rayx {
 
-Tracer::Tracer(const common::DeviceConfig& deviceConfig) {
+Tracer::Tracer(const DeviceConfig& deviceConfig) {
     const auto& device = deviceConfig.selectedDevice();
 
     RAYX_VERB << "creating tracer on device " << deviceConfig.selectedDeviceIndex() << " - " << device;
@@ -41,9 +43,9 @@ Tracer::Tracer(const common::DeviceConfig& deviceConfig) {
     m_impl = createTracerImpl(device);
 }
 
-common::Rays Tracer::trace(const model_api::Beamline& beamline, const model_api::TraceParams& traceParams) {
-    const auto ir = detail::toIr(beamline, traceParams);
-    return m_impl->trace(ir);
+Rays Tracer::trace(const model_api::Beamline& beamline, const TraceParams& traceParams) {
+    const auto ir = detail::toIr(beamline);
+    return m_impl->trace(ir, traceParams);
 }
 
 }  // namespace rayx

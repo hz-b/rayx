@@ -8,9 +8,11 @@ namespace rayx {
 
 namespace {
 
-/// Process wide, because a log destination is a property of the application rather than of a
-/// beamline or a tracer. The mutex is held across the write, which is what makes every message
-/// arrive as one whole line even when several threads trace at once.
+/**
+ *  Process wide, because a log destination is a property of the application rather than of a
+ *  beamline or a tracer. The mutex is held across the write, which is what makes every message
+ *  arrive as one whole line even when several threads trace at once.
+ */
 std::mutex& logMutex() {
     static std::mutex mutex;
     return mutex;
@@ -38,8 +40,6 @@ const char* label(detail::LogLevel level) {
 
 }  // namespace
 
-namespace common {
-
 void setLogStream(std::ostream* stream) {
     const auto lock = std::lock_guard(logMutex());
     logStream()     = stream;
@@ -48,8 +48,6 @@ void setLogStream(std::ostream* stream) {
 void setVerbose(bool enabled) { verboseFlag().store(enabled, std::memory_order_relaxed); }
 
 bool verboseEnabled() { return verboseFlag().load(std::memory_order_relaxed); }
-
-}  // namespace common
 
 namespace detail {
 

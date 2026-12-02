@@ -1,29 +1,11 @@
 #pragma once
 
-#include <array>
 #include <complex>
-#include <cstddef>
-#include <cstdint>
-#include <ostream>
-#include <string_view>
-#include <type_traits>
 #include <vector>
 
-/**
- *  common across api and core.
- *  this file should only contain types that are used in both api and core. if the meaning of a type is different in api and core, it should be
- * defined in the respective namespace, and not here.
- */
-namespace rayx::common {
-
-//////////////////////////////////////////////////////////////
-// types
-//////////////////////////////////////////////////////////////
+namespace rayx {
 
 using RandCounter = uint64_t;
-// TODO: we could use the tracer types instead. e.g. glm::tvec3<std::complex<double>>
-using LocalElectricField = std::array<std::complex<double>, 2>;
-using ElectricField      = std::array<std::complex<double>, 3>;
 
 enum class EventType {
     Uninitialized = 0,
@@ -34,20 +16,6 @@ enum class EventType {
     BeyondHorizon = 5,
     TooManyEvents = 6,
 };
-
-//////////////////////////////////////////////////////////////
-// materials
-//////////////////////////////////////////////////////////////
-
-/// the refractive index of one material over energy. must be sorted by energy in ascending order
-struct MaterialSetEntry {
-    std::vector<double> energies;
-    std::vector<std::complex<double>> refractiveIndices;  // must be same size as energies
-};
-
-//////////////////////////////////////////////////////////////
-// rays
-//////////////////////////////////////////////////////////////
 
 // clang-format off
 //    snake                upper_snake          camel              pascal             type
@@ -69,8 +37,8 @@ struct MaterialSetEntry {
     X(order,               ORDER,               order,             Order,             int32_t)              \
     X(object_id,           OBJECT_ID,           objectId,          ObjectId,          int32_t)              \
     X(source_id,           SOURCE_ID,           sourceId,          SourceId,          int32_t)              \
-    X(event_type,          EVENT_TYPE,          eventType,         EventType,         rayx::common::EventType)            \
-    X(rand_counter,        RAND_COUNTER,        randCounter,       RandCounter,       rayx::common::RandCounter)
+    X(event_type,          EVENT_TYPE,          eventType,         EventType,         rayx::EventType)            \
+    X(rand_counter,        RAND_COUNTER,        randCounter,       RandCounter,       rayx::RandCounter)
 // clang-format on
 
 enum class RayAttr {
@@ -141,4 +109,4 @@ struct Rays {
 #undef X
 };
 
-}  // namespace rayx::common
+}

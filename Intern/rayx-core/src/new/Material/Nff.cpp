@@ -12,9 +12,9 @@
 #include <string_view>
 #include <vector>
 
-#include "../Locate.h"
-#include "../Error.h"
-#include "../Logging.h"
+#include "../Io/Locate.h"
+#include "../Io/Error.h"
+#include "../Io/Logging.h"
 #include "ScatteringFactorDatabase.h"
 
 namespace rayx::detail {
@@ -57,8 +57,10 @@ std::vector<std::string> listNffElements() {
     return elements;
 }
 
-/// reads the three columns of one `<element>.nff` file. no density and no conversion here: turning
-/// f1/f2 into a refractive index is ScatteringFactorDatabase's job, and it needs a density to do it.
+/**
+ *  reads the three columns of one `<element>.nff` file. no density and no conversion here: turning
+ *  f1/f2 into a refractive index is ScatteringFactorDatabase's job, and it needs a density to do it.
+ */
 ElementScatteringFactors loadNffTable(std::string_view elementSymbol) {
     const auto path = nffDirectory() / (toLower(elementSymbol) + ".nff");
     auto file       = std::ifstream(path);

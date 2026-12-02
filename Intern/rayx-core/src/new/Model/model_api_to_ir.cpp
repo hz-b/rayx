@@ -7,8 +7,9 @@
 #include <string_view>
 #include <vector>
 
-#include "Error.h"
-#include "Logging.h"
+#include "../Io/Error.h"
+#include "../Io/Logging.h"
+#include "../Material/Nff.h"
 
 namespace rayx::detail {
 
@@ -23,20 +24,26 @@ class Context {
     Context& operator=(const Context&) = delete;
     Context& operator=(Context&&)      = default;
 
-    std::vector<std::string> releaseMaterials() { return std::move(m_materials); }
+    std::vector<Material> releaseMaterials() { return std::move(m_materials); }
 
-    int registerMaterial(std::string_view material) {
-        auto it = std::find(m_materials.begin(), m_materials.end(), material);
+    /**
+     *  the index `material` gets in the baked material set. deduped on formula *and* density,
+     *  because the same formula at two densities is two different refractive index tables.
+     */
+    int registerMaterial(const Material& material) {
+        const auto same = [&](const Material& other) { return other.formula == material.formula && other.density == material.density; };
+
+        auto it = std::find_if(m_materials.begin(), m_materials.end(), same);
         if (it != m_materials.end())
             return static_cast<int>(std::distance(m_materials.begin(), it));
         else {
-            m_materials.push_back(std::string(material));
+            m_materials.push_back(material);
             return static_cast<int>(m_materials.size() - 1);
         }
     }
 
   private:
-    std::vector<std::string> m_materials;
+    std::vector<Material> m_materials;
 };
 
 // deleted function, that catches missing implementations of toIr() and prevents infinite recursion
@@ -363,13 +370,13 @@ model_ir::PointSource toIr(Context&, const model_api::PointSource& source) {
 
 model_ir::ProductSource toIr(Context&, const model_api::ProductSource& source) {
     return model_ir::ProductSource{.globalTransform       = source.globalTransform,
-                             .numRaysPerCombination = source.numRaysPerCombination,
-                             .rayOffset             = source.rayOffset,
-                             .rayOrigin             = source.rayOrigin,
-                             .rayAngle              = source.rayAngle,
-                             .rayEnergy             = source.rayEnergy,
-                             .polarization          = source.polarization,
-                             .numRays               = source.numRays()};
+                                   .numRaysPerCombination = source.numRaysPerCombination,
+                                   .rayOffset             = source.rayOffset,
+                                   .rayOrigin             = source.rayOrigin,
+                                   .rayAngle              = source.rayAngle,
+                                   .rayEnergy             = source.rayEnergy,
+                                   .polarization          = source.polarization,
+                                   .numRays               = source.numRays()};
 }
 
 //////////////////////////////////////////////////////////////
@@ -401,59 +408,16 @@ model_ir::Beamline toIr(Context& ctx, const model_api::Beamline& beamline) {
 // materials
 //////////////////////////////////////////////////////////////
 
-void bakeMaterialSetEntry(model_ir::MaterialSetEntry& dst, const common::MaterialSetEntry& src) {
-    // TODO: materials need validation. passing an empty src will result in UB here, since src.energies.back() is called.
+model_ir::BakedMaterialSet toIr(Context ctx) {
+    const auto& database = *getBuiltinScatteringFactorDatabase();
+    const auto materials = ctx.releaseMaterials();
 
-    if (dst.energies.empty()) {
-        dst = {src.energies, src.refractiveIndices};
-        return;
-    }
-
-    const double lo = dst.energies.front(), hi = dst.energies.back();
-    // TODO: allowing gaps will result in nasty interpolation, but should we throw here?
-    if (src.energies.back() < lo || src.energies.front() > hi)
-        throw common::InvalidInputError() << "gap between material sets: [" << src.energies.front() << ", " << src.energies.back()
-                                       << "] eV does not meet the already baked [" << lo << ", " << hi << "] eV";
-
-    const auto below = std::lower_bound(src.energies.begin(), src.energies.end(), lo) - src.energies.begin();  // [0, below): < lo
-    const auto above = std::upper_bound(src.energies.begin(), src.energies.end(), hi) - src.energies.begin();  // [above, end): > hi
-
-    dst.energies.insert(dst.energies.begin(), src.energies.begin(), src.energies.begin() + below);
-    dst.refractiveIndices.insert(dst.refractiveIndices.begin(), src.refractiveIndices.begin(), src.refractiveIndices.begin() + below);
-    dst.energies.insert(dst.energies.end(), src.energies.begin() + above, src.energies.end());
-    dst.refractiveIndices.insert(dst.refractiveIndices.end(), src.refractiveIndices.begin() + above, src.refractiveIndices.end());
-}
-
-model_ir::BakedMaterialSet toIr(Context ctx, const std::vector<std::shared_ptr<common::MaterialSet>>& materialSets) {
-    const auto usedMaterials     = ctx.releaseMaterials();
-    auto bakedMaterialSetEntries = std::vector<model_ir::MaterialSetEntry>(usedMaterials.size());
-    std::vector<std::string> notFoundMaterials;
-
-    for (size_t i = 0; i < usedMaterials.size(); ++i) {
-        const auto& materialName = usedMaterials[i];
-        bool found               = false;
-
-        for (const auto& materialSet : materialSets) {
-            if (materialSet->hasMaterial(materialName)) {
-                auto& bakedMaterialSetEntry  = bakedMaterialSetEntries[i];
-                const auto& materialSetEntry = materialSet->getMaterial(materialName);
-                bakeMaterialSetEntry(bakedMaterialSetEntry, materialSetEntry);
-                found = true;
-            }
-        }
-
-        if (!found) notFoundMaterials.push_back(materialName);
-    }
-
-    // TODO: what should we do here? throw?
-    if (!notFoundMaterials.empty()) {
-        auto names = std::string();
-        for (const auto& material : notFoundMaterials) names += (names.empty() ? "" : ", ") + material;
-        throw common::InvalidInputError() << "the following materials were not found in any of the provided material sets: " << names;
-    }
+    auto entries = std::vector<MaterialRefractiveIndices>();
+    entries.reserve(materials.size());
+    for (const auto& material : materials) entries.push_back(database.getRefractiveIndices(material));
 
     return model_ir::BakedMaterialSet{
-        .entries = std::move(bakedMaterialSetEntries),
+        .entries = std::move(entries),
     };
 }
 
@@ -463,24 +427,16 @@ model_ir::BakedMaterialSet toIr(Context ctx, const std::vector<std::shared_ptr<c
 // tacing
 //////////////////////////////////////////////////////////////
 
-model_ir::TraceParams toIr(const model_api::Beamline& apiBeamline, const model_api::TraceParams& apiParams) {
-    RAYX_VERB << "lowering a beamline of " << apiBeamline.objects.size() << " object(s) with " << apiParams.materialSets.size() << " material set(s)";
+model_ir::Beamline toIr(const model_api::Beamline& beamline) {
+    RAYX_VERB << "lowering a beamline of " << beamline.objects.size() << " object(s)";
 
     Context ctx;
-    auto irBeamline    = toIr(ctx, apiBeamline);
-    auto irMaterialSet = toIr(std::move(ctx), apiParams.materialSets);
+    auto irBeamline             = toIr(ctx, beamline);
+    irBeamline.bakedMaterialSet = toIr(std::move(ctx));
 
-    RAYX_VERB << "lowered to " << irBeamline.objects.size() << " object(s) and " << irMaterialSet.entries.size() << " material(s)";
+    RAYX_VERB << "lowered to " << irBeamline.objects.size() << " object(s) and " << irBeamline.bakedMaterialSet.entries.size() << " material(s)";
 
-    return model_ir::TraceParams{
-        .seed             = apiParams.seed,
-        .traceMode        = apiParams.traceMode,
-        .objectRecordMask = apiParams.objectRecordMask,
-        .attrRecordMask   = apiParams.attrRecordMask,
-        .maxBatchSize     = apiParams.maxBatchSize,
-        .bakedMaterialSet = std::move(irMaterialSet),
-        .beamline         = std::move(irBeamline),
-    };
+    return irBeamline;
 }
 
 }  // namespace rayx::detail

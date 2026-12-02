@@ -15,9 +15,9 @@
 #include <variant>
 #include <vector>
 
-#include "Error.h"
-#include "Logging.h"
-#include "model_core.h"
+#include "../Io/Error.h"
+#include "../Io/Logging.h"
+#include "../Tracer/model_core.h"
 #include "model_ir.h"
 
 namespace rayx::detail {
@@ -36,8 +36,8 @@ struct Context {
     alpaka::Dev<Acc> devAcc;
 
     // objects
-    std::vector<model_core::Transform> h_transforms;   // one per object
-    std::unique_ptr<bool[]> h_objectRecordMask;  // std::vector<bool> is a bitset, the copy needs real bools
+    std::vector<model_core::Transform> h_transforms;  // one per object
+    std::unique_ptr<bool[]> h_objectRecordMask;       // std::vector<bool> is a bitset, the copy needs real bools
 
     // elements
     std::vector<model_core::SurfaceElementGeometry> h_surfaceElementGeometries;
@@ -59,12 +59,14 @@ struct Context {
     std::vector<std::vector<double>> h_prefixWeights;
 
     // device buffers that are referenced by pointer from within the core model, instead of being a field of model_core::TraceParams
-    std::vector<model_core::Buf<Acc, model_core::CoatingLayer>> d_coatings;       // one per coating
-    std::vector<model_core::Buf<Acc, double>> d_distributionPrefixWeights;  // one per ValuesDistribution
-    std::vector<model_core::Buf<Acc, double>> d_distributionValues;         // one per ValuesDistribution
+    std::vector<model_core::Buf<Acc, model_core::CoatingLayer>> d_coatings;  // one per coating
+    std::vector<model_core::Buf<Acc, double>> d_distributionPrefixWeights;   // one per ValuesDistribution
+    std::vector<model_core::Buf<Acc, double>> d_distributionValues;          // one per ValuesDistribution
 
-    /// the async copies read from the host buffers above, so the queue must be done with them before they die.
-    /// this also covers the paths that leave the conversion by throwing.
+    /**
+     *  the async copies read from the host buffers above, so the queue must be done with them before they die.
+     *  this also covers the paths that leave the conversion by throwing.
+     */
     ~Context() { alpaka::wait(q); }
 
     /// numObjects is an upper bound for the elements and the sources. the exact counts would need another pass.
@@ -155,8 +157,8 @@ inline R toCore(Ctx& ctx, const model_ir::ValuesDistribution& dist) {
     const auto size = dist.values.size();
 
     if (dist.weights && dist.weights->size() != size)
-        throw common::InvalidInputError() << "ValuesDistribution: " << dist.weights->size() << " weights for " << size
-                                       << " values, they must have the same size";
+        throw InvalidInputError() << "ValuesDistribution: " << dist.weights->size() << " weights for " << size
+                                  << " values, they must have the same size";
 
     std::vector<double> prefixWeights(size);
 
@@ -327,8 +329,8 @@ inline void collect(Ctx& ctx, const model_ir::BakedMaterialSet& bakedMaterialSet
 
     for (const auto& entry : bakedMaterialSet.entries) {
         if (entry.energies.size() != entry.refractiveIndices.size())
-            throw common::InvalidInputError() << "MaterialSetEntry: " << entry.energies.size() << " energies and " << entry.refractiveIndices.size()
-                                           << " refractive indices, they must have the same size";
+            throw InvalidInputError() << "MaterialRefractiveIndices: " << entry.energies.size() << " energies and " << entry.refractiveIndices.size()
+                                      << " refractive indices, they must have the same size";
 
         ctx.h_materialEnergies.insert(ctx.h_materialEnergies.end(), entry.energies.begin(), entry.energies.end());
         ctx.h_materialRefractiveIndices.insert(ctx.h_materialRefractiveIndices.end(), entry.refractiveIndices.begin(), entry.refractiveIndices.end());
@@ -345,14 +347,15 @@ inline int toMaxEvents(const model_ir::TraceMode& traceMode, size_t numObjects) 
     if (std::holds_alternative<model_ir::TraceModeSequential>(traceMode)) return static_cast<int>(numObjects);
     if (const auto* nonSeq = std::get_if<model_ir::TraceModeNonSequential>(&traceMode))
         return nonSeq->maxEvents ? *nonSeq->maxEvents : static_cast<int>(8 + 2 * numObjects);
-    throw common::InternalError() << "unknown TraceMode variant: index " << traceMode.index();
+    throw InternalError() << "unknown TraceMode variant: index " << traceMode.index();
 }
 
 template <typename Acc, typename Queue, typename DevHost, typename DevAcc>
-inline model_core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devAcc, const model_ir::TraceParams& traceParams) {
+inline model_core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devAcc, const model_ir::Beamline& beamline,
+                                           const TraceParams& traceParams) {
     constexpr int DEFAULT_MAX_BATCH_SIZE = 1 << 17;  // 131072 rays per batch. TODO: compute good batch size based on SM count and memory usage
 
-    const auto& objects   = traceParams.beamline.objects;
+    const auto& objects   = beamline.objects;
     const auto numObjects = objects.size();
 
     auto ctx = Context<Queue, Acc>{
@@ -371,7 +374,7 @@ inline model_core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devA
             },
             objects[objectId]);
 
-    collect(ctx, traceParams.bakedMaterialSet);
+    collect(ctx, beamline.bakedMaterialSet);
 
     // std::vector<bool> is a bitset, so the copy needs an array of real bools to read from
     ctx.h_objectRecordMask = std::make_unique<bool[]>(traceParams.objectRecordMask.size());
@@ -395,7 +398,7 @@ inline model_core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devA
     RAYX_VERB << "uploaded " << numObjects << " object(s) to the device: " << ctx.h_sources.size() << " source(s), "
               << ctx.h_surfaceElementGeometries.size() << " surface element(s), " << ctx.d_coatings.size() << " coating(s) and "
               << ctx.d_distributionValues.size() << " values distribution(s)";
-    RAYX_VERB << "uploaded " << traceParams.bakedMaterialSet.entries.size() << " material(s) with " << ctx.h_materialEnergies.size()
+    RAYX_VERB << "uploaded " << beamline.bakedMaterialSet.entries.size() << " material(s) with " << ctx.h_materialEnergies.size()
               << " refractive index value(s)";
 
     return model_core::TraceParams<Acc>{
@@ -429,7 +432,7 @@ inline model_core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devA
                 .offsets           = alpaka::getPtrNative(d_materialOffsets),
                 .energies          = alpaka::getPtrNative(d_materialEnergies),
                 .refractiveIndices = alpaka::getPtrNative(d_materialRefractiveIndices),
-                .numMaterials      = static_cast<int>(traceParams.bakedMaterialSet.entries.size()),
+                .numMaterials      = static_cast<int>(beamline.bakedMaterialSet.entries.size()),
             },
 
         // additional resources for materials, coatings and distributions

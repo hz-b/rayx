@@ -59,17 +59,23 @@ class ScatteringFactorDatabase {
     /// the elements this database holds, sorted. it serves every formula built from these
     std::vector<std::string> listElements() const;
 
-    /// whether `formula` parses and every element in it is in this database. false for "Al2O3" if
-    /// it has no oxygen, and false for anything that is not a chemical formula
+    /**
+     *  whether `formula` parses and every element in it is in this database. false for "Al2O3" if
+     *  it has no oxygen, and false for anything that is not a chemical formula
+     */
     bool hasMaterial(std::string_view formula) const;
 
-    /// throws InvalidInputError if the formula does not parse, an element is missing, the density is
-    /// not positive, or the elements share no energy range.
+    /**
+     *  throws InvalidInputError if the formula does not parse, an element is missing, the density is
+     *  not positive, or the elements share no energy range.
+     */
     MaterialRefractiveIndices getRefractiveIndices(const Material& material) const;
 
   private:
-    /// `element`'s table, loaded on first use. the returned reference stays valid as long as this
-    /// database does. the caller must hold no lock.
+    /**
+     *  `element`'s table, loaded on first use. the returned reference stays valid as long as this
+     *  database does. the caller must hold no lock.
+     */
     const ElementScatteringFactors& getElementScatteringFactors(std::string_view element) const;
 
     std::vector<std::string> m_elements;  // sorted and unique, immutable after construction, so read without the lock

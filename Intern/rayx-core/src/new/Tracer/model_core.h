@@ -13,7 +13,7 @@
 #include <variant>
 #include <vector>
 
-#include "model_ir.h"
+#include "../Model/model_ir.h"
 
 namespace rayx::detail::model_core {
 
@@ -101,7 +101,7 @@ struct PointSource {
     std::array<Distribution, 3> rayOrigin;
     std::array<Distribution, 2> rayAngle;
     Distribution photonEnergy;
-    common::LocalElectricField polarization;
+    LocalElectricField polarization;
 };
 
 struct ProductSource {
@@ -109,7 +109,7 @@ struct ProductSource {
     std::array<ProductDistribution, 3> rayOrigin;
     std::array<ProductDistribution, 2> rayAngle;
     ProductDistribution photonEnergy;
-    common::LocalElectricField polarization;
+    LocalElectricField polarization;
 };
 
 using UndulatorSigmaType = rayx::detail::model_ir::UndulatorSigmaType;
@@ -123,7 +123,7 @@ struct SimpleUndulatorSource {
     double electronSigmaYs;
     double depth;
     double photonEnergy;
-    common::LocalElectricField polarization;
+    LocalElectricField polarization;
 };
 
 using ElectronEnergyOrientation = rayx::detail::model_ir::ElectronEnergyOrientation;
@@ -190,7 +190,7 @@ struct TraceParams {
     uint64_t seed;
     bool sequential;
     int maxEvents;
-    common::RayAttrMask attrRecordMask;
+    RayAttrMask attrRecordMask;
     int maxBatchSize;
 
     Buf<Acc, Transform> transforms;

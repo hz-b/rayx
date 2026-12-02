@@ -16,11 +16,44 @@
 #include <variant>
 #include <vector>
 
-#include "MaterialSet.h"
+#include "../Material/Material.h"
 
 // TODO: decide wether we want to ship ir to the user or not. right now we do ship it
 // if we dont want to, then we have to define common enums in common.h and use no aliases here
 #include "model_ir.h"
+
+namespace rayx::detail {
+
+inline bool isFixed(const model_ir::Distribution& dist) {
+    return std::visit(overload{
+                          [](double) { return true; },
+                          [](const model_ir::UniformDistribution& d) { return d.width == 0; },
+                          [](const model_ir::GaussianDistribution& d) { return d.standardDeviation == 0; },
+                          [](const model_ir::ValuesDistribution& d) {
+                              return std::all_of(d.values.begin(), d.values.end(), [&](double v) { return v == d.values.front(); });
+                          },
+                      },
+                      dist);
+}
+
+inline bool isFixed(const model_ir::ProductDistribution& dist) {
+    return std::visit(overload{
+                          [](double) { return true; },
+                          [](const model_ir::ValuesDistribution& d) {
+                              return std::all_of(d.values.begin(), d.values.end(), [&](double v) { return v == d.values.front(); });
+                          },
+                      },
+                      dist);
+}
+
+template <typename D>
+inline bool isCoherent(const std::array<D, 3>& origin, const std::array<D, 2>& angle, const D& energy) {
+    const bool transverseOriginFixed = isFixed(origin[0]) && isFixed(origin[1]);
+    const bool angleFixed            = isFixed(angle[0]) && isFixed(angle[1]);
+    return (transverseOriginFixed || angleFixed) && isFixed(origin[2]) && isFixed(energy);
+}
+
+}  // namespace rayx::detail
 
 namespace rayx::model_api {
 
@@ -94,8 +127,6 @@ using Curvature = std::variant<FlatCurvature, SphereCurvature, EllipsoidCurvatur
 
 using SlopeError = rayx::detail::model_ir::SlopeError;
 
-using Material = std::string;
-
 struct CoatingLayer {
     Material material;
     double thickness;
@@ -152,7 +183,6 @@ using ProductDistribution  = rayx::detail::model_ir::ProductDistribution;
 // sources
 //////////////////////////////////////////////////////////////
 
-
 /**
  *  randomly sampled source.
  *  ray attributes are independently sampled from the specified distributions.
@@ -166,7 +196,7 @@ struct PointSource {
     std::array<Distribution, 3> rayOrigin;
     std::array<Distribution, 2> rayAngle;
     Distribution rayEnergy;
-    common::LocalElectricField polarization;
+    LocalElectricField polarization;
 
     bool isCoherent() const { return rayx::detail::isCoherent(rayOrigin, rayAngle, rayEnergy); }
 };
@@ -185,7 +215,7 @@ struct ProductSource {
     std::array<ProductDistribution, 3> rayOrigin;
     std::array<ProductDistribution, 2> rayAngle;
     ProductDistribution rayEnergy;
-    common::LocalElectricField polarization;
+    LocalElectricField polarization;
 
     int numRays() const {
         auto count = [](const ProductDistribution& dist) -> int {
@@ -259,27 +289,6 @@ constexpr bool isSource(const Object& object) {
 
 struct Beamline {
     std::vector<Object> objects;
-};
-
-//////////////////////////////////////////////////////////////
-// tracing
-//////////////////////////////////////////////////////////////
-
-using TraceModeSequential    = rayx::detail::model_ir::TraceModeSequential;
-using TraceModeNonSequential = rayx::detail::model_ir::TraceModeNonSequential;
-using TraceMode              = rayx::detail::model_ir::TraceMode;
-
-struct TraceParams {
-    uint64_t seed;
-    TraceMode traceMode;
-    std::vector<bool> objectRecordMask;
-    common::RayAttrMask attrRecordMask;
-    std::optional<int> maxBatchSize;
-
-    /// material sets to use for refractive index lookups.
-    /// fallback order: the first material set is checked first, then the second, etc.
-    /// must not be empty.
-    std::vector<std::shared_ptr<common::MaterialSet>> materialSets = {common::getBuiltinMaterialSet(common::BuiltinMaterialSetTag::Palik)};
 };
 
 }  // namespace rayx::model_api

@@ -5,12 +5,12 @@
 #include <exception>
 
 #include "Backends.h"
-#include "Error.h"
-#include "Logging.h"
+#include "../Io/Error.h"
+#include "../Io/Logging.h"
 
 namespace {
 
-using rayx::common::DeviceType;
+using rayx::DeviceType;
 using rayx::detail::Device;
 
 //////////////////////////////////////////////////////////////
@@ -51,7 +51,7 @@ std::vector<Device> fetchDevices(DeviceType fetchMask) {
 
     // calling into a backend is what loads its driver, so the mask has to gate the call itself
 #define X(TYPE, TAG) \
-    if (rayx::common::contains(fetchMask, TYPE)) appendBackendDevices<TAG>(devices, TYPE);
+    if (rayx::contains(fetchMask, TYPE)) appendBackendDevices<TAG>(devices, TYPE);
     RAYX_FOR_EACH_COMPILED_BACKEND(X)
 #undef X
 
@@ -84,12 +84,12 @@ bool isBetterDevice(const Device& a, const Device& b) {
 // Reports whole groups rather than single backends, because the absence of a single backend is
 // expected: of the two cpu backends, only one is ever part of a build.
 void warnAboutMissingGroup(DeviceType group, const char* label, const std::vector<Device>& devices, DeviceType fetchMask) {
-    if (!rayx::common::contains(fetchMask, group)) return;
+    if (!rayx::contains(fetchMask, group)) return;
 
-    const auto found = std::ranges::any_of(devices, [group](const Device& device) { return rayx::common::contains(group, device.type); });
+    const auto found = std::ranges::any_of(devices, [group](const Device& device) { return rayx::contains(group, device.type); });
     if (found) return;
 
-    if (rayx::common::contains(rayx::common::DeviceConfig::compiledDeviceTypes(), group))
+    if (rayx::contains(rayx::DeviceConfig::compiledDeviceTypes(), group))
         RAYX_WARN << "no " << label << " device was found on this machine";
     else
         RAYX_WARN << "this build has no " << label << " support";
@@ -107,7 +107,7 @@ void logDevices(const std::vector<Device>& devices, DeviceType fetchMask) {
 
 }  // unnamed namespace
 
-namespace rayx::common {
+namespace rayx {
 
 //////////////////////////////////////////////////////////////
 // device type
@@ -180,4 +180,4 @@ DeviceConfig& DeviceConfig::selectBestDevice(DeviceType mask) {
     return *this;
 }
 
-}  // namespace rayx::common
+}  // namespace rayx
