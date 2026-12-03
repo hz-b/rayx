@@ -12,6 +12,9 @@
 #include "rayx/Tracer/ITracerImpl.h"
 #include "rayx/Io/Logging.h"
 #include "rayx/Model/model_ir_to_core.h"
+#include "rayx/Tracer/Kernel/InvocationState.h"
+#include "rayx/Tracer/Kernel/RecordEvent.h"
+#include "rayx/Tracer/Kernel/Trace.h"
 
 namespace rayx::detail {
 
@@ -37,11 +40,6 @@ struct RaysBuf {
 #undef X
 };
 
-struct RaysView {
-#define X(snake, upper_snake, camel, pascal, type) type* camel;
-    RAYX_RAY_ATTRS(X)
-#undef X
-};
 
 int nextPowerOfTwo(const int value) { return static_cast<int>(glm::pow(2, glm::ceil(glm::log(value) / glm::log(2)))); }
 
@@ -267,6 +265,8 @@ class BatchTracer {
             .materials                = core.materials,  // model_core::MaterialTable holds device pointers already
             .objectRecordMask         = alpaka::getPtrNative(core.objectRecordMask),
             .attrRecordMask           = core.attrRecordMask,
+            // the event buffer is numRays * maxEvents long and strided by the ray count
+            .outputEventsGridStride   = batchIn.numRays,
         };
 
         auto mutableState = TraceKernelMutableState{

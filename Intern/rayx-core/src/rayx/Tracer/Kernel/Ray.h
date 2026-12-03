@@ -3,8 +3,8 @@
 #include <glm.hpp>
 #include <type_traits>
 
-#include "rayx/ElectricField.h"
 #include "rayx/Rays.h"
+#include "rayx/Tracer/Kernel/ElectricField.h"
 #include "rayx/Tracer/Kernel/Rand.h"
 
 namespace rayx::detail {
@@ -25,7 +25,9 @@ struct Ray {
     double energy;
     double optical_path_length;
 
-    ElectricField electric_field;
+    // the KERNEL field type (glm::tvec3 over alpaka::Complex), not the public
+    // rayx::ElectricField -- see Kernel/ElectricField.h for why the two are separate
+    kernel::ElectricField electric_field;
 
     Rand rand;  // deletes copy constructor/assignment
 
