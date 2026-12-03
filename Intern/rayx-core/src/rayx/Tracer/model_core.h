@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "rayx/Model/model_ir.h"
+#include "rayx/Rays.h"
 
 namespace rayx::detail::model_core {
 
@@ -143,9 +144,6 @@ struct DipoleSource {
     double energySpread;
     double horizontalDivergence;
 };
-
-using SimpleUndulatorSource = model_ir::SimpleUndulatorSource;
-using DipoleSource          = model_ir::DipoleSource;
 
 using Source = std::variant<PointSource, ProductSource, SimpleUndulatorSource, DipoleSource>;
 
