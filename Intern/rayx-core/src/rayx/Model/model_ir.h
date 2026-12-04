@@ -16,7 +16,7 @@
 
 #include "rayx/ElectricField.h"
 #include "rayx/Material/ScatteringFactorDatabase.h"
-#include "rayx/misc.h"
+#include "rayx/Misc.h"
 
 namespace rayx::detail::model_ir {
 
