@@ -23,42 +23,51 @@ namespace rayx::detail::kernel {
  */
 ALPAKA_FN_ACC inline int getRecordIndex(const int gid, const int numRecorded, const int gridStride) { return gid + numRecorded * gridStride; }
 
+template <RayAttr>
+inline constexpr bool unmappedRayAttr = false;
+
+/**
+ *  The member of `ray` that holds attribute `A`, as a reference; const if `ray` is.
+ *
+ *  This is the one place that maps the ray attributes of rayx/Rays.h onto the members of Ray.
+ *  loadRay and storeRay iterate RAYX_RAY_ATTRS through it, so an attribute added there without a
+ *  mapping here is a compile error rather than a silently dropped column.
+ */
+template <RayAttr A, typename R>
+ALPAKA_FN_ACC inline auto& rayAttr(R& __restrict ray) {
+    if constexpr (A == RayAttr::PathId) return ray.path_id;
+    else if constexpr (A == RayAttr::PathEventId) return ray.path_event_id;
+    else if constexpr (A == RayAttr::PositionX) return ray.position.x;
+    else if constexpr (A == RayAttr::PositionY) return ray.position.y;
+    else if constexpr (A == RayAttr::PositionZ) return ray.position.z;
+    else if constexpr (A == RayAttr::DirectionX) return ray.direction.x;
+    else if constexpr (A == RayAttr::DirectionY) return ray.direction.y;
+    else if constexpr (A == RayAttr::DirectionZ) return ray.direction.z;
+    else if constexpr (A == RayAttr::ElectricFieldX) return ray.electric_field.x;
+    else if constexpr (A == RayAttr::ElectricFieldY) return ray.electric_field.y;
+    else if constexpr (A == RayAttr::ElectricFieldZ) return ray.electric_field.z;
+    else if constexpr (A == RayAttr::OpticalPathLength) return ray.optical_path_length;
+    else if constexpr (A == RayAttr::Energy) return ray.energy;
+    else if constexpr (A == RayAttr::Order) return ray.order;
+    else if constexpr (A == RayAttr::ObjectId) return ray.object_id;
+    else if constexpr (A == RayAttr::SourceId) return ray.source_id;
+    else if constexpr (A == RayAttr::EventType) return ray.event_type;
+    else if constexpr (A == RayAttr::RandCounter) return ray.rand.counter;
+    else static_assert(unmappedRayAttr<A>, "this ray attribute has no member in Ray");
+}
+
 ALPAKA_FN_ACC inline Ray loadRay(const int i, const RaysView& __restrict rays) {
-    return {
-        .position            = rays.position(i),
-        .direction           = rays.direction(i),
-        .energy              = rays.energy[i],
-        .optical_path_length = rays.opticalPathLength[i],
-        .electric_field      = rays.electricField(i),
-        .rand                = Rand(rays.randCounter[i]),
-        .path_id             = rays.pathId[i],
-        .path_event_id       = rays.pathEventId[i],
-        .order               = rays.order[i],
-        .object_id           = rays.objectId[i],
-        .source_id           = rays.sourceId[i],
-        .event_type          = rays.eventType[i],
-    };
+    Ray ray;
+#define X(snake, upper_snake, camel, pascal, type) rayAttr<RayAttr::pascal>(ray) = rays.camel[i];
+    RAYX_RAY_ATTRS(X)
+#undef X
+    return ray;
 }
 
 ALPAKA_FN_ACC inline void storeRay(const int i, RaysView& __restrict rays, const Ray& __restrict ray) {
-    rays.pathId[i]            = ray.path_id;
-    rays.pathEventId[i]       = ray.path_event_id;
-    rays.positionX[i]         = ray.position.x;
-    rays.positionY[i]         = ray.position.y;
-    rays.positionZ[i]         = ray.position.z;
-    rays.eventType[i]         = ray.event_type;
-    rays.directionX[i]        = ray.direction.x;
-    rays.directionY[i]        = ray.direction.y;
-    rays.directionZ[i]        = ray.direction.z;
-    rays.energy[i]            = ray.energy;
-    rays.electricFieldX[i]    = ray.electric_field.x;
-    rays.electricFieldY[i]    = ray.electric_field.y;
-    rays.electricFieldZ[i]    = ray.electric_field.z;
-    rays.opticalPathLength[i] = ray.optical_path_length;
-    rays.order[i]             = ray.order;
-    rays.objectId[i]          = ray.object_id;
-    rays.sourceId[i]          = ray.source_id;
-    rays.randCounter[i]       = ray.rand.counter;
+#define X(snake, upper_snake, camel, pascal, type) rays.camel[i] = rayAttr<RayAttr::pascal>(ray);
+    RAYX_RAY_ATTRS(X)
+#undef X
 }
 
 /**
@@ -67,7 +76,7 @@ ALPAKA_FN_ACC inline void storeRay(const int i, RaysView& __restrict rays, const
  *  @return whether the event was written. False means the object is not being recorded, and the
  *          slot stays untouched -- the caller must not count it.
  */
-ALPAKA_FN_ACC inline bool storeRay(const int i, bool* __restrict eventStoreFlags, RaysView& __restrict rays, Ray& __restrict ray,
+ALPAKA_FN_ACC inline bool storeRay(const int i, bool* __restrict eventStoreFlags, RaysView& __restrict rays, const Ray& __restrict ray,
                                    const bool* __restrict objectRecordMask, const int objectIndex, const RayAttrMask attrRecordMask) {
     // TODO: should we do a syncwarp here, to make the whole warp access gmem?
 
@@ -75,24 +84,10 @@ ALPAKA_FN_ACC inline bool storeRay(const int i, bool* __restrict eventStoreFlags
     if (!objectRecordMask[objectIndex]) return false;
 
     // attribute record mask
-    if (!!(attrRecordMask & RayAttrMask::PathId)) rays.pathId[i] = ray.path_id;
-    if (!!(attrRecordMask & RayAttrMask::PathEventId)) rays.pathEventId[i] = ray.path_event_id;
-    if (!!(attrRecordMask & RayAttrMask::PositionX)) rays.positionX[i] = ray.position.x;
-    if (!!(attrRecordMask & RayAttrMask::PositionY)) rays.positionY[i] = ray.position.y;
-    if (!!(attrRecordMask & RayAttrMask::PositionZ)) rays.positionZ[i] = ray.position.z;
-    if (!!(attrRecordMask & RayAttrMask::EventType)) rays.eventType[i] = ray.event_type;
-    if (!!(attrRecordMask & RayAttrMask::DirectionX)) rays.directionX[i] = ray.direction.x;
-    if (!!(attrRecordMask & RayAttrMask::DirectionY)) rays.directionY[i] = ray.direction.y;
-    if (!!(attrRecordMask & RayAttrMask::DirectionZ)) rays.directionZ[i] = ray.direction.z;
-    if (!!(attrRecordMask & RayAttrMask::Energy)) rays.energy[i] = ray.energy;
-    if (!!(attrRecordMask & RayAttrMask::ElectricFieldX)) rays.electricFieldX[i] = ray.electric_field.x;
-    if (!!(attrRecordMask & RayAttrMask::ElectricFieldY)) rays.electricFieldY[i] = ray.electric_field.y;
-    if (!!(attrRecordMask & RayAttrMask::ElectricFieldZ)) rays.electricFieldZ[i] = ray.electric_field.z;
-    if (!!(attrRecordMask & RayAttrMask::OpticalPathLength)) rays.opticalPathLength[i] = ray.optical_path_length;
-    if (!!(attrRecordMask & RayAttrMask::Order)) rays.order[i] = ray.order;
-    if (!!(attrRecordMask & RayAttrMask::ObjectId)) rays.objectId[i] = ray.object_id;
-    if (!!(attrRecordMask & RayAttrMask::SourceId)) rays.sourceId[i] = ray.source_id;
-    if (!!(attrRecordMask & RayAttrMask::RandCounter)) rays.randCounter[i] = ray.rand.counter;
+#define X(snake, upper_snake, camel, pascal, type) \
+    if (!!(attrRecordMask & RayAttrMask::pascal)) rays.camel[i] = rayAttr<RayAttr::pascal>(ray);
+    RAYX_RAY_ATTRS(X)
+#undef X
 
     // mark as stored
     eventStoreFlags[i] = true;
