@@ -1,5 +1,6 @@
 #pragma once
 
+#include <alpaka/core/Common.hpp>
 #include <glm.hpp>
 #include <type_traits>
 
@@ -41,5 +42,39 @@ struct Ray {
 
 // make sure Ray is not copy constructable/assignable to protect it from costly copies
 static_assert(!std::is_copy_constructible_v<Ray> && !std::is_copy_assignable_v<Ray>);
+
+/**
+ *  The member of `ray` that holds attribute `A`, as a reference; const if `ray` is.
+ *
+ *  This is the one place that maps the ray attributes of rayx/Rays.h onto the members of Ray.
+ *  loadRay and storeRay iterate RAYX_RAY_ATTRS through it, so an attribute added there without a
+ *  mapping here is a compile error rather than a silently dropped column.
+ */
+template <auto...>
+inline constexpr bool dependent_false_v = false;
+
+template <RayAttr A, typename R>
+    requires std::is_same_v<std::remove_const_t<R>, Ray>
+ALPAKA_FN_ACC inline auto& mapRayAttr(R& __restrict ray) {
+    if constexpr (A == RayAttr::PathId) return ray.path_id;
+    else if constexpr (A == RayAttr::PathEventId) return ray.path_event_id;
+    else if constexpr (A == RayAttr::PositionX) return ray.position.x;
+    else if constexpr (A == RayAttr::PositionY) return ray.position.y;
+    else if constexpr (A == RayAttr::PositionZ) return ray.position.z;
+    else if constexpr (A == RayAttr::DirectionX) return ray.direction.x;
+    else if constexpr (A == RayAttr::DirectionY) return ray.direction.y;
+    else if constexpr (A == RayAttr::DirectionZ) return ray.direction.z;
+    else if constexpr (A == RayAttr::ElectricFieldX) return ray.electric_field.x;
+    else if constexpr (A == RayAttr::ElectricFieldY) return ray.electric_field.y;
+    else if constexpr (A == RayAttr::ElectricFieldZ) return ray.electric_field.z;
+    else if constexpr (A == RayAttr::OpticalPathLength) return ray.optical_path_length;
+    else if constexpr (A == RayAttr::Energy) return ray.energy;
+    else if constexpr (A == RayAttr::Order) return ray.order;
+    else if constexpr (A == RayAttr::ObjectId) return ray.object_id;
+    else if constexpr (A == RayAttr::SourceId) return ray.source_id;
+    else if constexpr (A == RayAttr::EventType) return ray.event_type;
+    else if constexpr (A == RayAttr::RandCounter) return ray.rand.counter;
+    else static_assert(dependent_false_v<A>, "this ray attribute has no member in Ray");
+}
 
 }  // namespace rayx::detail

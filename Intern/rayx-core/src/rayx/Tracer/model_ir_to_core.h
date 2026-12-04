@@ -22,6 +22,7 @@
 #include "rayx/Io/Logging.h"
 #include "rayx/Tracer/model_core.h"
 #include "rayx/Model/model_ir.h"
+#include "rayx/Tracer/Tracer.h"
 
 namespace rayx::detail {
 
@@ -346,16 +347,16 @@ inline void collect(Ctx& ctx, const model_ir::BakedMaterialSet& bakedMaterialSet
 //////////////////////////////////////////////////////////////
 
 // TODO: the 8 + 2 * numObjects is kinda obscured here. put it at a cozy place
-inline int toMaxEvents(const model_ir::TraceMode& traceMode, size_t numObjects) {
-    if (std::holds_alternative<model_ir::TraceModeSequential>(traceMode)) return static_cast<int>(numObjects);
-    if (const auto* nonSeq = std::get_if<model_ir::TraceModeNonSequential>(&traceMode))
+inline int toMaxEvents(const rayx::TraceMode& traceMode, size_t numObjects) {
+    if (std::holds_alternative<rayx::TraceModeSequential>(traceMode)) return static_cast<int>(numObjects);
+    if (const auto* nonSeq = std::get_if<rayx::TraceModeNonSequential>(&traceMode))
         return nonSeq->maxEvents ? *nonSeq->maxEvents : static_cast<int>(8 + 2 * numObjects);
     throw InternalError() << "unknown TraceMode variant: index " << traceMode.index();
 }
 
 template <typename Acc, typename Queue, typename DevHost, typename DevAcc>
 inline model_core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devAcc, const model_ir::Beamline& beamline,
-                                           const TraceParams& traceParams) {
+                                           const rayx::TraceParams& traceParams) {
     constexpr int DEFAULT_MAX_BATCH_SIZE = 1 << 17;  // 131072 rays per batch. TODO: compute good batch size based on SM count and memory usage
 
     const auto& objects   = beamline.objects;
@@ -407,7 +408,7 @@ inline model_core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devA
     return model_core::TraceParams<Acc>{
         // meta data
         .seed           = traceParams.seed,
-        .sequential     = std::holds_alternative<model_ir::TraceModeSequential>(traceParams.traceMode),
+        .sequential     = std::holds_alternative<rayx::TraceModeSequential>(traceParams.traceMode),
         .maxEvents      = toMaxEvents(traceParams.traceMode, numObjects),
         .attrRecordMask = traceParams.attrRecordMask,
         .maxBatchSize   = traceParams.maxBatchSize.value_or(DEFAULT_MAX_BATCH_SIZE),

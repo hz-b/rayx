@@ -11,9 +11,8 @@
 #include <alpaka/core/Common.hpp>
 #include <cstdint>
 
-// TODO: include onlt required for RandCounter. investigate whether we can remove this include and define RandCounter somewhere else.
+// TODO: include only required for RandCounter. investigate whether we can remove this include and define RandCounter somewhere else.
 #include "rayx/Rays.h"
-
 
 namespace rayx::detail {
 
