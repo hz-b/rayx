@@ -64,7 +64,7 @@ void allocOptBufHost(alpaka::DevCpu devHost, std::optional<Buf>& buf, const int 
 template <typename Queue, typename Acc>
 void allocRaysBuf(Queue& q, RaysBuf<Acc>& rays, const int size, RayAttrMask attrRecordMask) {
 #define X(snake, upper_snake, camel, pascal, type) \
-    if (!!(attrRecordMask & RayAttrMask::pascal)) allocOptBuf(q, rays.camel, size);
+    if (containsAnyOf(attrRecordMask, RayAttrMask::pascal)) allocOptBuf(q, rays.camel, size);
     RAYX_RAY_ATTRS(X)
 #undef X
 }
@@ -329,7 +329,7 @@ class EventCompactor {
         };
 
 #define X(snake, upper_snake, camel, pascal, type) \
-    if (!!(core.attrRecordMask & RayAttrMask::pascal)) execKernel(compact.camel, events.events.camel);
+    if (containsAnyOf(core.attrRecordMask, RayAttrMask::pascal)) execKernel(compact.camel, events.events.camel);
         RAYX_RAY_ATTRS(X)
 #undef X
 
@@ -418,7 +418,7 @@ class TracerImpl : public ITracerImpl {
         if (dense.numEvents == 0) return;
 
 #define X(snake, upper_snake, camel, pascal, type)                                                    \
-    if (!!(core.attrRecordMask & RayAttrMask::pascal)) {                                              \
+    if (containsAnyOf(core.attrRecordMask, RayAttrMask::pascal)) {                                              \
         const auto offset = events.camel.size();                                                      \
         events.camel.resize(offset + dense.numEvents);                                                \
         alpaka::memcpy(q, alpaka::createView(devHost, events.camel.data() + offset, dense.numEvents), \

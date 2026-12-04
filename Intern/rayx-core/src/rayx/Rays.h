@@ -12,15 +12,35 @@ namespace rayx {
 
 using RandCounter = uint64_t;
 
+// clang-format off
+//  name            value
+// The values are what an h5 file stores for an event type, so they are spelled out and must not change.
+#define RAYX_EVENT_TYPES(X)  \
+    X(Uninitialized,  0)     \
+    X(Emitted,        1)     \
+    X(HitElement,     2)     \
+    X(FatalError,     3)     \
+    X(Absorbed,       4)     \
+    X(BeyondHorizon,  5)     \
+    X(TooManyEvents,  6)
+// clang-format on
+
 enum class EventType {
-    Uninitialized = 0,
-    Emitted       = 1,
-    HitElement    = 2,
-    FatalError    = 3,
-    Absorbed      = 4,
-    BeyondHorizon = 5,
-    TooManyEvents = 6,
+#define X(name, value) name = value,
+    RAYX_EVENT_TYPES(X)
+#undef X
 };
+
+/// the name of `eventType`, e.g. "HitElement"; a value outside the enum prints as "EventType(<number>)"
+inline std::ostream& operator<<(std::ostream& os, const EventType eventType) {
+    switch (eventType) {
+#define X(name, value) \
+    case EventType::name: return os << #name;
+        RAYX_EVENT_TYPES(X)
+#undef X
+    }
+    return os << "EventType(" << static_cast<int>(eventType) << ")";
+}
 
 // clang-format off
 //    snake                upper_snake          camel              pascal             type
@@ -90,6 +110,13 @@ inline constexpr RayAttrMask& operator|=(RayAttrMask& lhs, const RayAttrMask rhs
 inline constexpr RayAttrMask& operator&=(RayAttrMask& lhs, const RayAttrMask rhs) { return lhs = lhs & rhs; }
 inline constexpr RayAttrMask& operator^=(RayAttrMask& lhs, const RayAttrMask rhs) { return lhs = lhs ^ rhs; }
 
+/// whether `haystack` holds at least one attribute of `needle`
+inline constexpr bool containsAnyOf(const RayAttrMask haystack, const RayAttrMask needle) { return !!(haystack & needle); }
+
+/// whether `haystack` holds every attribute of `needle`. same as containsAnyOf for a single attribute, but not for a
+/// combined mask like RayAttrMask::Position
+inline constexpr bool containsAllOf(const RayAttrMask haystack, const RayAttrMask needle) { return (haystack & needle) == needle; }
+
 inline constexpr RayAttrMask toMask(const RayAttr attr) {
     return static_cast<RayAttrMask>(1u << static_cast<std::underlying_type_t<RayAttrMask>>(attr));
 }
@@ -99,7 +126,7 @@ inline std::ostream& operator<<(std::ostream& os, const RayAttrMask mask) {
     auto first = true;
 
     for (size_t i = 0; i < static_cast<size_t>(RayAttr::Count); ++i) {
-        if (!(mask & toMask(static_cast<RayAttr>(i)))) continue;
+        if (!containsAnyOf(mask, toMask(static_cast<RayAttr>(i)))) continue;
         os << (first ? "" : " | ") << rayAttrNames[i];
         first = false;
     }
@@ -112,6 +139,35 @@ struct Rays {
 #define X(snake, upper_snake, camel, pascal, type) std::vector<type> camel;
     RAYX_RAY_ATTRS(X)
 #undef X
+
+    /// the attributes that hold data, i.e. whose column is not empty
+    RayAttrMask attrMask() const {
+        auto mask = RayAttrMask::Empty;
+#define X(snake, upper_snake, camel, pascal, type) \
+    if (!camel.empty()) mask |= RayAttrMask::pascal;
+        RAYX_RAY_ATTRS(X)
+#undef X
+        return mask;
+    }
+
+    /// the number of events: the length of the first column that holds data, 0 if none does
+    int size() const {
+#define X(snake, upper_snake, camel, pascal, type) \
+    if (!camel.empty()) return static_cast<int>(camel.size());
+        RAYX_RAY_ATTRS(X)
+#undef X
+        return 0;
+    }
+
+    /// whether every column that holds data has the same length
+    bool isValid() const {
+        const auto n = size();
+#define X(snake, upper_snake, camel, pascal, type) \
+    if (!camel.empty() && static_cast<int>(camel.size()) != n) return false;
+        RAYX_RAY_ATTRS(X)
+#undef X
+        return true;
+    }
 };
 
 }

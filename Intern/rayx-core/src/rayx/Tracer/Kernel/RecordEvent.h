@@ -52,7 +52,7 @@ ALPAKA_FN_ACC inline bool storeRay(const int i, bool* __restrict eventStoreFlags
 
     // attribute record mask
 #define X(snake, upper_snake, camel, pascal, type) \
-    if (!!(attrRecordMask & RayAttrMask::pascal)) rays.camel[i] = mapRayAttr<RayAttr::pascal>(ray);
+    if (containsAnyOf(attrRecordMask, RayAttrMask::pascal)) rays.camel[i] = mapRayAttr<RayAttr::pascal>(ray);
     RAYX_RAY_ATTRS(X)
 #undef X
 
