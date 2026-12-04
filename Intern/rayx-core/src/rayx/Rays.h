@@ -10,7 +10,7 @@
 
 namespace rayx {
 
-using RandCounter = uint64_t;
+using RngCtr = uint64_t;
 
 // clang-format off
 //  name            value
@@ -63,7 +63,7 @@ inline std::ostream& operator<<(std::ostream& os, const EventType eventType) {
     X(object_id,           OBJECT_ID,           objectId,          ObjectId,          int32_t)              \
     X(source_id,           SOURCE_ID,           sourceId,          SourceId,          int32_t)              \
     X(event_type,          EVENT_TYPE,          eventType,         EventType,         rayx::EventType)            \
-    X(rand_counter,        RAND_COUNTER,        randCounter,       RandCounter,       rayx::RandCounter)
+    X(rng_ctr,             RNG_CTR,             rngCtr,            RngCtr,            rayx::RngCtr)
 // clang-format on
 
 enum class RayAttr {

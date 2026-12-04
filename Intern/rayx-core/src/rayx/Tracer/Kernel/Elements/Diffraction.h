@@ -8,7 +8,7 @@
 #include <alpaka/core/Common.hpp>
 
 namespace rayx::detail {
-struct Rand;
+struct Rng;
 }
 
 namespace rayx::detail::kernel {
@@ -26,7 +26,7 @@ ALPAKA_FN_ACC double bessel1(double v);
  *  @param dphi, dpsi angles of diffracted ray
  *  @return results stored in dphi, dpsi (inout)
  */
-ALPAKA_FN_ACC void bessel_diff(double radius, double wl, double& __restrict dphi, double& __restrict dpsi, Rand& __restrict rand);
+ALPAKA_FN_ACC void bessel_diff(double radius, double wl, double& __restrict dphi, double& __restrict dpsi, Rng& __restrict rng);
 
 /**
  *  calculates fraunhofer diffraction effects on rectangular slits
@@ -35,6 +35,6 @@ ALPAKA_FN_ACC void bessel_diff(double radius, double wl, double& __restrict dphi
  *  @param dAngle diffraction angle (inout)
  *  @return result stored in dAngle
  */
-ALPAKA_FN_ACC void fraun_diff(double dim, double wl, double& __restrict dAngle, Rand& __restrict rand);
+ALPAKA_FN_ACC void fraun_diff(double dim, double wl, double& __restrict dAngle, Rng& __restrict rng);
 
 }  // namespace rayx::detail::kernel

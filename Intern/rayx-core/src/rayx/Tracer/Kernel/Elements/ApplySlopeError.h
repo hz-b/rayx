@@ -8,7 +8,7 @@
 #include <alpaka/core/Common.hpp>
 #include <glm.hpp>
 
-#include "rayx/Tracer/Kernel/Rand.h"
+#include "rayx/Tracer/Kernel/Rng.h"
 #include "rayx/Tracer/model_core.h"
 
 namespace rayx::detail::kernel {
@@ -44,6 +44,6 @@ enum class SlopeErrorOrientation {
  *          otherwise.
  */
 ALPAKA_FN_ACC glm::dvec3 applySlopeError(glm::dvec3 normal, const model_core::SlopeError& __restrict error, SlopeErrorOrientation orientation,
-                                         Rand& __restrict rand);
+                                         Rng& __restrict rng);
 
 }  // namespace rayx::detail::kernel

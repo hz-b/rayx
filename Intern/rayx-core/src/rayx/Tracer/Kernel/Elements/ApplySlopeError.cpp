@@ -46,14 +46,14 @@ glm::dvec3 normalCylindrical(glm::dvec3 normal, const double x_rad, const double
 
 ALPAKA_FN_ACC
 glm::dvec3 applySlopeError(glm::dvec3 normal, const model_core::SlopeError& __restrict error, const SlopeErrorOrientation orientation,
-                           Rand& __restrict rand) {
+                           Rng& __restrict rng) {
     const double slopeX = error.saggitalRms;
     const double slopeZ = error.meridionalRms;
 
     // only calculate the random number if at least one slope error is not 0, since the calculation
     // is costly (sin, cos, log involved)
     if (slopeX != 0 || slopeZ != 0) {
-        const double random_values[2] = {rand.randomDoubleNormalDistributed(0, slopeX), rand.randomDoubleNormalDistributed(0, slopeZ)};
+        const double random_values[2] = {rng.nextDoubleNormal(0, slopeX), rng.nextDoubleNormal(0, slopeZ)};
 
         // the values are already normal distributed around 0 with sigma = slope, so there is no
         // scaling left to do here. they are given in arcseconds.

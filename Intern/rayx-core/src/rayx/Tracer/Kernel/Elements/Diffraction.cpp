@@ -4,7 +4,7 @@
 
 #include "rayx/Tracer/Kernel/Elements/Approx.h"
 #include "rayx/Tracer/Kernel/Constants.h"
-#include "rayx/Tracer/Kernel/Rand.h"
+#include "rayx/Tracer/Kernel/Rng.h"
 
 namespace rayx::detail::kernel {
 
@@ -46,14 +46,14 @@ zoneplates
     results stored in dphi, dpsi (inout)
 */
 ALPAKA_FN_ACC
-void bessel_diff(double radius, double wl, double& __restrict dphi, double& __restrict dpsi, Rand& __restrict rand) {
+void bessel_diff(double radius, double wl, double& __restrict dphi, double& __restrict dpsi, Rng& __restrict rng) {
     double b     = glm::abs(radius) * 1e06;
     double ximax = 5.0 * wl / b;
 
     double rn1[3];
     double c = -1;
     while (c < 0) {  // while c = wd - rn1[2] < 0 continue
-        for (int i = 0; i < 3; i++) { rn1[i] = rand.randomDouble(); }
+        for (int i = 0; i < 3; i++) { rn1[i] = rng.nextDouble(); }
 
         dphi      = rn1[0] * ximax;
         dpsi      = rn1[1] * ximax;
@@ -68,8 +68,8 @@ void bessel_diff(double radius, double wl, double& __restrict dphi, double& __re
     }
 
     // 50% neg/pos sign
-    dphi = glm::sign(rand.randomDouble() - 0.5) * dphi;
-    dpsi = glm::sign(rand.randomDouble() - 0.5) * dpsi;
+    dphi = glm::sign(rng.nextDouble() - 0.5) * dphi;
+    dpsi = glm::sign(rng.nextDouble() - 0.5) * dpsi;
 }
 
 /**
@@ -80,7 +80,7 @@ void bessel_diff(double radius, double wl, double& __restrict dphi, double& __re
  * @return result stored in dAngle
  */
 ALPAKA_FN_ACC
-void fraun_diff(double dim, double wl, double& __restrict dAngle, Rand& __restrict rand) {
+void fraun_diff(double dim, double wl, double& __restrict dAngle, Rng& __restrict rng) {
     if (dim == 0) return;        // no diffraction in this direction
     double b   = dim * 1e06;     // slit opening
     double div = 10.0 * wl / b;  // up to 2nd maximum
@@ -88,7 +88,7 @@ void fraun_diff(double dim, double wl, double& __restrict dAngle, Rand& __restri
     double rna[2];  // 2 uniform random numbers in [0,1]
     double c = -1;
     while (c < 0) {  // while c = wd - uni[1] < 0 continue
-        for (int i = 0; i < 2; i++) { rna[i] = rand.randomDouble(); }
+        for (int i = 0; i < 2; i++) { rna[i] = rng.nextDouble(); }
         dAngle    = (rna[0] - 0.5) * div;
         double u  = PI * b * glm::sin(dAngle) / wl;
         double wd = 1;

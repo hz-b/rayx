@@ -16,7 +16,7 @@
 #include <glm.hpp>
 #include <optional>
 
-#include "rayx/Tracer/Kernel/Rand.h"
+#include "rayx/Tracer/Kernel/Rng.h"
 #include "rayx/Tracer/model_core.h"
 
 namespace rayx::detail::kernel {
@@ -58,7 +58,7 @@ ALPAKA_FN_ACC OptCollisionPoint findCollisionInElementCoordsWithoutSlopeError(co
                                                                              const model_core::Area& __restrict area, bool isTriangul);
 
 ALPAKA_FN_ACC OptCollisionPoint findCollisionInElementCoords(const glm::dvec3& __restrict rayPosition, const glm::dvec3& __restrict rayDirection,
-                                                             const model_core::SurfaceElementGeometry& __restrict geometry, Rand& __restrict rand);
+                                                             const model_core::SurfaceElementGeometry& __restrict geometry, Rng& __restrict rng);
 
 /**
  *  The nearest element the ray collides with, searching all of them.
@@ -69,6 +69,6 @@ ALPAKA_FN_ACC OptCollisionPoint findCollisionInElementCoords(const glm::dvec3& _
 ALPAKA_FN_ACC OptCollisionWithElement findCollisionWithElements(glm::dvec3 rayPosition, glm::dvec3 rayDirection,
                                                                 const model_core::SurfaceElementGeometry* __restrict geometries,
                                                                 const model_core::Transform* __restrict objectTransforms,
-                                                                const int* __restrict objectIds, int numSurfaceElements, Rand& __restrict rand);
+                                                                const int* __restrict objectIds, int numSurfaceElements, Rng& __restrict rng);
 
 }  // namespace rayx::detail::kernel

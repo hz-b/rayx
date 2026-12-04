@@ -6,7 +6,7 @@
 
 #include "rayx/Rays.h"
 #include "rayx/Tracer/Kernel/ElectricField.h"
-#include "rayx/Tracer/Kernel/Rand.h"
+#include "rayx/Tracer/Kernel/Rng.h"
 
 namespace rayx::detail {
 
@@ -15,7 +15,7 @@ namespace rayx::detail {
  *  One ray as a kernel works on it.
  *
  *  Padded for optimal memory access on the CPU; the GPU does not care as long as Ray stays in
- *  registers. Not copyable, because it holds a Rand -- which keeps costly copies from happening by
+ *  registers. Not copyable, because it holds a Rng -- which keeps costly copies from happening by
  *  accident.
  */
 struct Ray {
@@ -30,7 +30,7 @@ struct Ray {
     // rayx::ElectricField -- see Kernel/ElectricField.h for why the two are separate
     kernel::ElectricField electric_field;
 
-    Rand rand;  // deletes copy constructor/assignment
+    Rng rng;  // deletes copy constructor/assignment
 
     int path_id;
     int path_event_id;
@@ -73,8 +73,8 @@ ALPAKA_FN_ACC inline auto& mapRayAttr(R& __restrict ray) {
     else if constexpr (A == RayAttr::ObjectId) return ray.object_id;
     else if constexpr (A == RayAttr::SourceId) return ray.source_id;
     else if constexpr (A == RayAttr::EventType) return ray.event_type;
-    else if constexpr (A == RayAttr::RandCounter) return ray.rand.counter;
-    else static_assert(dependent_false_v<A>, "this ray attribute has no member in Ray");
+    else if constexpr (A == RayAttr::RngCtr) return ray.rng.counter;
+    else static_assert(dependent_false_v<A>, "missing mapping of ray attribute to Ray member");
 }
 
 }  // namespace rayx::detail

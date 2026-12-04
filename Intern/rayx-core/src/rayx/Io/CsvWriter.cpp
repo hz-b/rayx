@@ -51,7 +51,7 @@ std::string formatAsString(const EventType v) {
     return ss.str();
 }
 
-std::string formatAsString(const RandCounter v) { return std::to_string(v); }
+std::string formatAsString(const RngCtr v) { return std::to_string(v); }
 
 template <typename T>
 int calcCellSize(const std::string header);
@@ -76,7 +76,7 @@ int calcCellSize<EventType>(const std::string header) {
 }
 
 template <>
-int calcCellSize<RandCounter>(const std::string header) {
+int calcCellSize<RngCtr>(const std::string header) {
     return std::max(MAX_CELL_SIZE_UINT64, static_cast<int>(header.size()) + PADDING);
 }
 
@@ -205,8 +205,8 @@ EventType readCell<EventType>(const std::string& cell, const CellLocation& at) {
 }
 
 template <>
-RandCounter readCell<RandCounter>(const std::string& cell, const CellLocation& at) {
-    return parseNumber<RandCounter>(cell, at, "an unsigned 64 bit integer");
+RngCtr readCell<RngCtr>(const std::string& cell, const CellLocation& at) {
+    return parseNumber<RngCtr>(cell, at, "an unsigned 64 bit integer");
 }
 
 std::vector<RayAttrMask> readCsvHeader(const std::string& line) {

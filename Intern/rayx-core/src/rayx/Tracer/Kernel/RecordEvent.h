@@ -8,7 +8,7 @@
 #include <alpaka/core/Common.hpp>
 
 #include "rayx/Rays.h"
-#include "rayx/Tracer/Kernel/Rand.h"
+#include "rayx/Tracer/Kernel/Rng.h"
 #include "rayx/Tracer/Kernel/RaysView.h"
 #include "rayx/Tracer/Kernel/Ray.h"
 

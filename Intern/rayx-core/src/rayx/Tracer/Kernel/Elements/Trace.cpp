@@ -36,7 +36,7 @@ void traceSequential(const int gid, const TraceKernelConstState& __restrict cons
 
         rayMatrixMult(transform.in, ray.position, ray.direction, ray.electric_field);
 
-        const auto col = findCollisionInElementCoords(ray.position, ray.direction, geometry, ray.rand);
+        const auto col = findCollisionInElementCoords(ray.position, ray.direction, geometry, ray.rng);
 
         // no element was hit. tracing is done!
         if (!col) break;
@@ -78,7 +78,7 @@ void traceNonSequential(const int gid, const TraceKernelConstState& __restrict c
 
         const auto col =
             findCollisionWithElements(ray.position, ray.direction, constState.surfaceElementGeometries, constState.objectTransforms,
-                                      constState.surfaceElementObjectIds, constState.numSurfaceElements, ray.rand);
+                                      constState.surfaceElementObjectIds, constState.numSurfaceElements, ray.rng);
 
         // no element was hit. tracing is done!
         if (!col) break;
@@ -100,7 +100,7 @@ void traceNonSequential(const int gid, const TraceKernelConstState& __restrict c
         if (hitIndex == constState.maxEvents - 1 && !isRayTerminated(ray.event_type)) {
             // still something to hit?
             if (findCollisionWithElements(ray.position, ray.direction, constState.surfaceElementGeometries, constState.objectTransforms,
-                                          constState.surfaceElementObjectIds, constState.numSurfaceElements, ray.rand))
+                                          constState.surfaceElementObjectIds, constState.numSurfaceElements, ray.rng))
                 ray.event_type = EventType::TooManyEvents;
         }
 

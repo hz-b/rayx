@@ -10,7 +10,7 @@
 #include "rayx/Tracer/Kernel/Elements/Efficiency.h"
 #include "rayx/Tracer/Kernel/EventType.h"
 #include "rayx/Tracer/Kernel/Elements/LineDensity.h"
-#include "rayx/Tracer/Kernel/Rand.h"
+#include "rayx/Tracer/Kernel/Rng.h"
 #include "rayx/Tracer/Kernel/Elements/Refrac.h"
 #include "rayx/Tracer/Kernel/Elements/RefractiveIndex.h"
 #include "rayx/Tracer/Kernel/Elements/SphericalCoords.h"
@@ -89,10 +89,10 @@ void behaveSlit(Ray& __restrict ray, const model_core::SlitBehavior& __restrict 
     // this was previously called "diffraction"
     if (wavelength > 0) {
         if (const auto* rect = std::get_if<model_core::RectArea>(&openingArea)) {
-            fraun_diff(rect->width, wavelength, dPhi, ray.rand);
-            fraun_diff(rect->height, wavelength, dPsi, ray.rand);
+            fraun_diff(rect->width, wavelength, dPhi, ray.rng);
+            fraun_diff(rect->height, wavelength, dPsi, ray.rng);
         } else if (const auto* ellipse = std::get_if<model_core::EllipseArea>(&openingArea)) {
-            bessel_diff(ellipse->verticalDiameter, wavelength, dPhi, dPsi, ray.rand);
+            bessel_diff(ellipse->verticalDiameter, wavelength, dPhi, dPsi, ray.rng);
         }
     }
 
@@ -116,7 +116,7 @@ void behaveRZP(Ray& __restrict ray, const model_core::RzpBehavior& __restrict rz
 
     // if additional zero order should be behaved, approx. half of the rays are randomly chosen to be behaved in order 0 (= ordinary reflection)
     // instead of the given order
-    if (additional_order == 1 && ray.rand.randomDouble() > 0.5) Ord = 0;
+    if (additional_order == 1 && ray.rng.nextDouble() > 0.5) Ord = 0;
 
     // only 2D case, not 2 1D gratings with 90 degree rotation as in old RAY
     double az = WL * DZ * Ord * 1e-6;

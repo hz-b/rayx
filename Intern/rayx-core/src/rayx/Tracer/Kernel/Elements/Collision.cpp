@@ -498,12 +498,12 @@ OptCollisionPoint findCollisionInElementCoordsWithoutSlopeError(const glm::dvec3
 // checks whether the ray collides with the given element, and returns a Collision accordingly.
 ALPAKA_FN_ACC
 OptCollisionPoint findCollisionInElementCoords(const glm::dvec3& __restrict rayPosition, const glm::dvec3& __restrict rayDirection,
-                                               const model_core::SurfaceElementGeometry& __restrict geometry, Rand& __restrict rand) {
+                                               const model_core::SurfaceElementGeometry& __restrict geometry, Rng& __restrict rng) {
     auto col = findCollisionInElementCoordsWithoutSlopeError(rayPosition, rayDirection, geometry.curvature, geometry.area, false);
 
     if (!col) return std::nullopt;
 
-    col->normal = applySlopeError(col->normal, geometry.slopeError, SlopeErrorOrientation::Cartesian, rand);
+    col->normal = applySlopeError(col->normal, geometry.slopeError, SlopeErrorOrientation::Cartesian, rng);
 
     return col;
 }
@@ -512,7 +512,7 @@ ALPAKA_FN_ACC
 OptCollisionWithElement findCollisionWithElements(glm::dvec3 rayPosition, glm::dvec3 rayDirection,
                                                   const model_core::SurfaceElementGeometry* __restrict geometries,
                                                   const model_core::Transform* __restrict objectTransforms, const int* __restrict objectIds,
-                                                  const int numSurfaceElements, Rand& __restrict rand) {
+                                                  const int numSurfaceElements, Rng& __restrict rng) {
     // global coordinates of first intersection point of ray among all elements in beamline
     OptCollisionPoint best_col = std::nullopt;
 
@@ -533,7 +533,7 @@ OptCollisionWithElement findCollisionWithElements(glm::dvec3 rayPosition, glm::d
 
         rayMatrixMult(transform.in, rayPosition, rayDirection);
 
-        const auto current_col = findCollisionInElementCoords(rayPosition, rayDirection, geometries[elementIndex], rand);
+        const auto current_col = findCollisionInElementCoords(rayPosition, rayDirection, geometries[elementIndex], rng);
         if (current_col) {
             // calculate distance from ray start to intersection point. doing this in element coordinates is totally fine.
             const auto current_dist = glm::length(current_col->hitpoint - rayPosition);

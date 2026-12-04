@@ -14,7 +14,7 @@
 #include <utility>
 
 #include "rayx/Io/Error.h"
-#include "rayx/Tracer/Kernel/Rand.h"
+#include "rayx/Tracer/Kernel/Rng.h"
 #include "rayx/Tracer/Kernel/RecordEvent.h"
 #include "rayx/Tracer/Pipeline/Batch.h"
 #include "rayx/Tracer/Pipeline/Device.h"
@@ -33,12 +33,12 @@ struct GenerateRaysKernel {
         if (gid < n) {
             // the ray path index is unique across all sources and batches, so the rng does not depend on the batch size
             const auto rayPathIndex = startIndexGlobal + gid;
-            [[maybe_unused]] auto rand = Rand(rayPathIndex, numRaysTotal, seed);
+            [[maybe_unused]] auto rng = Rng(rayPathIndex, numRaysTotal, seed);
             // TODO: ray generation is not ported yet; RayGenerator::generate throws before launching this kernel.
             // model_core::Source is a variant, Sources.h must provide a genRay() that visits it.
             // TODO: decide which index genRay gets. ProductSource needs the index within its source to pick its
             // combination, while the rng above needs the index across all sources
-            // const auto ray = source->genRay(startIndexSource + gid, sourceObjectId, rand);
+            // const auto ray = source->genRay(startIndexSource + gid, sourceObjectId, rng);
             // kernel::storeRay(gid, dstRays, ray);
         }
     }
