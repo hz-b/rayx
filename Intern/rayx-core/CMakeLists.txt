@@ -36,9 +36,7 @@ function(alpaka_source)
 endfunction()
 
 # ---- Code Coverage ----
-option(BUILD_WITH_COV "Add Code Coverage to build" TRUE)
-
-if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_BUILD_TYPE STREQUAL "Debug" AND BUILD_WITH_COV)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_BUILD_TYPE STREQUAL "Debug" AND RAYX_ENABLE_COVERAGE)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fprofile-instr-generate -fcoverage-mapping")
     message("Building with llvm-cov support")
 endif()

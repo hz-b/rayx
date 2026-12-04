@@ -23,10 +23,13 @@ option(RAYX_ENABLE_OPENMP "This option enables the search for OPENMP. Project wi
 option(RAYX_REQUIRE_OPENMP "If option 'RAYX_ENABLE_OPENMP' is ON, this option will add the requirement that openmp must be found." OFF)
 option(RAYX_ENABLE_H5 "This option enables the search for HDF5. Project will be compiled without HDF5 if not found." ON)
 option(RAYX_REQUIRE_H5 "If option 'RAYX_ENABLE_H5' is ON, this option will add the requirement that HDF5 must be found." OFF)
-option(RAYX_BUILD_RAYX_CLI "This option builds the RAYX command line interface." ON)
-option(RAYX_BUILD_RAYX_UI "This option builds the RAYX graphical user interface." ON)
-option(RAYX_BUILD_RAYX_TESTS "This option builds the RAYX test suite." ON)
+option(RAYX_BUILD_RAYX_CLI "This option builds the RAYX command line interface." OFF)
+option(RAYX_BUILD_RAYX_UI "This option builds the RAYX graphical user interface." OFF)
+option(RAYX_BUILD_RAYX_TESTS "This option builds the RAYX test suite." OFF)
 option(RAYX_STATIC_LIB "This option builds 'rayx-core' as a static library." OFF)
+# off by default: an instrumented program writes default.profraw into the directory it runs in
+option(RAYX_ENABLE_COVERAGE "This option instruments Clang Debug builds for llvm-cov code coverage." OFF)
+option(RAYX_KERNEL_DEBUG "This option makes nvcc report register and memory use per kernel, and adds line info for profiling device code." OFF)
 # ------------------
 
 
