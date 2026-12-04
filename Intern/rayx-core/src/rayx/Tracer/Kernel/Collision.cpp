@@ -476,7 +476,7 @@ OptCollisionPoint findCollisionInElementCoordsWithoutSlopeError(const glm::dvec3
     } else if (const auto* toroid = std::get_if<model_core::ToroidCurvature>(&curvature)) {
         col = getToroidCollision(rayPosition, rayDirection, *toroid, isTriangul);
     } else {
-        _throw("invalid curvature type!");
+        RAYX_DETAIL_KERNEL_THROW("invalid curvature type!");
         return std::nullopt;
     }
 

@@ -52,7 +52,7 @@ std::vector<Device> fetchDevices(DeviceType fetchMask) {
     // calling into a backend is what loads its driver, so the mask has to gate the call itself
 #define X(TYPE, TAG) \
     if (rayx::containsAnyOf(fetchMask, TYPE)) appendBackendDevices<TAG>(devices, TYPE);
-    RAYX_FOR_EACH_COMPILED_BACKEND(X)
+    RAYX_DETAIL_FOR_EACH_COMPILED_BACKEND(X)
 #undef X
 
     return devices;
@@ -138,7 +138,7 @@ DeviceType DeviceConfig::compiledDeviceTypes() {
     auto types = DeviceType::None;
 
 #define X(TYPE, TAG) types = types | TYPE;
-    RAYX_FOR_EACH_COMPILED_BACKEND(X)
+    RAYX_DETAIL_FOR_EACH_COMPILED_BACKEND(X)
 #undef X
 
     return types;

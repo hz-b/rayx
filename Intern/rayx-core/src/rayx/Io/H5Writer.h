@@ -8,12 +8,12 @@
  *  - `rayx/num_events`: the number of events.
  *  - `rayx/object_names`: the names of the beamline's objects, indexed by object id.
  *
- *  Only available when rayx is built with HDF5, i.e. when `NO_H5` is not defined.
+ *  Only available when rayx is built with HDF5, i.e. when `RAYX_H5_ENABLED` is defined.
  */
 
 #pragma once
 
-#ifndef NO_H5
+#ifdef RAYX_H5_ENABLED
 
 #include <filesystem>
 #include <string>

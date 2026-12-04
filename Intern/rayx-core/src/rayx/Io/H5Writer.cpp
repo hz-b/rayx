@@ -1,4 +1,4 @@
-#ifndef NO_H5
+#ifdef RAYX_H5_ENABLED
 
 #include "rayx/Io/H5Writer.h"
 

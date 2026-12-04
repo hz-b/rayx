@@ -182,7 +182,7 @@ void RZPLineDensity(const glm::dvec3& __restrict position, const glm::dvec3& __r
             ym = -((FX * X * (Z - rosag * c_beta)) / (Z + risag * c_alpha)) + FZ * (-Z + rosag * c_beta) + FY * (-Y + rosag * s_beta);
         }
     } else {
-        _throw("unsupported ImageType!");
+        RAYX_DETAIL_KERNEL_THROW("unsupported ImageType!");
     }
 
     double ris = glm::sqrt(zi * zi + xi * xi + yi * yi);

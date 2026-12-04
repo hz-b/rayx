@@ -22,7 +22,7 @@ std::shared_ptr<ITracerImpl> createTracerImpl(const Device& device) {
 #define X(TYPE, TAG) \
     case TYPE:       \
         return std::make_shared<rayx::detail::TracerImpl<TAG>>(device.platformIndex);
-        RAYX_FOR_EACH_COMPILED_BACKEND(X)
+        RAYX_DETAIL_FOR_EACH_COMPILED_BACKEND(X)
 #undef X
         // a DeviceConfig never lists a device of a backend this build does not have, so reaching
         // this means the config and the backend table disagree

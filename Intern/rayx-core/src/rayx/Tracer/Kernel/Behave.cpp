@@ -266,7 +266,7 @@ void behave(Ray& __restrict ray, const CollisionPoint& __restrict col, const mod
     } else if (const auto* aperture = std::get_if<model_core::ApertureBehavior>(&behavior)) {
         behaveAperture(ray, *aperture);
     } else {
-        _throw("invalid behavior type!");
+        RAYX_DETAIL_KERNEL_THROW("invalid behavior type!");
     }
 }
 

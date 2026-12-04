@@ -61,7 +61,7 @@ bool inArea(const model_core::Area& __restrict area, const double x, const doubl
         return rd2 <= 1.0;
     }
 
-    _throw("invalid area type in inArea!");
+    RAYX_DETAIL_KERNEL_THROW("invalid area type in inArea!");
     return false;
 }
 
@@ -109,7 +109,7 @@ glm::dmat4 keyAreaPoints(const model_core::Area& __restrict area) {
         );
     }
 
-    _throw("invalid area type in keyAreaPoints!");
+    RAYX_DETAIL_KERNEL_THROW("invalid area type in keyAreaPoints!");
     return glm::dmat4(0.0);
 }
 
@@ -132,7 +132,7 @@ void assertAreaSubset(const model_core::Area& __restrict a1, const model_core::A
     for (int i = 0; i < 4; i++) {
         const double x = keypoints[i][0];
         const double z = keypoints[i][2];
-        _assert(inArea(a2, x, z), "assertAreaSubset failed!");
+        RAYX_DETAIL_KERNEL_ASSERT(inArea(a2, x, z), "assertAreaSubset failed!");
     }
 }
 

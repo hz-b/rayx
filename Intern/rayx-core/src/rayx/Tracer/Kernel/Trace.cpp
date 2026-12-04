@@ -10,13 +10,13 @@
 
 namespace rayx::detail::kernel {
 
-#define assertObjectIdInBounds(object_id, numObjects) \
-    _debug_assert(0 <= object_id && object_id < numObjects, "error: ray object id '%d' is out of bounds [0, %d)", object_id, numObjects);
+#define RAYX_DETAIL_ASSERT_OBJECT_ID_IN_BOUNDS(object_id, numObjects) \
+    RAYX_DETAIL_KERNEL_DEBUG_ASSERT(0 <= object_id && object_id < numObjects, "error: ray object id '%d' is out of bounds [0, %d)", object_id, numObjects);
 
 ALPAKA_FN_ACC
 void traceSequential(const int gid, const TraceKernelConstState& __restrict constState, TraceKernelMutableState& __restrict mutableState) {
     auto ray = loadRay(gid, constState.rays);
-    assertObjectIdInBounds(ray.object_id, constState.numObjects);
+    RAYX_DETAIL_ASSERT_OBJECT_ID_IN_BOUNDS(ray.object_id, constState.numObjects);
     // TODO: do we want to increment here? its a design question. in case one traces one beamline and uses events to trace another beamline, the
     // ray_path_id does not overlap, because it was incremented
     ++ray.path_event_id;
@@ -50,7 +50,7 @@ void traceSequential(const int gid, const TraceKernelConstState& __restrict cons
 
         behave(ray, *col, constState.surfaceElementBehaviors[elementIndex], constState.materials);
 
-        assertObjectIdInBounds(ray.object_id, constState.numObjects);
+        RAYX_DETAIL_ASSERT_OBJECT_ID_IN_BOUNDS(ray.object_id, constState.numObjects);
         const auto stored = storeRay(getRecordIndex(gid, ray.object_id, constState.outputEventsGridStride), mutableState.eventStoreFlags,
                                      mutableState.events, ray, constState.objectRecordMask, ray.object_id, constState.attrRecordMask);
         ray.path_event_id += stored ? 1 : 0;
@@ -62,7 +62,7 @@ void traceSequential(const int gid, const TraceKernelConstState& __restrict cons
 ALPAKA_FN_ACC
 void traceNonSequential(const int gid, const TraceKernelConstState& __restrict constState, TraceKernelMutableState& __restrict mutableState) {
     auto ray = loadRay(gid, constState.rays);
-    assertObjectIdInBounds(ray.object_id, constState.numObjects);
+    RAYX_DETAIL_ASSERT_OBJECT_ID_IN_BOUNDS(ray.object_id, constState.numObjects);
     // TODO: see above (traceSequential)
     ++ray.path_event_id;
 
@@ -105,7 +105,7 @@ void traceNonSequential(const int gid, const TraceKernelConstState& __restrict c
         }
 
         const auto recordIndex = hitIndex + 1;  // add 1 because one source event has potentially been stored already
-        assertObjectIdInBounds(ray.object_id, constState.numObjects);
+        RAYX_DETAIL_ASSERT_OBJECT_ID_IN_BOUNDS(ray.object_id, constState.numObjects);
         const auto stored = storeRay(getRecordIndex(gid, recordIndex, constState.outputEventsGridStride), mutableState.eventStoreFlags,
                                      mutableState.events, ray, constState.objectRecordMask, ray.object_id, constState.attrRecordMask);
         ray.path_event_id += stored ? 1 : 0;

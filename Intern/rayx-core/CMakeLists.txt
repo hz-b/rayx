@@ -86,7 +86,6 @@ if(OpenMP_CXX_FOUND)
     target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:${OpenMP_CUDA_FLAGS}>)
 else()
     message(STATUS "OpenMP not found")
-    target_compile_definitions(${PROJECT_NAME} PUBLIC NO_OMP)
 endif()
 
 # -------------------
@@ -145,58 +144,36 @@ endif()
 
 # ------------------
 
-# ---- Disable H5 ----
+# ---- H5 ----
 
 if(RAYX_H5_ENABLED)
     target_link_libraries(${PROJECT_NAME} PUBLIC ${RAYX_HDF5_LIBRARIES})
     target_include_directories(${PROJECT_NAME} SYSTEM PUBLIC ${RAYX_HDF5_INCLUDE_DIRS})
     target_compile_definitions(${PROJECT_NAME} PUBLIC ${RAYX_HDF5_DEFINITIONS})
-else()
-    target_compile_definitions(${PROJECT_NAME} PUBLIC NO_H5)
+    # public: tells users whether the h5 writer (rayx/Io/H5Writer.h) exists
+    target_compile_definitions(${PROJECT_NAME} PUBLIC RAYX_H5_ENABLED)
 endif()
 
 # -------------
 
 # ---- Defines ----
-if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    set(COMPILE_PLATFORM RAYX_PLATFORM_GCC)
-elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
-    set(COMPILE_PLATFORM RAYX_PLATFORM_MSVC)
-elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-    set(COMPILE_PLATFORM RAYX_PLATFORM_CLANG)
-else()
-    message(STATUS "Use undefined compiler: ${CMAKE_CXX_COMPILER_ID}")
-    set(COMPILE_PLATFORM RAYX_PLATFORM_UNKNOWN)
-endif()
-
+# RAYX_DETAIL_* are for building rayx only and stay private; the public ones are part of the api.
 target_compile_definitions(${PROJECT_NAME}
-    PRIVATE RAYX_BUILD_DLL
-    RAYX_INSTALL_PREFIX="${CMAKE_INSTALL_PREFIX}"
-    RAYX_PACKAGE_INSTALL_DIR="${CPACK_PACKAGE_INSTALL_DIRECTORY}"
-    RAYX_DATA_DIR="${INSTALL_DATA_DIR}"
-    RAYX_FONTS_DIR="${INSTALL_FONTS_DIR}"
-    PUBLIC ${COMPILE_PLATFORM}
-    RAYX_PROJECT_DIR="${CMAKE_SOURCE_DIR}"
-    $<$<CONFIG:Debug>:RAYX_DEBUG_MODE>
-    $<$<CONFIG:RelWithDebInfo>:RAYX_DEBUG_MODE>
+    PRIVATE RAYX_DETAIL_BUILD_DLL
+    PRIVATE RAYX_DETAIL_DATA_DIR="${INSTALL_DATA_DIR}"
+    PRIVATE RAYX_DETAIL_FONTS_DIR="${INSTALL_FONTS_DIR}"
+    PRIVATE $<$<CONFIG:Debug>:RAYX_DETAIL_DEBUG_MODE>
+    PRIVATE $<$<CONFIG:RelWithDebInfo>:RAYX_DETAIL_DEBUG_MODE>
     PUBLIC GLM_ENABLE_EXPERIMENTAL
     # glm::tvec/tmat over a complex scalar are only default constructible without the swizzle unions
     PUBLIC GLM_FORCE_XYZW_ONLY
 )
 
-# Inform about the cuda and hip config of alpaka
-if(alpaka_ACC_GPU_CUDA_ENABLE OR alpaka_ACC_GPU_HIP_ENABLE)
-    if(alpaka_ACC_GPU_CUDA_ENABLE)
-        target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})
-        target_compile_definitions(${PROJECT_NAME} PUBLIC RAYX_CUDA_ENABLED)
-    endif()
-    if(alpaka_ACC_GPU_HIP_ENABLE)
-        target_compile_definitions(${PROJECT_NAME} PUBLIC RAYX_HIP_ENABLED)
-    endif()
-else()
-    target_compile_definitions(${PROJECT_NAME} PUBLIC RAYX_NO_GPU_TRACER)
+# public: tell users which backends this build of rayx was compiled with
+if(alpaka_ACC_GPU_CUDA_ENABLE)
+    target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})
+    target_compile_definitions(${PROJECT_NAME} PUBLIC RAYX_CUDA_ENABLED)
 endif()
-# Same for OpenMP
 if(alpaka_ACC_CPU_B_OMP2_T_SEQ_ENABLE)
     target_compile_definitions(${PROJECT_NAME} PUBLIC RAYX_OPENMP_ENABLED)
 endif()

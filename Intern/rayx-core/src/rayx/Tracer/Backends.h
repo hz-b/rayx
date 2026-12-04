@@ -9,18 +9,18 @@
 // unavailable, so the two cpu backends never coexist (see Extern/CMakeLists.txt).
 
 #if defined(RAYX_OPENMP_ENABLED)
-#define RAYX_BACKEND_CPU(X) X(rayx::DeviceType::CpuParallel, alpaka::TagCpuOmp2Blocks)
+#define RAYX_DETAIL_BACKEND_CPU(X) X(rayx::DeviceType::CpuParallel, alpaka::TagCpuOmp2Blocks)
 #else
-#define RAYX_BACKEND_CPU(X) X(rayx::DeviceType::CpuSerial, alpaka::TagCpuSerial)
+#define RAYX_DETAIL_BACKEND_CPU(X) X(rayx::DeviceType::CpuSerial, alpaka::TagCpuSerial)
 #endif
 
 #if defined(RAYX_CUDA_ENABLED)
-#define RAYX_BACKEND_CUDA(X) X(rayx::DeviceType::Cuda, alpaka::TagGpuCudaRt)
+#define RAYX_DETAIL_BACKEND_CUDA(X) X(rayx::DeviceType::Cuda, alpaka::TagGpuCudaRt)
 #else
-#define RAYX_BACKEND_CUDA(X)
+#define RAYX_DETAIL_BACKEND_CUDA(X)
 #endif
 
 // X(deviceType, alpakaTag), ordered as in DeviceType
-#define RAYX_FOR_EACH_COMPILED_BACKEND(X) \
-    RAYX_BACKEND_CPU(X)                   \
-    RAYX_BACKEND_CUDA(X)
+#define RAYX_DETAIL_FOR_EACH_COMPILED_BACKEND(X) \
+    RAYX_DETAIL_BACKEND_CPU(X)                   \
+    RAYX_DETAIL_BACKEND_CUDA(X)

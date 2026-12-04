@@ -21,8 +21,8 @@ ALPAKA_FN_ACC inline bool isRayTerminated(const EventType eventType) {
 }
 
 ALPAKA_FN_ACC inline void terminateRay(EventType& __restrict dstEventType, const EventType srcEventType) {
-    _debug_warn(!isRayTerminated(dstEventType), "ray about to be terminated, but ray is already terminated!");
-    _debug_assert(isRayTerminated(srcEventType), "ray about to be terminated, but provided event type (%d) is not a valid termination event type!",
+    RAYX_DETAIL_KERNEL_DEBUG_WARN(!isRayTerminated(dstEventType), "ray about to be terminated, but ray is already terminated!");
+    RAYX_DETAIL_KERNEL_DEBUG_ASSERT(isRayTerminated(srcEventType), "ray about to be terminated, but provided event type (%d) is not a valid termination event type!",
                   static_cast<int>(srcEventType));
     dstEventType = srcEventType;
 }
