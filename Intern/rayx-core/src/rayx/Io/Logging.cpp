@@ -1,6 +1,7 @@
 #include "rayx/Io/Logging.h"
 
 #include <atomic>
+#include <cstdio>
 #include <iostream>
 #include <mutex>
 
@@ -43,6 +44,13 @@ const char* label(detail::LogLevel level) {
     return "?";
 }
 
+/// tells stderr once per process that the log destination failed. stderr rather than std::cerr, which may be that very destination
+void reportLogFailure() noexcept {
+    static std::atomic<bool> reported{false};
+    if (reported.exchange(true)) return;
+    std::fputs("rayx: writing to the log stream failed, later messages may be lost\n", stderr);
+}
+
 }  // namespace
 
 void setLogStream(std::ostream* stream) {
@@ -60,9 +68,18 @@ bool logWarningsEnabled() { return warningsFlag().load(std::memory_order_relaxed
 
 namespace detail {
 
-void emitLogMessage(LogLevel level, const std::string& message) {
-    const auto lock = std::lock_guard(logMutex());
-    if (auto* out = logStream()) *out << "[" << label(level) << "] " << message << "\n";
+void emitLogMessage(LogLevel level, std::string_view message) noexcept {
+    try {
+        const auto lock = std::lock_guard(logMutex());
+        auto* out       = logStream();
+        if (!out) return;
+        *out << "[" << label(level) << "] " << message << "\n";
+        // a failed stream ignores every later write without a word, so this is worth reporting too.
+        // its state belongs to the application, so it is left as it is.
+        if (out->fail()) reportLogFailure();
+    } catch (...) {
+        reportLogFailure();
+    }
 }
 
 }  // namespace detail

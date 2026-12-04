@@ -12,7 +12,7 @@
 
 #include <ostream>
 #include <sstream>
-#include <string>
+#include <string_view>
 
 #include "rayx/BuildConfig.h"
 
@@ -82,8 +82,11 @@ bool RAYX_API logWarningsEnabled();
  *  the arguments are evaluated, so an expensive message costs one relaxed atomic load. No guard of
  *  your own needed, not even for RAYX_VERB << serialize(beamline).
  *
- *  The macro is a statement that behaves like a function call anywhere: it writes at most once, and
- *  it cannot swallow an else -- `if (x) RAYX_VERB << "a"; else b();` still binds b() to `if (x)`.
+ *  The macro is a statement that behaves like a function call anywhere, which is why it is a one-shot
+ *  loop and not an if. A bare if would swallow an else that follows it: `if (x) RAYX_VERB << "a";
+ *  else b();` would bind b() to the macro's if. An if with an else of its own, `if (!on) {} else`,
+ *  binds correctly but makes gcc and clang warn -Wdangling-else at every `if (c) RAYX_VERB << ...;`.
+ *  The loop does neither.
  */
 #define RAYX_VERB \
     for (bool rayxLogOnce = ::rayx::logVerboseEnabled(); rayxLogOnce; rayxLogOnce = false) ::rayx::detail::verbose()
@@ -120,8 +123,14 @@ enum class LogLevel {
     Warning,  ///< the user would want to know; written unless setLogWarningsEnabled(false)
 };
 
-/// writes one whole line to the current destination, or drops it if there is none
-void RAYX_API emitLogMessage(LogLevel level, const std::string& message);
+/**
+ *  Writes one whole line to the current destination, or drops it if there is none.
+ *
+ *  Never throws, so that a message can be written from a destructor. When writing fails -- the
+ *  destination throws, or ends up in a failed state that would swallow every later message -- a
+ *  single notice goes to stderr, once per process, and the message is lost.
+ */
+void RAYX_API emitLogMessage(LogLevel level, std::string_view message) noexcept;
 
 /**
  *  One message under construction. It writes itself when the temporary dies at the end of the
@@ -135,12 +144,8 @@ class LogMsg {
     LogMsg(const LogMsg&)            = delete;
     LogMsg& operator=(const LogMsg&) = delete;
 
-    ~LogMsg() {
-        try {
-            emitLogMessage(m_level, m_stream.str());
-        } catch (...) {  // a destructor that reports must never take the process with it
-        }
-    }
+    // view() hands out the buffer without copying, so nothing here can throw before emitLogMessage
+    ~LogMsg() { emitLogMessage(m_level, m_stream.view()); }
 
     template <typename T>
     LogMsg& operator<<(const T& value) {
