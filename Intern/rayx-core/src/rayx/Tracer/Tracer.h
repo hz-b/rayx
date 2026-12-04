@@ -26,7 +26,7 @@ struct TraceParams {
     std::optional<int> maxBatchSize;
 };
 
-class Tracer {
+class RAYX_API Tracer {
   public:
     /// traces on the device that `deviceConfig` selected; by default on the best available one
     explicit Tracer(const DeviceConfig& deviceConfig = DeviceConfig());
