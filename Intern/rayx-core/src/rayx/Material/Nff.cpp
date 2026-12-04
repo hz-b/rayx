@@ -24,7 +24,7 @@ namespace {
 /// f1 reads -9999 where the table has no value, which is everything below 29 eV. see readme.txt
 constexpr double NffNoValue = -9000.0;
 
-std::filesystem::path nffDirectory() { return ResourceHandler::getInstance().getResourcePath(std::filesystem::path("Data") / "nff_new"); }
+std::filesystem::path nffDirectory() { return ResourceHandler::getInstance().getResourcePath(std::filesystem::path("Data") / "nff"); }
 
 std::string toLower(std::string_view text) {
     auto lower = std::string(text);
