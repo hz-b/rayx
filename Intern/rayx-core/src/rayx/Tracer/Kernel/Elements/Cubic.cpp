@@ -1,4 +1,4 @@
-#include "rayx/Tracer/Kernel/Cubic.h"
+#include "rayx/Tracer/Kernel/Elements/Cubic.h"
 
 namespace rayx::detail::kernel {
 

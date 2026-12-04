@@ -1,4 +1,4 @@
-#include "rayx/Tracer/Kernel/AreaFns.h"
+#include "rayx/Tracer/Kernel/Elements/AreaFns.h"
 
 #include <variant>
 

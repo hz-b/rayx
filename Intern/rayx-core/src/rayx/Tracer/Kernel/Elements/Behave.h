@@ -17,7 +17,7 @@
 
 #include <alpaka/core/Common.hpp>
 
-#include "rayx/Tracer/Kernel/Collision.h"
+#include "rayx/Tracer/Kernel/Elements/Collision.h"
 #include "rayx/Tracer/Kernel/Ray.h"
 #include "rayx/Tracer/model_core.h"
 

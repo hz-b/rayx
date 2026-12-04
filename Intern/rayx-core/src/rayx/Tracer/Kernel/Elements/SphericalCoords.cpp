@@ -1,4 +1,4 @@
-#include "rayx/Tracer/Kernel/SphericalCoords.h"
+#include "rayx/Tracer/Kernel/Elements/SphericalCoords.h"
 
 namespace rayx::detail::kernel {
 

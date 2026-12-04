@@ -7,7 +7,7 @@
 
 #include <alpaka/core/Common.hpp>
 
-#include "rayx/Tracer/Kernel/InvocationState.h"
+#include "rayx/Tracer/Kernel/Elements/InvocationState.h"
 
 namespace rayx::detail::kernel {
 

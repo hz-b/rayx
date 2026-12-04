@@ -1,7 +1,7 @@
-#include "rayx/Tracer/Kernel/Trace.h"
+#include "rayx/Tracer/Kernel/Elements/Trace.h"
 
-#include "rayx/Tracer/Kernel/Behave.h"
-#include "rayx/Tracer/Kernel/Collision.h"
+#include "rayx/Tracer/Kernel/Elements/Behave.h"
+#include "rayx/Tracer/Kernel/Elements/Collision.h"
 #include "rayx/Tracer/Kernel/ElectricField.h"
 #include "rayx/Tracer/Kernel/EventType.h"
 #include "rayx/Tracer/Kernel/RecordEvent.h"

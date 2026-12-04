@@ -1,4 +1,4 @@
-#include "rayx/Tracer/Kernel/RefractiveIndex.h"
+#include "rayx/Tracer/Kernel/Elements/RefractiveIndex.h"
 
 namespace rayx::detail {
 

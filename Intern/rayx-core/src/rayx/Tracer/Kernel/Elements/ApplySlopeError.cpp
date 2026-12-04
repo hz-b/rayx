@@ -1,4 +1,4 @@
-#include "rayx/Tracer/Kernel/ApplySlopeError.h"
+#include "rayx/Tracer/Kernel/Elements/ApplySlopeError.h"
 
 #include <cmath>
 

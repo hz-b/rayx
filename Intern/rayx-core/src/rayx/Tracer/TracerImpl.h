@@ -12,9 +12,9 @@
 #include "rayx/Tracer/ITracerImpl.h"
 #include "rayx/Io/Logging.h"
 #include "rayx/Tracer/model_ir_to_core.h"
-#include "rayx/Tracer/Kernel/InvocationState.h"
+#include "rayx/Tracer/Kernel/Elements/InvocationState.h"
 #include "rayx/Tracer/Kernel/RecordEvent.h"
-#include "rayx/Tracer/Kernel/Trace.h"
+#include "rayx/Tracer/Kernel/Elements/Trace.h"
 
 namespace rayx::detail {
 

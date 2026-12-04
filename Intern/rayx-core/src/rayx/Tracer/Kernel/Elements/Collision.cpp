@@ -1,12 +1,12 @@
-#include "rayx/Tracer/Kernel/Collision.h"
+#include "rayx/Tracer/Kernel/Elements/Collision.h"
 
 #include <cmath>
 #include <limits>
 #include <variant>
 
-#include "rayx/Tracer/Kernel/ApplySlopeError.h"
-#include "rayx/Tracer/Kernel/AreaFns.h"
-#include "rayx/Tracer/Kernel/Cubic.h"
+#include "rayx/Tracer/Kernel/Elements/ApplySlopeError.h"
+#include "rayx/Tracer/Kernel/Elements/AreaFns.h"
+#include "rayx/Tracer/Kernel/Elements/Cubic.h"
 #include "rayx/Tracer/Kernel/Throw.h"
 #include "rayx/Tracer/Kernel/Utils.h"
 

@@ -1,6 +1,6 @@
-#include "rayx/Tracer/Kernel/LineDensity.h"
+#include "rayx/Tracer/Kernel/Elements/LineDensity.h"
 
-#include "rayx/Tracer/Kernel/ImageType.h"
+#include "rayx/Tracer/Kernel/Elements/ImageType.h"
 #include "rayx/Tracer/Kernel/Throw.h"
 
 namespace rayx::detail::kernel {

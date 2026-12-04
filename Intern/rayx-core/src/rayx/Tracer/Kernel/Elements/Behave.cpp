@@ -1,21 +1,21 @@
-#include "rayx/Tracer/Kernel/Behave.h"
+#include "rayx/Tracer/Kernel/Elements/Behave.h"
 
 #include <cmath>
 #include <type_traits>
 #include <variant>
 
-#include "rayx/Tracer/Kernel/AreaFns.h"
-#include "rayx/Tracer/Kernel/Crystal.h"
-#include "rayx/Tracer/Kernel/Diffraction.h"
-#include "rayx/Tracer/Kernel/Efficiency.h"
+#include "rayx/Tracer/Kernel/Elements/AreaFns.h"
+#include "rayx/Tracer/Kernel/Elements/Crystal.h"
+#include "rayx/Tracer/Kernel/Elements/Diffraction.h"
+#include "rayx/Tracer/Kernel/Elements/Efficiency.h"
 #include "rayx/Tracer/Kernel/EventType.h"
-#include "rayx/Tracer/Kernel/LineDensity.h"
+#include "rayx/Tracer/Kernel/Elements/LineDensity.h"
 #include "rayx/Tracer/Kernel/Rand.h"
-#include "rayx/Tracer/Kernel/Refrac.h"
-#include "rayx/Tracer/Kernel/RefractiveIndex.h"
-#include "rayx/Tracer/Kernel/SphericalCoords.h"
+#include "rayx/Tracer/Kernel/Elements/Refrac.h"
+#include "rayx/Tracer/Kernel/Elements/RefractiveIndex.h"
+#include "rayx/Tracer/Kernel/Elements/SphericalCoords.h"
 #include "rayx/Tracer/Kernel/Throw.h"
-#include "rayx/Tracer/Kernel/Transmission.h"
+#include "rayx/Tracer/Kernel/Elements/Transmission.h"
 #include "rayx/Tracer/Kernel/Utils.h"
 
 namespace rayx::detail::kernel {

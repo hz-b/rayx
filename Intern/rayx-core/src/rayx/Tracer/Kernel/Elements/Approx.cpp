@@ -1,4 +1,4 @@
-#include "rayx/Tracer/Kernel/Approx.h"
+#include "rayx/Tracer/Kernel/Elements/Approx.h"
 
 namespace rayx::detail::kernel {
 

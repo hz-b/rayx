@@ -9,7 +9,7 @@
 
 #include "rayx/Tracer/Kernel/Complex.h"
 #include "rayx/Tracer/Kernel/Constants.h"
-#include "rayx/Tracer/Kernel/Efficiency.h"
+#include "rayx/Tracer/Kernel/Elements/Efficiency.h"
 
 namespace rayx::detail::kernel {
 
