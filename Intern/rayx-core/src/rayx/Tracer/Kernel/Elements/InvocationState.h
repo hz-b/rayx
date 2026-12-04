@@ -5,7 +5,7 @@
  *  model_core splits an element into its geometry, its behavior and its transform, held in separate
  *  buffers, so this state carries the three arrays side by side.
  *
- *  The field order matters: TracerImpl.h initialises these with designated initializers, which have
+ *  The field order matters: Pipeline/BatchTracer.h initialises these with designated initializers, which have
  *  to appear in declaration order.
  */
 
@@ -50,7 +50,7 @@ struct TraceKernelConstState {
     /**
      *  distance between two consecutive event slots of the same ray.
      *
-     *  The event buffer is `outputEventsGridStride * maxEvents` long (Tracer/TracerImpl.h) and strided
+     *  The event buffer is `outputEventsGridStride * maxEvents` long (Tracer/Pipeline/Batch.h) and strided
      *  so that the k-th event of every ray is contiguous across rays, which keeps the stores coalesced.
      *  The batch's ray count rounded up to EVENT_ROW_ALIGNMENT, so that every row starts aligned; the
      *  slots past the last ray stay empty. See getRecordIndex in Kernel/RecordEvent.h.
