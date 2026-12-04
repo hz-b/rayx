@@ -51,7 +51,7 @@ std::vector<Device> fetchDevices(DeviceType fetchMask) {
 
     // calling into a backend is what loads its driver, so the mask has to gate the call itself
 #define X(TYPE, TAG) \
-    if (rayx::contains(fetchMask, TYPE)) appendBackendDevices<TAG>(devices, TYPE);
+    if (rayx::containsAnyOf(fetchMask, TYPE)) appendBackendDevices<TAG>(devices, TYPE);
     RAYX_FOR_EACH_COMPILED_BACKEND(X)
 #undef X
 
@@ -84,12 +84,12 @@ bool isBetterDevice(const Device& a, const Device& b) {
 // Reports whole groups rather than single backends, because the absence of a single backend is
 // expected: of the two cpu backends, only one is ever part of a build.
 void warnAboutMissingGroup(DeviceType group, const char* label, const std::vector<Device>& devices, DeviceType fetchMask) {
-    if (!rayx::contains(fetchMask, group)) return;
+    if (!rayx::containsAnyOf(fetchMask, group)) return;
 
-    const auto found = std::ranges::any_of(devices, [group](const Device& device) { return rayx::contains(group, device.type); });
+    const auto found = std::ranges::any_of(devices, [group](const Device& device) { return rayx::containsAnyOf(group, device.type); });
     if (found) return;
 
-    if (rayx::contains(rayx::DeviceConfig::compiledDeviceTypes(), group))
+    if (rayx::containsAnyOf(rayx::DeviceConfig::compiledDeviceTypes(), group))
         RAYX_WARN << "no " << label << " device was found on this machine";
     else
         RAYX_WARN << "this build has no " << label << " support";
@@ -117,7 +117,7 @@ std::ostream& operator<<(std::ostream& os, DeviceType mask) {
     auto first = true;
 
     const auto write = [&](DeviceType type, const char* name) {
-        if (!contains(mask, type)) return;
+        if (!containsAnyOf(mask, type)) return;
         os << (first ? "" : " | ") << name;
         first = false;
     };
@@ -167,7 +167,7 @@ DeviceConfig& DeviceConfig::selectBestDevice(DeviceType mask) {
     auto bestIndex = m_devices.size();  // size() means 'nothing found yet'
 
     for (size_t i = 0; i < m_devices.size(); ++i) {
-        if (!contains(mask, m_devices[i].type)) continue;
+        if (!containsAnyOf(mask, m_devices[i].type)) continue;
         if (bestIndex == m_devices.size() || isBetterDevice(m_devices[i], m_devices[bestIndex])) bestIndex = i;
     }
 

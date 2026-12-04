@@ -110,12 +110,12 @@ inline constexpr RayAttrMask& operator|=(RayAttrMask& lhs, const RayAttrMask rhs
 inline constexpr RayAttrMask& operator&=(RayAttrMask& lhs, const RayAttrMask rhs) { return lhs = lhs & rhs; }
 inline constexpr RayAttrMask& operator^=(RayAttrMask& lhs, const RayAttrMask rhs) { return lhs = lhs ^ rhs; }
 
-/// whether `haystack` holds at least one attribute of `needle`
-inline constexpr bool containsAnyOf(const RayAttrMask haystack, const RayAttrMask needle) { return !!(haystack & needle); }
+/// whether `haystack` holds at least one attribute of `needles`
+inline constexpr bool containsAnyOf(const RayAttrMask haystack, const RayAttrMask needles) { return !!(haystack & needles); }
 
-/// whether `haystack` holds every attribute of `needle`. same as containsAnyOf for a single attribute, but not for a
+/// whether `haystack` holds every attribute of `needles`. same as containsAnyOf for a single attribute, but not for a
 /// combined mask like RayAttrMask::Position
-inline constexpr bool containsAllOf(const RayAttrMask haystack, const RayAttrMask needle) { return (haystack & needle) == needle; }
+inline constexpr bool containsAllOf(const RayAttrMask haystack, const RayAttrMask needles) { return (haystack & needles) == needles; }
 
 inline constexpr RayAttrMask toMask(const RayAttr attr) {
     return static_cast<RayAttrMask>(1u << static_cast<std::underlying_type_t<RayAttrMask>>(attr));

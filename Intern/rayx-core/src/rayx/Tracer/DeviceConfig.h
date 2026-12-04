@@ -39,8 +39,12 @@ constexpr DeviceType operator|(DeviceType a, DeviceType b) { return static_cast<
 constexpr DeviceType operator&(DeviceType a, DeviceType b) { return static_cast<DeviceType>(static_cast<uint32_t>(a) & static_cast<uint32_t>(b)); }
 constexpr DeviceType operator~(DeviceType a) { return static_cast<DeviceType>(~static_cast<uint32_t>(a) & static_cast<uint32_t>(DeviceType::All)); }
 
-/// true, if `mask` contains at least one of the backends in `types`
-constexpr bool contains(DeviceType mask, DeviceType types) { return (mask & types) != DeviceType::None; }
+/// whether `haystack` holds at least one of the backends in `needles`
+constexpr bool containsAnyOf(DeviceType haystack, DeviceType needles) { return (haystack & needles) != DeviceType::None; }
+
+/// whether `haystack` holds every backend in `needles`. same as containsAnyOf for a single backend, but not for a group
+/// like DeviceType::Cpu
+constexpr bool containsAllOf(DeviceType haystack, DeviceType needles) { return (haystack & needles) == needles; }
 
 /// the backends in `mask`, e.g. "CpuParallel | Cuda"
 RAYX_API std::ostream& operator<<(std::ostream& os, DeviceType mask);
