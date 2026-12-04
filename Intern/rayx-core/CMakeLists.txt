@@ -43,13 +43,6 @@ endif()
 
 # -----------------------
 
-# ---- Add tests ----
-if(RAYX_BUILD_RAYX_TESTS)
-    add_subdirectory(tests)
-endif()
-
-# -------------------
-
 # ---- Project ----
 project(rayx-core VERSION ${RAYX_VERSION})
 file(GLOB_RECURSE SOURCE ${PROJECT_SOURCE_DIR}/src/*.cpp)
@@ -57,9 +50,6 @@ file(GLOB_RECURSE SOURCE ${PROJECT_SOURCE_DIR}/src/*.cpp)
 # boundary the kernel lives behind, and the only place alpaka::Complex and the device-side variant
 # dispatch may appear. Note one nvcc TU instantiates the tracer for every compiled backend, so code
 # in here must be device safe even for the OpenMP backend.
-#
-# These globbed src/Shader and src/Tracer until the rewrite moved to src/rayx; neither path exists
-# any more, so the list was empty and nothing went through nvcc at all.
 file(GLOB_RECURSE ALPAKA_SOURCE
     ${PROJECT_SOURCE_DIR}/src/rayx/Tracer/*.cpp
 )
@@ -88,6 +78,16 @@ endif()
 
 # -------------------
 
+# ---- Device code ----
+# The kernel reads std::variant and std::optional in device code: variants through std::holds_alternative and
+# std::get_if, optionals through operator bool and operator*. Those are constexpr but host only, so nvcc rejects them
+# without this flag. Never use std::visit, std::get or optional::value() in device code: each pulls in a throw helper
+# that is not constexpr, which the flag does not cover. alpaka 3.0 adds the flag itself, so this becomes redundant
+# after that upgrade.
+target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>)
+
+# ---------------------
+
 # ---- Warnings ----
 if(MSVC)
     message(STATUS "MSVC")
@@ -113,18 +113,6 @@ else()
 
     target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fvisibility=hidden>)
     target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler="-fvisibility=hidden">)
-
-    # TODO: reading std::variant and std::optional in device code needs --expt-relaxed-constexpr.
-    # The kernel dispatches on model_core's variants through std::holds_alternative and
-    # std::get_if, and on optionals through operator bool and operator*. All of those are
-    # constexpr but host-only, so nvcc rejects them without this flag. Never std::visit, never
-    # std::get and never optional::value() -- each of those pulls in a throw helper that is not
-    # constexpr, so the flag does not cover them. Add:
-    #     target_compile_options(${PROJECT_NAME} PRIVATE
-    #         $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>)
-    # once the tracing kernel actually dispatches on a variant. alpaka 3.0 force-adds the flag
-    # itself (cmake/alpakaCuda.cmake), so this becomes redundant after that upgrade.
-    # See other/complex-and-variant.md.
 
     if(RAYX_KERNEL_DEBUG)
         # print cuda device function properties
@@ -177,6 +165,14 @@ if(alpaka_ACC_CPU_B_OMP2_T_SEQ_ENABLE)
 endif()
 
 # -----------------
+
+# ---- Tests ----
+# tests/ is added once it has a CMakeLists.txt.
+if(RAYX_BUILD_RAYX_TESTS AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/CMakeLists.txt)
+    add_subdirectory(tests)
+endif()
+
+# ---------------
 
 # ---- Dependencies ----
 target_include_directories(${PROJECT_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/src)
