@@ -33,13 +33,26 @@ void RAYX_API setLogStream(std::ostream* stream);
  *  Turns on rayx's verbose diagnostics, which are off by default.
  *
  *  Verbose messages describe what rayx is doing internally. They are chatty, their wording is not
- *  stable, and they are meant for a rayx developer diagnosing a problem with you. Warnings are
- *  always on and are the ones worth reacting to.
+ *  stable, and they are meant for a rayx developer diagnosing a problem with you. Warnings are the
+ *  ones worth reacting to, see setWarnings.
  */
 void RAYX_API setVerbose(bool enabled);
 
 /// whether verbose diagnostics are currently on
 bool RAYX_API verboseEnabled();
+
+/**
+ *  Turns rayx's warnings off, or back on; they are on by default.
+ *
+ *  A warning means rayx produced a usable result but you would likely want to change your input or
+ *  expectations because of it, so turning them off hides exactly that. Do it when you surface the
+ *  same information another way, or when a batch run repeats a warning you already know about.
+ *  Independent of setVerbose.
+ */
+void RAYX_API setWarnings(bool enabled);
+
+/// whether warnings are currently on
+bool RAYX_API warningsEnabled();
 
 }  // namespace rayx
 
@@ -57,7 +70,7 @@ namespace rayx::detail {
  */
 enum class LogLevel {
     Verbose,  ///< diagnosis, for us; off unless the application called setVerbose(true)
-    Warning,  ///< the user would want to know; always on
+    Warning,  ///< the user would want to know; on unless the application called setWarnings(false)
 };
 
 /// writes one whole line to the current destination, or drops it if there is none
@@ -109,8 +122,8 @@ class LogMsg {
 /// The message itself; write messages through RAYX_VERB, which skips the call while verbose is off.
 inline LogMsg verbose() { return LogMsg(LogLevel::Verbose, verboseEnabled()); }
 
-/// The message itself; write messages through RAYX_WARN.
-inline LogMsg warn() { return LogMsg(LogLevel::Warning, true); }
+/// The message itself; write messages through RAYX_WARN, which skips the call while warnings are off.
+inline LogMsg warn() { return LogMsg(LogLevel::Warning, warningsEnabled()); }
 
 }  // namespace rayx::detail
 
@@ -139,8 +152,10 @@ inline LogMsg warn() { return LogMsg(LogLevel::Warning, true); }
  *
  *      RAYX_WARN << "no gpu device was found, falling back to " << DeviceType::CpuParallel;
  *
- *  Always written, so its arguments are always evaluated. A warning means the call still produced a
- *  usable result; if it cannot, throw instead, see Error.h. A problem found once per ray belongs in
- *  the ray's attributes, not here: count the outcomes and warn once with the total.
+ *  Written unless the application turned warnings off, and then skipped exactly like RAYX_VERB:
+ *  the arguments are not evaluated. A warning means the call still produced a usable result; if it
+ *  cannot, throw instead, see Error.h. A problem found once per ray belongs in the ray's attributes,
+ *  not here: count the outcomes and warn once with the total.
  */
-#define RAYX_WARN ::rayx::detail::warn()
+#define RAYX_WARN \
+    for (bool rayxLogOnce = ::rayx::warningsEnabled(); rayxLogOnce; rayxLogOnce = false) ::rayx::detail::warn()

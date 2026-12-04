@@ -28,6 +28,11 @@ std::atomic<bool>& verboseFlag() {
     return flag;
 }
 
+std::atomic<bool>& warningsFlag() {
+    static std::atomic<bool> flag{true};
+    return flag;
+}
+
 const char* label(detail::LogLevel level) {
     switch (level) {
         case detail::LogLevel::Verbose:
@@ -48,6 +53,10 @@ void setLogStream(std::ostream* stream) {
 void setVerbose(bool enabled) { verboseFlag().store(enabled, std::memory_order_relaxed); }
 
 bool verboseEnabled() { return verboseFlag().load(std::memory_order_relaxed); }
+
+void setWarnings(bool enabled) { warningsFlag().store(enabled, std::memory_order_relaxed); }
+
+bool warningsEnabled() { return warningsFlag().load(std::memory_order_relaxed); }
 
 namespace detail {
 
