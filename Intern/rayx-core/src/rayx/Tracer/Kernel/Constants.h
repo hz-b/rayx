@@ -1,9 +1,6 @@
 /**
  *  @file
  *  @brief Physical and mathematical constants used by the kernel.
- *
- *  Ported from old/Shader/Constants.h unchanged; the old file's includes of Core.h, EventType.h and
- *  ImageType.h are dropped because nothing here uses them.
  */
 
 #pragma once

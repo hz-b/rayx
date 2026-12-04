@@ -6,8 +6,8 @@ ALPAKA_FN_ACC
 std::complex<double> getRefractiveIndex(const double energy, const int material, const model_core::MaterialTable& materials) {
     if (material < 0) return std::complex<double>(1.0, 0.0);  // vacuum
 
-    // TODO: the old code threw here when the material index was out of range. restore a diagnostic
-    // once we decide how a kernel reports a broken beamline.
+    // TODO: an out-of-range material index is a broken beamline. report it once we decide how a
+    // kernel reports a broken beamline.
     if (material >= materials.numMaterials) return std::complex<double>(1.0, 0.0);
 
     const auto first = materials.offsets[material];
@@ -19,8 +19,7 @@ std::complex<double> getRefractiveIndex(const double energy, const int material,
     auto high = static_cast<int>(last) - 1;
 
     // TODO: outside the tabulated range the value is clamped to the nearest end rather than
-    // extrapolated or refused. confirm that this is what we want -- the old code let the
-    // interpolation run past the edge instead.
+    // extrapolated or refused. confirm that this is what we want.
     if (energy <= materials.energies[low]) return materials.refractiveIndices[low];
     if (energy >= materials.energies[high]) return materials.refractiveIndices[high];
 

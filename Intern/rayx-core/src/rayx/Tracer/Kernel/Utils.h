@@ -1,9 +1,6 @@
 /**
  *  @file
- *  @brief Small kernel helpers. Ported from old/Shader/Utils.h.
- *
- *  The old file marked these RAYX_API. Kernel code is internal, so the export annotation is gone;
- *  nothing outside the library links against them.
+ *  @brief Small kernel helpers.
  */
 
 #pragma once

@@ -108,7 +108,7 @@ struct GenerateRaysKernel {
             // TODO: decide which index genRay gets. ProductSource needs the index within its source to pick its
             // combination, while the rng above needs the index across all sources
             const auto ray = source->genRay(startIndexSource + gid, sourceObjectId, rand);
-            storeRay(gid, dstRays, ray);
+            kernel::storeRay(gid, dstRays, ray);
         }
     }
 };
@@ -119,7 +119,7 @@ struct TraceSequentialKernel {
                                   const int n) const {
         const auto gid = static_cast<int>(alpaka::getIdx<alpaka::Grid, alpaka::Threads>(acc)[0]);
 
-        if (gid < n) traceSequential(gid, constState, mutableState);
+        if (gid < n) kernel::traceSequential(gid, constState, mutableState);
     }
 };
 
@@ -257,6 +257,7 @@ class BatchTracer {
             .maxEvents                = core.maxEvents,
             .rays                     = rays,
             .objectTransforms         = alpaka::getPtrNative(core.transforms),
+            .numObjects               = core.numObjects,
             .surfaceElementGeometries = alpaka::getPtrNative(core.surfaceElementGeometries),
             .surfaceElementBehaviors  = alpaka::getPtrNative(core.surfaceElementBehaviors),
             .surfaceElementObjectIds  = alpaka::getPtrNative(core.surfaceElementObjectIds),

@@ -25,12 +25,17 @@ namespace rayx::detail::model_core {
 // element building blocks
 //////////////////////////////////////////////////////////////
 
+using UnlimitedArea   = model_ir::UnlimitedArea;
+using RectArea        = model_ir::RectArea;
+using EllipseArea     = model_ir::EllipseArea;
+using TrapezoidArea   = model_ir::TrapezoidArea;
 using Area            = model_ir::Area;
 using LimitedArea     = model_ir::LimitedArea;
 using DiffractiveArea = model_ir::DiffractiveArea;
 
 using FlatCurvature    = model_ir::FlatCurvature;
 using QuadricCurvature = model_ir::QuadricCurvature;
+using ToroidType       = model_ir::ToroidType;
 using ToroidCurvature  = model_ir::ToroidCurvature;
 using CubicCurvature   = model_ir::CubicCurvature;
 using Curvature        = model_ir::Curvature;

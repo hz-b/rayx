@@ -1,11 +1,8 @@
 /**
  *  @file
  *  @brief Pointers into the ray attribute arrays, as a kernel sees them.
- *  Ported from old/Shader/RaysPtr.h.
  *
- *  Analogous to `rayx::Rays`, with a pointer per attribute instead of a vector. The struct itself
- *  previously lived in an anonymous namespace inside Tracer/TracerImpl.h; it moved here because
- *  TraceKernelConstState needs it and that is kernel-side.
+ *  Analogous to `rayx::Rays`, with a pointer per attribute instead of a vector.
  *
  *  Note the electric field attributes are `std::complex<double>` -- the public storage type -- while
  *  the kernel works in `kernel::ElectricField` over `alpaka::Complex`. The accessors below are the

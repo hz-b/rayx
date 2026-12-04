@@ -1,7 +1,6 @@
 /**
  *  @file
  *  @brief Loading a ray from the attribute arrays and writing events back.
- *  Ported from old/Shader/RecordEvent.h.
  */
 
 #pragma once
@@ -32,8 +31,8 @@ ALPAKA_FN_ACC inline Ray loadRay(const int i, const RaysView& __restrict rays) {
         .optical_path_length = rays.opticalPathLength[i],
         .electric_field      = rays.electricField(i),
         .rand                = Rand(rays.randCounter[i]),
-        .path_id             = static_cast<int>(rays.pathId[i]),
-        .path_event_id       = static_cast<int>(rays.pathEventId[i]),
+        .path_id             = rays.pathId[i],
+        .path_event_id       = rays.pathEventId[i],
         .order               = rays.order[i],
         .object_id           = rays.objectId[i],
         .source_id           = rays.sourceId[i],
@@ -42,8 +41,8 @@ ALPAKA_FN_ACC inline Ray loadRay(const int i, const RaysView& __restrict rays) {
 }
 
 ALPAKA_FN_ACC inline void storeRay(const int i, RaysView& __restrict rays, const Ray& __restrict ray) {
-    rays.pathId[i]            = static_cast<uint64_t>(ray.path_id);
-    rays.pathEventId[i]       = static_cast<uint32_t>(ray.path_event_id);
+    rays.pathId[i]            = ray.path_id;
+    rays.pathEventId[i]       = ray.path_event_id;
     rays.positionX[i]         = ray.position.x;
     rays.positionY[i]         = ray.position.y;
     rays.positionZ[i]         = ray.position.z;
@@ -76,8 +75,8 @@ ALPAKA_FN_ACC inline bool storeRay(const int i, bool* __restrict eventStoreFlags
     if (!objectRecordMask[objectIndex]) return false;
 
     // attribute record mask
-    if (!!(attrRecordMask & RayAttrMask::PathId)) rays.pathId[i] = static_cast<uint64_t>(ray.path_id);
-    if (!!(attrRecordMask & RayAttrMask::PathEventId)) rays.pathEventId[i] = static_cast<uint32_t>(ray.path_event_id);
+    if (!!(attrRecordMask & RayAttrMask::PathId)) rays.pathId[i] = ray.path_id;
+    if (!!(attrRecordMask & RayAttrMask::PathEventId)) rays.pathEventId[i] = ray.path_event_id;
     if (!!(attrRecordMask & RayAttrMask::PositionX)) rays.positionX[i] = ray.position.x;
     if (!!(attrRecordMask & RayAttrMask::PositionY)) rays.positionY[i] = ray.position.y;
     if (!!(attrRecordMask & RayAttrMask::PositionZ)) rays.positionZ[i] = ray.position.z;

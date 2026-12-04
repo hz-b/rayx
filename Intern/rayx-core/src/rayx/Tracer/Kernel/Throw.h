@@ -1,6 +1,6 @@
 /**
  *  @file
- *  @brief Diagnostics from inside a kernel. Ported from old/Shader/Throw.h unchanged.
+ *  @brief Diagnostics from inside a kernel.
  *
  *  Host code uses the Error.h exceptions and the Logging.h macros; neither works in a kernel, so
  *  these print and trap instead. `printf` and `assert` are both available in CUDA device code.
@@ -11,7 +11,7 @@
  *
  *  TODO: these report a bug in rayx, but a kernel also needs to report a broken *beamline* -- bad
  *  material index, empty energy range, see the open questions in RefractiveIndex.cpp. That needs a
- *  channel back to the host rather than a printf, and is not part of this migration.
+ *  channel back to the host rather than a printf.
  */
 
 #pragma once

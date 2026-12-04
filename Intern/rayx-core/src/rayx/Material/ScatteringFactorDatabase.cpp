@@ -82,8 +82,8 @@ std::map<std::string, int, std::less<>> parseFormula(std::string_view formula) {
 
 /**
  *  r_e N_A (hc)^2 / (2 pi) in eV^2 cm^3/mol: n = 1 - c rho f1 / (E^2 M), k = c rho f2 / (E^2 M).
- *  Exactly 415.172; 415.252 is what rayx and Ray-UI have always used, 0.02% off and kept so the new
- *  code agrees with the old. rayx writes absorption as +ik, the nff readme as -i*beta.
+ *  Exactly 415.172; 415.252 is what rayx and Ray-UI have always used, 0.02% off and kept so results
+ *  stay comparable with Ray-UI. rayx writes absorption as +ik, the nff readme as -i*beta.
  */
 constexpr double ScatteringFactorToIndex = 415.252;
 

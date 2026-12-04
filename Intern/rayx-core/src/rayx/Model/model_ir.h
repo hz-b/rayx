@@ -117,7 +117,8 @@ struct ApertureBehavior {
 };
 
 struct SlitBehavior {
-    DiffractiveArea slitArea;
+    DiffractiveArea slitArea;                     ///< the opening; a ray outside it is absorbed
+    std::optional<DiffractiveArea> beamstopArea;  ///< a stop inside the opening; a ray inside it is absorbed. nullopt for none
 };
 
 struct FoilBehavior {

@@ -1,6 +1,11 @@
 #pragma once
 
+#include <array>
 #include <complex>
+#include <cstdint>
+#include <ostream>
+#include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace rayx {
@@ -21,7 +26,7 @@ enum class EventType {
 //    snake                upper_snake          camel              pascal             type
 // TODO: object_id and source_id are kinda missleading. what do they mean? be more explicit!
 #define RAYX_RAY_ATTRS(X)                                                                                             \
-    X(path_id,             PATH_ID,             pathId,            PathId,            uint64_t)             \
+    X(path_id,             PATH_ID,             pathId,            PathId,            int32_t)              \
     X(path_event_id,       PATH_EVENT_ID,       pathEventId,       PathEventId,       uint32_t)             \
     X(position_x,          POSITION_X,          positionX,         PositionX,         double)               \
     X(position_y,          POSITION_Y,          positionY,         PositionY,         double)               \

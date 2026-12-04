@@ -1,9 +1,8 @@
 /**
  *  @file
- *  @brief Complex numbers for the kernel. Ported from old/Shader/Complex.h.
+ *  @brief Complex numbers for the kernel.
  *
- *  The old file switched its complex type on `RAYX_CUDA_ENABLED`, aliasing either `std::complex`
- *  or `cuda::std::complex`. That axis was wrong: `ALPAKA_FN_ACC` becomes `__device__ __host__`
+ *  The type cannot be switched on the backend: `ALPAKA_FN_ACC` becomes `__device__ __host__`
  *  whenever *nvcc compiles the translation unit*, not when the CUDA backend is selected, and one
  *  nvcc TU instantiates the tracer for both the OpenMP and the CUDA backend. So the type has to be
  *  device safe in every build, for every backend. We use `alpaka::Complex`, which is host-device
@@ -12,7 +11,7 @@
  *  Only the *implementation* of the math varies, and it varies per compilation pass:
  *
  *  - host pass: alpaka's own free functions, which convert to `std::complex`, call the standard
- *    library and convert back. The CPU path is therefore bit-identical to the old code, and it
+ *    library and convert back. The CPU path is therefore bit-identical to std::complex, and it
  *    stays that way whether or not CUDA is enabled, because the host pass takes this branch in
  *    both builds.
  *  - device pass: our own bodies, because alpaka's device math is only reachable as
@@ -43,8 +42,7 @@ namespace complex {
 /**
  *  The kernel's complex type.
  *
- *  Named `tcomplex` as in the old file so the `cvec`/`cmat` aliases and the glm operator overloads
- *  below stay parameterised on it. Note alpaka renames this to `alpaka::math::Complex` in 3.0.
+ *  Templated as `tcomplex` so the glm operator overloads below can be parameterised on the scalar. Note alpaka renames this to `alpaka::math::Complex` in 3.0.
  */
 template <typename T>
 using tcomplex = alpaka::Complex<T>;
@@ -57,8 +55,8 @@ using cvec2 = glm::tvec2<complex::Complex>;
 using cvec3 = glm::tvec3<complex::Complex>;
 using cmat3 = glm::tmat3x3<complex::Complex>;
 
-// GLM_FORCE_XYZW_ONLY is what makes these default constructible; GLM_FORCE_UNRESTRICTED_GENTYPE is
-// what lets glm take a non-arithmetic scalar at all. Both come from Intern/rayx-core/CMakeLists.txt.
+// GLM_FORCE_XYZW_ONLY (Intern/rayx-core/CMakeLists.txt) is what makes these default constructible:
+// glm's swizzle unions would otherwise hold a scalar with a non-trivial constructor.
 static_assert(std::is_default_constructible_v<cvec2>);
 static_assert(std::is_default_constructible_v<cvec3>);
 static_assert(std::is_default_constructible_v<cmat3>);
@@ -72,8 +70,7 @@ static_assert(std::is_standard_layout_v<complex::Complex>);
 namespace complex {
 
 // Real-argument overloads. Crystal.h calls complex::sqrt, complex::acos and complex::sin on plain
-// doubles and expects to find the <cmath> overloads in this namespace, exactly as the old file's
-// `using std::sqrt` did. nvcc makes these callable from device code for arithmetic types.
+// doubles and expects to find the <cmath> overloads in this namespace. nvcc makes these callable from device code for arithmetic types.
 using std::acos;
 using std::asin;
 using std::atan;
@@ -181,7 +178,7 @@ ALPAKA_FN_ACC inline Complex atan(const Complex z) {
 
 // alpaka exports only the Complex type (alpaka/math/Complex.hpp re-exports `internal::Complex` and
 // nothing else), so its free functions have to be named through `internal`. ADL would reach most of
-// them, but not polar, whose arguments are real -- and the old call sites write `complex::abs(z)`
+// them, but not polar, whose arguments are real -- and call sites write `complex::abs(z)`
 // qualified, which does not use ADL at all. Hence the explicit list.
 using alpaka::internal::abs;
 using alpaka::internal::acos;
@@ -228,12 +225,10 @@ ALPAKA_FN_ACC inline cvec3 polar(const glm::dvec3 mag, const glm::dvec3 theta) {
 
 /**
  *  glm refuses mixed scalar types, so every real-times-complex combination the kernel uses needs
- *  its own overload. Ported from old/Shader/Complex.h with one change: the matrix-times-vector
- *  overloads take a deduced `vec<3, tcomplex<T>, Q>` instead of `mat<3, 3, tcomplex<T>, Q>::row_type`.
- *  The nested form is a non-deduced context, so considering the overload substitutes T = Complex<double>
- *  and instantiates `Complex<Complex<double>>`, which trips alpaka's
- *  `static_assert(std::is_floating_point_v<T>)` -- a hard error, not SFINAE. std::complex tolerated
- *  it, which is why the old spelling worked.
+ *  its own overload. The matrix-times-vector overloads take a deduced `vec<3, tcomplex<T>, Q>`, not
+ *  `mat<3, 3, tcomplex<T>, Q>::row_type`: the nested form is a non-deduced context, so considering
+ *  the overload substitutes T = Complex<double> and instantiates `Complex<Complex<double>>`, which
+ *  trips alpaka's `static_assert(std::is_floating_point_v<T>)` -- a hard error, not SFINAE.
  */
 namespace glm {
 

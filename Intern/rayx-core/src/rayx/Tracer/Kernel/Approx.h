@@ -1,6 +1,6 @@
 /**
  *  @file
- *  @brief Ported from old/Shader/Approx.h.
+ *  @brief Fast approximations of elementary functions.
  */
 
 #pragma once
@@ -12,7 +12,7 @@ namespace rayx::detail::kernel {
 /**
  *  `a` raised to the integer power `b`, by repeated multiplication.
  *
- *  NOTE: a negative `b` returns 1, as it did in the old code. Nothing passes one.
+ *  NOTE: a negative `b` returns 1. Nothing passes one.
  */
 ALPAKA_FN_ACC double dpow(double a, int b);
 

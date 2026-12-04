@@ -1,12 +1,9 @@
 /**
  *  @file
- *  @brief Predicates over EventType for the kernel. Ported from old/Shader/EventType.h.
+ *  @brief Predicates over EventType for the kernel.
  *
  *  The enum itself lives in rayx/Rays.h, because the public Rays carries it as a ray attribute. Only
  *  the kernel-side predicates are here.
- *
- *  The old file also defined an `EventTypeMask` with the usual bitwise operators. Nothing ever used
- *  it -- not old/, not the tests -- so it is not ported. (It also had `operator|` computing `&`.)
  */
 
 #pragma once

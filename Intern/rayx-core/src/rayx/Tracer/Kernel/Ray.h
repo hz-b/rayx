@@ -11,7 +11,7 @@ namespace rayx::detail {
 
 // TODO: we may want to work on rays in SoA fashion.
 /**
- *  One ray as a kernel works on it. Ported from old/Shader/Ray.h.
+ *  One ray as a kernel works on it.
  *
  *  Padded for optimal memory access on the CPU; the GPU does not care as long as Ray stays in
  *  registers. Not copyable, because it holds a Rand -- which keeps costly copies from happening by

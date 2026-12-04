@@ -1,6 +1,6 @@
 /**
  *  @file
- *  @brief Counter based rng for the kernel, ported from old/Shader/Rand.h.
+ *  @brief Counter based rng for the kernel.
  *
  *  TODO: investigate a device level rng instead of rolling our own -- check whether alpaka offers
  *  one we can use, possibly only after we upgrade alpaka.
@@ -34,6 +34,7 @@ ALPAKA_FN_ACC double squaresDoubleRNG(RandCounter& ctr);
 /// deviation sigma
 ALPAKA_FN_ACC double squaresNormalRNG(RandCounter& ctr, double mu, double sigma);
 
+// TODO: maybe use alpaka random number generator instead of rolling our own. investigate whether alpaka offers one we can use, possibly only after we upgrade alpaka.
 struct Rand {
     Rand() noexcept {}
 

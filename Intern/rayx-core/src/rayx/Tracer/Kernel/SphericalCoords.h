@@ -1,6 +1,6 @@
 /**
  *  @file
- *  @brief Direction to spherical angles and back. Ported from old/Shader/SphericalCoords.h.
+ *  @brief Direction to spherical angles and back.
  *
  *  Consider https://en.wikipedia.org/wiki/Spherical_coordinate_system, but with the radius fixed at
  *  r = 1, since we only care to express direction and not distance.

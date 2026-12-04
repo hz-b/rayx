@@ -55,9 +55,15 @@ endif()
 # ---- Project ----
 project(rayx-core VERSION ${RAYX_VERSION})
 file(GLOB_RECURSE SOURCE ${PROJECT_SOURCE_DIR}/src/*.cpp)
+# The translation units nvcc compiles. Everything under Tracer/ and nothing else: that is the
+# boundary the kernel lives behind, and the only place alpaka::Complex and the device-side variant
+# dispatch may appear. Note one nvcc TU instantiates the tracer for every compiled backend, so code
+# in here must be device safe even for the OpenMP backend.
+#
+# These globbed src/Shader and src/Tracer until the rewrite moved to src/rayx; neither path exists
+# any more, so the list was empty and nothing went through nvcc at all.
 file(GLOB_RECURSE ALPAKA_SOURCE
-    ${PROJECT_SOURCE_DIR}/src/Shader/*.cpp
-    ${PROJECT_SOURCE_DIR}/src/Tracer/*.cpp
+    ${PROJECT_SOURCE_DIR}/src/rayx/Tracer/*.cpp
 )
 
 if(RAYX_STATIC_LIB)
@@ -111,6 +117,18 @@ else()
     target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fvisibility=hidden>)
     target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler="-fvisibility=hidden">)
 
+    # TODO: reading std::variant and std::optional in device code needs --expt-relaxed-constexpr.
+    # The kernel dispatches on model_core's variants through std::holds_alternative and
+    # std::get_if, and on optionals through operator bool and operator*. All of those are
+    # constexpr but host-only, so nvcc rejects them without this flag. Never std::visit, never
+    # std::get and never optional::value() -- each of those pulls in a throw helper that is not
+    # constexpr, so the flag does not cover them. Add:
+    #     target_compile_options(${PROJECT_NAME} PRIVATE
+    #         $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>)
+    # once the tracing kernel actually dispatches on a variant. alpaka 3.0 force-adds the flag
+    # itself (cmake/alpakaCuda.cmake), so this becomes redundant after that upgrade.
+    # See other/complex-and-variant.md.
+
     if(RAYX_KERNEL_DEBUG)
         # print cuda device function properties
         target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-Xptxas="-v">)
@@ -162,11 +180,8 @@ target_compile_definitions(${PROJECT_NAME}
     $<$<CONFIG:Debug>:RAYX_DEBUG_MODE>
     $<$<CONFIG:RelWithDebInfo>:RAYX_DEBUG_MODE>
     PUBLIC GLM_ENABLE_EXPERIMENTAL
-    PUBLIC GLM_FORCE_UNRESTRICTED_GENTYPE
+    # glm::tvec/tmat over a complex scalar are only default constructible without the swizzle unions
     PUBLIC GLM_FORCE_XYZW_ONLY
-    # TODO: enable this
-    # prevent accidental implicit conversion from glm::dvec3 to glm::vec3
-    # PUBLIC GLM_FORCE_EXPLICIT_CTOR
 )
 
 # Inform about the cuda and hip config of alpaka

@@ -1,6 +1,6 @@
 /**
  *  @file
- *  @brief Tracing one ray through the beamline. Ported from old/Shader/Trace.h.
+ *  @brief Tracing one ray through the beamline.
  */
 
 #pragma once

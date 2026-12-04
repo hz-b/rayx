@@ -1,9 +1,8 @@
 /**
  *  @file
- *  @brief Rotation into the frame of a cubic surface. Ported from old/Shader/Cubic.h.
+ *  @brief Rotation into the frame of a cubic surface.
  *
- *  TODO: the old file said "TODO: doku" and it still applies -- what alpha means and why the x
- *  component is dropped is not written down anywhere. Taken from RAY-UI.
+ *  TODO: document what alpha means and why the x component is dropped. Taken from RAY-UI.
  */
 
 #pragma once

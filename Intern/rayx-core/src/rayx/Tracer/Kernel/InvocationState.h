@@ -1,12 +1,9 @@
 /**
  *  @file
  *  @brief The buffers one trace kernel invocation reads and writes.
- *  Ported from old/Shader/InvocationState.h.
  *
- *  The old ConstState carried a single `OpticalElement*` array plus a parallel `ObjectTransform*`.
  *  model_core splits an element into its geometry, its behavior and its transform, held in separate
- *  buffers, so this state carries the three arrays side by side. Tracer/TracerImpl.h already builds
- *  it that way.
+ *  buffers, so this state carries the three arrays side by side.
  *
  *  The field order matters: TracerImpl.h initialises these with designated initializers, which have
  *  to appear in declaration order.
@@ -31,6 +28,8 @@ struct TraceKernelConstState {
 
     /// indexed by object id, not by element index -- see surfaceElementObjectIds
     const model_core::Transform* objectTransforms;
+    /// number of objects (sources and elements), the bound of every object id
+    int numObjects;
 
     const model_core::SurfaceElementGeometry* surfaceElementGeometries;
     const model_core::Behavior* surfaceElementBehaviors;
