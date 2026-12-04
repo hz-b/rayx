@@ -316,6 +316,8 @@ inline void collect(Ctx& ctx, int objectId, const model_ir::SurfaceElement& elem
 template <typename Ctx, typename T>
     requires variant_contains_v<T, model_ir::Source>
 inline void collect(Ctx& ctx, int objectId, const T& source) {
+    // the kernel generates rays for point sources only, see genRay in Tracer/Kernel/Sources/PointSource.h
+    if constexpr (!std::is_same_v<T, model_ir::PointSource>) throw UnimplementedError() << "ray generation for any source but PointSource";
     ctx.h_sources.push_back(toCore(ctx, source));
     ctx.h_sourceNumRays.push_back(source.numRays);  // every ir source states its total number of rays
     ctx.h_sourceObjectIds.push_back(objectId);

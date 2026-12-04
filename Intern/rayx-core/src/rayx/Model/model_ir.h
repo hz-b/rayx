@@ -195,8 +195,6 @@ struct UniformDistribution {
 struct GaussianDistribution {
     double mean;
     double standardDeviation;
-    double min;
-    double max;
 };
 
 struct ValuesDistribution {
@@ -206,7 +204,7 @@ struct ValuesDistribution {
 };
 
 using Distribution        = std::variant<double, UniformDistribution, GaussianDistribution, ValuesDistribution>;
-using ProductDistribution = std::variant<double, ValuesDistribution>;
+using ProductDistribution = std::variant<double, ValuesDistribution>; // TODO: ValuesDitribution must not have weights or smooth
 
 //////////////////////////////////////////////////////////////
 // sources

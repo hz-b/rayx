@@ -190,7 +190,6 @@ static_assert(std::is_trivially_copyable_v<std::complex<double>>);
 template <typename Acc, typename T>
 using Buf = alpaka::Buf<Acc, T, alpaka::DimInt<1>, int32_t>;
 
-// TODO: reorganize Beamline and TraceParams to fit how tracing actually uses it.
 template <typename Acc>
 struct TraceParams {
     uint64_t seed;
