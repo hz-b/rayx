@@ -50,9 +50,10 @@ struct TraceKernelConstState {
     /**
      *  distance between two consecutive event slots of the same ray.
      *
-     *  The event buffer is `numRays * maxEvents` long (Tracer/TracerImpl.h) and strided so that the
-     *  k-th event of every ray is contiguous across rays, which keeps the stores coalesced. Equal to
-     *  the batch's ray count. See getRecordIndex in Kernel/RecordEvent.h.
+     *  The event buffer is `outputEventsGridStride * maxEvents` long (Tracer/TracerImpl.h) and strided
+     *  so that the k-th event of every ray is contiguous across rays, which keeps the stores coalesced.
+     *  The batch's ray count rounded up to EVENT_ROW_ALIGNMENT, so that every row starts aligned; the
+     *  slots past the last ray stay empty. See getRecordIndex in Kernel/RecordEvent.h.
      */
     int outputEventsGridStride;
 };

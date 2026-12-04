@@ -18,8 +18,8 @@ namespace rayx::detail::kernel {
  *  Slot of the `numRecorded`-th event of ray `gid`.
  *
  *  Strided rather than blocked, so that the same event index of consecutive rays lands in
- *  consecutive slots and the stores coalesce. `gridStride` is the batch's ray count; see
- *  TraceKernelConstState::outputEventsGridStride.
+ *  consecutive slots and the stores coalesce. `gridStride` is the batch's ray count rounded up for
+ *  alignment; see TraceKernelConstState::outputEventsGridStride.
  */
 ALPAKA_FN_ACC inline int getRecordIndex(const int gid, const int numRecorded, const int gridStride) { return gid + numRecorded * gridStride; }
 
