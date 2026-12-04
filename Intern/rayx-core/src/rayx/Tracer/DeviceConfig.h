@@ -158,7 +158,7 @@ class RAYX_API DeviceConfig {
   private:
     const detail::Device& deviceAt(size_t index) const {
         if (index >= m_devices.size())
-            throw InvalidInputError() << "there is no device at index " << index << ": this config has " << m_devices.size();
+            throw InvalidInputError() << "there is no device at index " << index << ": this config has " << m_devices.size() << " devices, fetched with mask " << m_fetchMask;
         return m_devices[index];
     }
 
