@@ -50,13 +50,13 @@ void setLogStream(std::ostream* stream) {
     logStream()     = stream;
 }
 
-void setVerbose(bool enabled) { verboseFlag().store(enabled, std::memory_order_relaxed); }
+void setLogVerboseEnabled(bool enabled) { verboseFlag().store(enabled, std::memory_order_relaxed); }
 
-bool verboseEnabled() { return verboseFlag().load(std::memory_order_relaxed); }
+bool logVerboseEnabled() { return verboseFlag().load(std::memory_order_relaxed); }
 
-void setWarnings(bool enabled) { warningsFlag().store(enabled, std::memory_order_relaxed); }
+void setLogWarningsEnabled(bool enabled) { warningsFlag().store(enabled, std::memory_order_relaxed); }
 
-bool warningsEnabled() { return warningsFlag().load(std::memory_order_relaxed); }
+bool logWarningsEnabled() { return warningsFlag().load(std::memory_order_relaxed); }
 
 namespace detail {
 

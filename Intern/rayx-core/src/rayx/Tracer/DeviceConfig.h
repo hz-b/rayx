@@ -108,7 +108,7 @@ class RAYX_API DeviceConfig {
 
     /**
      *  log every device of `fetchMask`, along with the index it is addressed by. the lines are
-     *  verbose diagnostics, so they only appear once the application called setVerbose(true).
+     *  verbose diagnostics, so they only appear once the application called setLogVerboseEnabled(true).
      */
     static void dumpDevices(DeviceType fetchMask = defaultDeviceType());
 
