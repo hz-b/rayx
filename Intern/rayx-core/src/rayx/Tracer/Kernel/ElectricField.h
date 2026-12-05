@@ -70,54 +70,6 @@ ALPAKA_FN_ACC inline ElectricField advanceElectricField(const ElectricField fiel
 // rotation of the electric field
 //////////////////////////////////////////////////////////////
 
-struct RotationBase {
-    glm::dvec3 right;
-    glm::dvec3 up;
-    glm::dvec3 forward;
-};
-
-/**
- *  Computes a base given a forward vector.
- *
- *  A convention for the up and right vectors is implemented, making this function well defined for
- *  all forward directions.
- *
- *  TODO(Sven): this convention should be exchanged with one that does not branch
- */
-ALPAKA_FN_ACC inline RotationBase forwardVectorToBaseConvention(const glm::dvec3 forward) {
-    glm::dvec3 up;
-    glm::dvec3 right;
-
-    // test if the forward vector is close to being vertical
-    const auto close_to_vertical = glm::abs(glm::dot(forward, glm::dvec3(0, 1, 0))) > .5;
-
-    // if the forward vector is not close to being vertical, we initialize the up vector to (0, 1, 0)
-    if (!close_to_vertical) {
-        up    = glm::dvec3(0, 1, 0);
-        right = glm::normalize(glm::cross(up, forward));
-        up    = glm::normalize(glm::cross(forward, right));
-    }
-
-    // otherwise initialize the right vector to (1, 0, 0)
-    else {
-        right = glm::dvec3(1, 0, 0);
-        up    = glm::normalize(glm::cross(forward, right));
-        right = glm::normalize(glm::cross(up, forward));
-    }
-
-    return RotationBase{
-        .right   = right,
-        .up      = up,
-        .forward = forward,
-    };
-}
-
-/// Computes a rotation matrix given a forward vector. Can be used to align an object with a direction.
-ALPAKA_FN_ACC inline glm::dmat3 rotationMatrixWithBaseConvention(const glm::dvec3 forward) {
-    const auto base = forwardVectorToBaseConvention(forward);
-    return glm::dmat3(base.right, base.up, base.forward);
-}
-
 ALPAKA_FN_ACC inline glm::dmat3 rotationMatrix(const glm::dvec3 forward, const glm::dvec3 up) {
     const auto right = glm::cross(up, forward);
     return glm::dmat3(right, up, forward);
@@ -126,10 +78,6 @@ ALPAKA_FN_ACC inline glm::dmat3 rotationMatrix(const glm::dvec3 forward, const g
 //////////////////////////////////////////////////////////////
 // conversion between local and global electric field
 //////////////////////////////////////////////////////////////
-
-ALPAKA_FN_ACC inline ElectricField localToGlobalElectricFieldWithBaseConvention(const LocalElectricField localField, const glm::dvec3 forward) {
-    return rotationMatrixWithBaseConvention(forward) * ElectricField(localField, complex::Complex{0, 0});
-}
 
 ALPAKA_FN_ACC inline ElectricField localToGlobalElectricField(const LocalElectricField localField, const glm::dvec3 forward,
                                                               const glm::dvec3 up) {

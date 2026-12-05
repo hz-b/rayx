@@ -53,9 +53,10 @@ ALPAKA_FN_ACC Ray genRay(const int rayPathIndex, const int sourceRayIndex, const
     const auto dir_psi = sampleDistribution(source.rayAngle[1], idx[4]);
     const auto energy  = sampleDistribution(source.photonEnergy, idx[5]);
 
-    const auto pos = glm::dvec3(pos_x, pos_y, pos_z);
-    const auto dir = directionFromAngles(dir_phi, dir_psi);
-    const auto pol = localToGlobalElectricFieldWithBaseConvention(LocalElectricField(source.polarization[0], source.polarization[1]), dir);
+    const auto pos  = glm::dvec3(pos_x, pos_y, pos_z);
+    const auto frame= frameFromAngles(dir_phi, dir_psi);
+    const auto dir  = frame[2];
+    const auto pol  = localToGlobalElectricField(LocalElectricField(source.polarization[0], source.polarization[1]), frame);
     return Ray{pos, dir, energy, 0.0, pol, std::move(rng), rayPathIndex, SOURCE_PATH_EVENT_ID, 0, objectId, objectId, EventType::Emitted};
 }
 
