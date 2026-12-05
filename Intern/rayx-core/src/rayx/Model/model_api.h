@@ -199,7 +199,12 @@ struct PointSource {
     glm::dmat4 globalTransform;
 
     int numRays;
-    double rayOffset;
+    /**
+     *  moves each ray's start along its own direction [mm], once origin and direction are drawn. A negative shift starts
+     *  the rays before their origin, so that rays of different directions all pass through it, at the same optical path
+     *  length: a sweep of incidence angles onto one spot of a mirror, or a beam converging onto a sample.
+     */
+    double originShiftAlongDirection;
     std::array<Distribution, 3> rayOrigin;
     std::array<Distribution, 2> rayAngle;
     Distribution rayEnergy;
@@ -218,7 +223,12 @@ struct ProductSource {
     glm::dmat4 globalTransform;
 
     int numRaysPerCombination;
-    double rayOffset;
+    /**
+     *  moves each ray's start along its own direction [mm], once origin and direction are drawn. A negative shift starts
+     *  the rays before their origin, so that rays of different directions all pass through it, at the same optical path
+     *  length: a sweep of incidence angles onto one spot of a mirror, or a beam converging onto a sample.
+     */
+    double originShiftAlongDirection;
     std::array<ProductDistribution, 3> rayOrigin;
     std::array<ProductDistribution, 2> rayAngle;
     ProductDistribution rayEnergy;

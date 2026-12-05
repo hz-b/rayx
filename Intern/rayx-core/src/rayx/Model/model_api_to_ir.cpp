@@ -358,25 +358,27 @@ model_ir::SurfaceElement toIr(Context& ctx, const model_api::SurfaceElement& ele
 
 model_ir::PointSource toIr(Context&, const model_api::PointSource& source) {
     return model_ir::PointSource{
-        .globalTransform = source.globalTransform,
-        .numRays         = source.numRays,
-        .rayOffset       = source.rayOffset,
-        .rayOrigin       = source.rayOrigin,
-        .rayAngle        = source.rayAngle,
-        .rayEnergy       = source.rayEnergy,
-        .polarization    = source.polarization,
+        .globalTransform           = source.globalTransform,
+        .numRays                   = source.numRays,
+        .originShiftAlongDirection = source.originShiftAlongDirection,
+        .rayOrigin                 = source.rayOrigin,
+        .rayAngle                  = source.rayAngle,
+        .rayEnergy                 = source.rayEnergy,
+        .polarization              = source.polarization,
     };
 }
 
 model_ir::ProductSource toIr(Context&, const model_api::ProductSource& source) {
-    return model_ir::ProductSource{.globalTransform       = source.globalTransform,
-                                   .numRaysPerCombination = source.numRaysPerCombination,
-                                   .rayOffset             = source.rayOffset,
-                                   .rayOrigin             = source.rayOrigin,
-                                   .rayAngle              = source.rayAngle,
-                                   .rayEnergy             = source.rayEnergy,
-                                   .polarization          = source.polarization,
-                                   .numRays               = source.numRays()};
+    return model_ir::ProductSource{
+        .globalTransform           = source.globalTransform,
+        .numRaysPerCombination     = source.numRaysPerCombination,
+        .originShiftAlongDirection = source.originShiftAlongDirection,
+        .rayOrigin                 = source.rayOrigin,
+        .rayAngle                  = source.rayAngle,
+        .rayEnergy                 = source.rayEnergy,
+        .polarization              = source.polarization,
+        .numRays                   = source.numRays(),
+    };
 }
 
 //////////////////////////////////////////////////////////////

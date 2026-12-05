@@ -223,7 +223,7 @@ struct PointSource {
     glm::dmat4 globalTransform;
 
     int numRays;
-    double rayOffset;
+    double originShiftAlongDirection;
     std::array<Distribution, 3> rayOrigin;
     std::array<Distribution, 2> rayAngle;
     Distribution rayEnergy;
@@ -234,7 +234,7 @@ struct ProductSource {
     glm::dmat4 globalTransform;
 
     int numRaysPerCombination;
-    double rayOffset;
+    double originShiftAlongDirection;
     std::array<ProductDistribution, 3> rayOrigin;
     std::array<ProductDistribution, 2> rayAngle;
     ProductDistribution rayEnergy;

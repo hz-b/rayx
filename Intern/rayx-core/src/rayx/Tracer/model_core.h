@@ -121,7 +121,7 @@ using ProductDistribution = std::variant<double, ValuesDistribution>;
 //////////////////////////////////////////////////////////////
 
 struct PointSource {
-    double rayOffset;
+    double originShiftAlongDirection;
     std::array<Distribution, 3> rayOrigin;
     std::array<Distribution, 2> rayAngle;
     Distribution photonEnergy;
@@ -129,7 +129,7 @@ struct PointSource {
 };
 
 struct ProductSource {
-    double rayOffset;
+    double originShiftAlongDirection;
     std::array<ProductDistribution, 3> rayOrigin;
     std::array<ProductDistribution, 2> rayAngle;
     ProductDistribution photonEnergy;

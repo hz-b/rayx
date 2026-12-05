@@ -251,7 +251,7 @@ inline model_core::ProductDistribution toCore(Ctx& ctx, const model_ir::ProductD
 template <typename Ctx>
 inline model_core::Source toCore(Ctx& ctx, const model_ir::PointSource& source) {
     return model_core::PointSource{
-        .rayOffset = source.rayOffset,
+        .originShiftAlongDirection = source.originShiftAlongDirection,
         .rayOrigin =
             {
                 toCore(ctx, source.rayOrigin[0]),
@@ -276,7 +276,7 @@ inline model_core::Source toCore(Ctx& ctx, const model_ir::ProductSource& source
     };
 
     return model_core::ProductSource{
-        .rayOffset = source.rayOffset,
+        .originShiftAlongDirection = source.originShiftAlongDirection,
         .rayOrigin =
             {
                 toCore(ctx, source.rayOrigin[0]),
