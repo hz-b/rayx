@@ -30,6 +30,7 @@ option(RAYX_STATIC_LIB "This option builds 'rayx-core' as a static library." OFF
 # off by default: an instrumented program writes default.profraw into the directory it runs in
 option(RAYX_ENABLE_COVERAGE "This option instruments Clang Debug builds for llvm-cov code coverage." OFF)
 option(RAYX_KERNEL_DEBUG "This option makes nvcc report register and memory use per kernel, and adds line info for profiling device code." OFF)
+set(RAYX_CUSTOM_DATA_DIR "" CACHE PATH "This option overrides the directory the data (e.g. the material tables) is installed to and looked up in. Empty for the platform default.")
 # ------------------
 
 
