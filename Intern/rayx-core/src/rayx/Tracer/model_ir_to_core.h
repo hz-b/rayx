@@ -21,6 +21,8 @@
 #include "rayx/Io/Error.h"
 #include "rayx/Io/Logging.h"
 #include "rayx/Tracer/model_core.h"
+#include "rayx/Tracer/Kernel/Sources/DipoleSource.h"
+#include "rayx/Tracer/Kernel/Sources/SimpleUndulatorSource.h"
 #include "rayx/Model/model_ir.h"
 #include "rayx/Tracer/Tracer.h"
 
@@ -283,33 +285,12 @@ inline model_core::Source toCore(Ctx& ctx, const model_ir::ProductSource& source
 
 template <typename Ctx>
 inline model_core::Source toCore(Ctx&, const model_ir::SimpleUndulatorSource& source) {
-    return model_core::SimpleUndulatorSource{
-        .undulatorSigmaType = source.undulatorSigmaType,
-        .undulatorLength    = source.undulatorLength,
-        .electronSigmaX     = source.electronSigmaX,
-        .electronSigmaXs    = source.electronSigmaXs,
-        .electronSigmaY     = source.electronSigmaY,
-        .electronSigmaYs    = source.electronSigmaYs,
-        .depth              = source.depth,
-        .photonEnergy       = source.photonEnergy,
-        .polarization       = source.polarization,
-    };
+    return kernel::toCoreSimpleUndulatorSource(source);
 }
 
 template <typename Ctx>
 inline model_core::Source toCore(Ctx&, const model_ir::DipoleSource& source) {
-    return model_core::DipoleSource{
-        .bendingRadius                  = source.bendingRadius,
-        .electronEnergyOrientation      = source.electronEnergyOrientation,
-        .width                          = source.width,
-        .height                         = source.height,
-        .electronEnergy                 = source.electronEnergy,
-        .criticalEnergy                 = source.criticalEnergy,
-        .photonEnergy                   = source.photonEnergy,
-        .verticalElectronBeamDivergence = source.verticalElectronBeamDivergence,
-        .energySpread                   = source.energySpread,
-        .horizontalDivergence           = source.horizontalDivergence,
-    };
+    return kernel::toCoreDipoleSource(source);
 }
 
 //////////////////////////////////////////////////////////////
@@ -338,9 +319,6 @@ inline void collect(Ctx& ctx, int objectId, const model_ir::SurfaceElement& elem
 template <typename Ctx, typename T>
     requires variant_contains_v<T, model_ir::Source>
 inline void collect(Ctx& ctx, int objectId, const T& source) {
-    // the kernel generates rays for point and product sources only, see genRay in Tracer/Kernel/Sources/Source.h
-    if constexpr (!std::is_same_v<T, model_ir::PointSource> && !std::is_same_v<T, model_ir::ProductSource>)
-        throw UnimplementedError() << "ray generation for any source but PointSource and ProductSource";
     ctx.h_sources.push_back(toCore(ctx, source));
     ctx.h_sourceNumRays.push_back(source.numRays);  // every ir source states its total number of rays
     ctx.h_sourceObjectIds.push_back(objectId);

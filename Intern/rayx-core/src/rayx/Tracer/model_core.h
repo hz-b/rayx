@@ -134,20 +134,20 @@ struct ProductSource {
 
 using UndulatorSigmaType = rayx::detail::model_ir::UndulatorSigmaType;
 
+/// the sizes are derived on the host, from the electron beam and the undulator's own radiation
 struct SimpleUndulatorSource {
-    UndulatorSigmaType undulatorSigmaType;
-    double undulatorLength;
-    double electronSigmaX;
-    double electronSigmaXs;
-    double electronSigmaY;
-    double electronSigmaYs;
-    double depth;
-    double photonEnergy;
+    double width;                 ///< sigma of the gaussian position, horizontal [mm]
+    double height;                ///< sigma of the gaussian position, vertical [mm]
+    double depth;                 ///< extent of the uniform position along the beam [mm]
+    double horizontalDivergence;  ///< sigma of the gaussian horizontal angle [rad]
+    double verticalDivergence;    ///< sigma of the gaussian vertical angle [rad]
+    double photonEnergy;          ///< [eV]
     LocalElectricField polarization;
 };
 
 using ElectronEnergyOrientation = rayx::detail::model_ir::ElectronEnergyOrientation;
 
+/// the parameters as the model gives them, plus what is derived from them on the host
 struct DipoleSource {
     double bendingRadius;
     ElectronEnergyOrientation electronEnergyOrientation;
@@ -159,6 +159,12 @@ struct DipoleSource {
     double verticalElectronBeamDivergence;
     double energySpread;
     double horizontalDivergence;
+
+    // derived
+    double gamma;               ///< the electrons' Lorentz factor
+    double verticalDivergence;  ///< of the radiation, including the electron beam
+    double maxFlux;             ///< the largest flux within the energy spread, which energy sampling rejects against
+    double maxIntensity;        ///< the largest intensity over the vertical angle, which angle sampling rejects against
 };
 
 using Source = std::variant<PointSource, ProductSource, SimpleUndulatorSource, DipoleSource>;

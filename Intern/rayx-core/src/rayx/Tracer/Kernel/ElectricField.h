@@ -25,6 +25,7 @@ namespace rayx::detail::kernel {
 
 using LocalElectricField = cvec2;
 using ElectricField      = cvec3;
+using Stokes             = glm::dvec4;  ///< I, Q, U, V
 
 //////////////////////////////////////////////////////////////
 // intensity and polarization
@@ -86,6 +87,22 @@ ALPAKA_FN_ACC inline ElectricField localToGlobalElectricField(const LocalElectri
 
 ALPAKA_FN_ACC inline ElectricField localToGlobalElectricField(const LocalElectricField localField, const glm::dmat3 rotation) {
     return rotation * ElectricField(localField, complex::Complex{0, 0});
+}
+
+//////////////////////////////////////////////////////////////
+// conversion from Stokes to electric field
+//////////////////////////////////////////////////////////////
+
+/**
+ *  A local field with the intensity and polarization of `stokes`. A single coherent field can only describe fully
+ *  polarized light, so for partially polarized light U and V are rescaled to full polarization, keeping I and Q.
+ */
+ALPAKA_FN_ACC inline LocalElectricField stokesToLocalElectricField(const Stokes stokes) {
+    const auto x_real  = glm::sqrt((stokes.x + stokes.y) / 2.0);
+    const auto y_mag   = glm::sqrt((stokes.x - stokes.y) / 2.0);
+    const auto y_theta = -1.0 * glm::atan(stokes.w, stokes.z);
+    const auto y       = complex::polar(y_mag, y_theta);
+    return LocalElectricField(complex::Complex{x_real, 0}, y);
 }
 
 }  // namespace rayx::detail::kernel
