@@ -41,8 +41,10 @@
  *  of different rays never overlap in practice.
  *
  *  Backends need not agree on the numbers drawn for a seed. Integers and uniform floats come out bit identical, but
- *  normals go through exp, log and cos, which differ between backends in the last bits; a rejection loop may then take
- *  a different number of tries, and the ray's later numbers are unrelated to those of another backend.
+ *  normals go through exp, log and cos, which differ between backends in the last bits, so a normal draw agrees only to
+ *  about machine precision. Rarely, when a value lies within a rounding step of a rejection boundary, one backend
+ *  accepts a try that another rejects; that ray then consumes a different amount of counter, and its later numbers
+ *  differ from those of the other backend.
  *
  *  TODO: investigate a device level rng instead of rolling our own -- check whether alpaka offers one we can use,
  *  possibly only after we upgrade alpaka. This may result in different rng engines on different backends, which we probably do not want.
