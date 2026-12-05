@@ -63,7 +63,7 @@ ALPAKA_FN_ACC double sampleDistribution(const model_core::Distribution& __restri
 
 }  // namespace
 
-ALPAKA_FN_ACC Ray genRay(int rayPathIndex, int objectId, const model_core::PointSource& __restrict source, Rng& __restrict rng) {
+ALPAKA_FN_ACC Ray genRay(const int rayPathIndex, const int objectId, const model_core::PointSource& __restrict source, Rng& __restrict rng) {
     // NOTE: changing call order breaks rng determinism
     const auto pos_x   = sampleDistribution(source.rayOrigin[0], rng);
     const auto pos_y   = sampleDistribution(source.rayOrigin[1], rng);
