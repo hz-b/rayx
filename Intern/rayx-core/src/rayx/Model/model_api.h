@@ -35,6 +35,9 @@ inline bool isFixed(const model_ir::Distribution& dist) {
                           [](const model_ir::ValuesDistribution& d) {
                               return std::all_of(d.values.begin(), d.values.end(), [&](double v) { return v == d.values.front(); });
                           },
+                          [](const model_ir::WeightedValuesDistribution& d) {
+                              return std::all_of(d.values.begin(), d.values.end(), [&](double v) { return v == d.values.front(); });
+                          },
                       },
                       dist);
 }
@@ -176,11 +179,12 @@ struct SurfaceElement {
 // source building blocks
 //////////////////////////////////////////////////////////////
 
-using UniformDistribution  = rayx::detail::model_ir::UniformDistribution;
-using GaussianDistribution = rayx::detail::model_ir::GaussianDistribution;
-using ValuesDistribution   = rayx::detail::model_ir::ValuesDistribution;
-using Distribution         = rayx::detail::model_ir::Distribution;
-using ProductDistribution  = rayx::detail::model_ir::ProductDistribution;
+using UniformDistribution        = rayx::detail::model_ir::UniformDistribution;
+using GaussianDistribution       = rayx::detail::model_ir::GaussianDistribution;
+using ValuesDistribution         = rayx::detail::model_ir::ValuesDistribution;
+using WeightedValuesDistribution = rayx::detail::model_ir::WeightedValuesDistribution;
+using Distribution               = rayx::detail::model_ir::Distribution;
+using ProductDistribution        = rayx::detail::model_ir::ProductDistribution;
 
 //////////////////////////////////////////////////////////////
 // sources

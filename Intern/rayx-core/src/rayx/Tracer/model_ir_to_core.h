@@ -58,14 +58,14 @@ struct Context {
     std::vector<double> h_materialEnergies;
     std::vector<std::complex<double>> h_materialRefractiveIndices;
 
-    // the prefix weights of the ValuesDistributions. they are computed here, so they need storage of their own.
+    // the prefix weights of the WeightedValuesDistributions. they are computed here, so they need storage of their own.
     // moving the inner vectors (when the outer one grows) keeps their data pointers valid.
     std::vector<std::vector<double>> h_prefixWeights;
 
     // device buffers that are referenced by pointer from within the core model, instead of being a field of model_core::TraceParams
     std::vector<model_core::Buf<Acc, model_core::CoatingLayer>> d_coatings;  // one per coating
-    std::vector<model_core::Buf<Acc, double>> d_distributionPrefixWeights;   // one per ValuesDistribution
-    std::vector<model_core::Buf<Acc, double>> d_distributionValues;          // one per ValuesDistribution
+    std::vector<model_core::Buf<Acc, double>> d_distributionPrefixWeights;   // one per WeightedValuesDistribution
+    std::vector<model_core::Buf<Acc, double>> d_distributionValues;          // one per ValuesDistribution and WeightedValuesDistribution
 
     /**
      *  the async copies read from the host buffers above, so the queue must be done with them before they die.
@@ -158,19 +158,28 @@ inline model_core::Behavior toCore(Ctx& ctx, const model_ir::Behavior& behavior)
 
 template <typename R, typename Ctx>
 inline R toCore(Ctx& ctx, const model_ir::ValuesDistribution& dist) {
+    // copied straight from the ir, which stays alive until alpaka::wait(q)
+    auto d_values = upload(ctx, dist.values);
+
+    auto result = model_core::ValuesDistribution{
+        .values = alpaka::getPtrNative(d_values),
+        .size   = static_cast<int>(dist.values.size()),
+    };
+    ctx.d_distributionValues.push_back(std::move(d_values));
+    return result;
+}
+
+template <typename R, typename Ctx>
+inline R toCore(Ctx& ctx, const model_ir::WeightedValuesDistribution& dist) {
     const auto size = dist.values.size();
 
-    if (dist.weights && dist.weights->size() != size)
-        throw InvalidInputError() << "ValuesDistribution: " << dist.weights->size() << " weights for " << size
+    if (dist.weights.size() != size)
+        throw InvalidInputError() << "WeightedValuesDistribution: " << dist.weights.size() << " weights for " << size
                                   << " values, they must have the same size";
 
+    // TODO: this algorithm can actually run on device
     std::vector<double> prefixWeights(size);
-
-    // TODO: these algorithms can actually run on device
-    if (dist.weights)
-        std::inclusive_scan(dist.weights->begin(), dist.weights->end(), prefixWeights.begin());
-    else
-        std::iota(prefixWeights.begin(), prefixWeights.end(), 1.0);
+    std::inclusive_scan(dist.weights.begin(), dist.weights.end(), prefixWeights.begin());
 
     // keep the computed data alive until the async copy has finished
     const auto& h_prefixWeights = ctx.h_prefixWeights.emplace_back(std::move(prefixWeights));
@@ -179,7 +188,7 @@ inline R toCore(Ctx& ctx, const model_ir::ValuesDistribution& dist) {
     auto d_prefixWeights = upload(ctx, h_prefixWeights);
     auto d_values        = upload(ctx, dist.values);
 
-    auto result = model_core::ValuesDistribution{
+    auto result = model_core::WeightedValuesDistribution{
         .prefixWeights = alpaka::getPtrNative(d_prefixWeights),
         .values        = alpaka::getPtrNative(d_values),
         .weightSum     = size > 0 ? h_prefixWeights.back() : 0.0,
@@ -240,7 +249,11 @@ inline model_core::Source toCore(Ctx& ctx, const model_ir::PointSource& source) 
 
 template <typename Ctx>
 inline model_core::Source toCore(Ctx& ctx, const model_ir::ProductSource& source) {
-    // TODO: model_core::ProductSource has no numRaysPerCombination, so ray generation cannot tell the combinations apart yet
+    const auto numValues = [](const model_ir::ProductDistribution& dist) -> int {
+        if (const auto* d = std::get_if<model_ir::ValuesDistribution>(&dist)) return static_cast<int>(d->values.size());
+        return 1;  // a fixed value
+    };
+
     return model_core::ProductSource{
         .rayOffset = source.rayOffset,
         .rayOrigin =
@@ -256,6 +269,15 @@ inline model_core::Source toCore(Ctx& ctx, const model_ir::ProductSource& source
             },
         .photonEnergy = toCore(ctx, source.rayEnergy),
         .polarization = source.polarization,
+        .dims =
+            {
+                numValues(source.rayOrigin[0]),
+                numValues(source.rayOrigin[1]),
+                numValues(source.rayOrigin[2]),
+                numValues(source.rayAngle[0]),
+                numValues(source.rayAngle[1]),
+                numValues(source.rayEnergy),
+            },
     };
 }
 
@@ -316,8 +338,9 @@ inline void collect(Ctx& ctx, int objectId, const model_ir::SurfaceElement& elem
 template <typename Ctx, typename T>
     requires variant_contains_v<T, model_ir::Source>
 inline void collect(Ctx& ctx, int objectId, const T& source) {
-    // the kernel generates rays for point sources only, see genRay in Tracer/Kernel/Sources/PointSource.h
-    if constexpr (!std::is_same_v<T, model_ir::PointSource>) throw UnimplementedError() << "ray generation for any source but PointSource";
+    // the kernel generates rays for point and product sources only, see genRay in Tracer/Kernel/Sources/Source.h
+    if constexpr (!std::is_same_v<T, model_ir::PointSource> && !std::is_same_v<T, model_ir::ProductSource>)
+        throw UnimplementedError() << "ray generation for any source but PointSource and ProductSource";
     ctx.h_sources.push_back(toCore(ctx, source));
     ctx.h_sourceNumRays.push_back(source.numRays);  // every ir source states its total number of rays
     ctx.h_sourceObjectIds.push_back(objectId);

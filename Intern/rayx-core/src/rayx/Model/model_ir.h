@@ -199,12 +199,16 @@ struct GaussianDistribution {
 
 struct ValuesDistribution {
     std::vector<double> values;
-    std::optional<std::vector<double>> weights;  // if provided, must have same size as values.
-    // bool smooth; // TODO: makes sense for Distribution but not for ProductDistribution.
 };
 
-using Distribution        = std::variant<double, UniformDistribution, GaussianDistribution, ValuesDistribution>;
-using ProductDistribution = std::variant<double, ValuesDistribution>; // TODO: ValuesDitribution must not have weights or smooth
+struct WeightedValuesDistribution {
+    std::vector<double> values;
+    std::vector<double> weights;  // one per value, so the same size as values
+    // bool smooth; // TODO: implement
+};
+
+using Distribution        = std::variant<double, UniformDistribution, GaussianDistribution, ValuesDistribution, WeightedValuesDistribution>;
+using ProductDistribution = std::variant<double, ValuesDistribution>;
 
 //////////////////////////////////////////////////////////////
 // sources

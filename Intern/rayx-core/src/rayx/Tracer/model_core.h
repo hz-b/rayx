@@ -90,15 +90,21 @@ struct SurfaceElementGeometry {
 using UniformDistribution  = model_ir::UniformDistribution;
 using GaussianDistribution = model_ir::GaussianDistribution;
 
-/// points into one of Bufs::distributionPrefixWeights and one of Bufs::distributionValues
+/// points into one of TraceParams::distributionValues; every value is equally likely
 struct ValuesDistribution {
+    double* values;
+    int size;
+};
+
+/// points into one of TraceParams::distributionPrefixWeights and one of TraceParams::distributionValues
+struct WeightedValuesDistribution {
     double* prefixWeights;
     double* values;
     double weightSum;
     int size;
 };
 
-using Distribution        = std::variant<double, UniformDistribution, GaussianDistribution, ValuesDistribution>;
+using Distribution        = std::variant<double, UniformDistribution, GaussianDistribution, ValuesDistribution, WeightedValuesDistribution>;
 using ProductDistribution = std::variant<double, ValuesDistribution>;
 
 //////////////////////////////////////////////////////////////
@@ -119,6 +125,11 @@ struct ProductSource {
     std::array<ProductDistribution, 2> rayAngle;
     ProductDistribution photonEnergy;
     LocalElectricField polarization;
+    /**
+     *  the number of values of each distribution, in the order origin x, y, z, angle phi, psi, energy; 1 for a fixed
+     *  value. A ray's index within the source is split into one index per distribution by these, in this order.
+     */
+    std::array<int, 6> dims;
 };
 
 using UndulatorSigmaType = rayx::detail::model_ir::UndulatorSigmaType;
@@ -216,8 +227,8 @@ struct TraceParams {
 
     // additional resources for materials, coatings and distributions
     std::vector<Buf<Acc, CoatingLayer>> coatings;             // one per coating
-    std::vector<Buf<Acc, double>> distributionPrefixWeights;  // one per ValuesDistribution
-    std::vector<Buf<Acc, double>> distributionValues;         // one per ValuesDistribution
+    std::vector<Buf<Acc, double>> distributionPrefixWeights;  // one per WeightedValuesDistribution
+    std::vector<Buf<Acc, double>> distributionValues;         // one per ValuesDistribution and WeightedValuesDistribution
     Buf<Acc, int32_t> materialOffsets;
     Buf<Acc, double> materialEnergies;
     Buf<Acc, std::complex<double>> materialRefractiveIndices;
