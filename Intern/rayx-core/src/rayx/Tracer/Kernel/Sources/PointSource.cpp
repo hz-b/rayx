@@ -43,9 +43,25 @@ ALPAKA_FN_ACC double sampleDistribution(const model_core::ValuesDistribution& __
 }
 
 ALPAKA_FN_ACC double sampleDistribution(const model_core::WeightedValuesDistribution& __restrict dist, Rng& __restrict rng) {
-    // TODO: implement optional smooth (linear interpolation)
-    auto idx = binary_search(rng.nextDouble() * dist.weightSum, dist.prefixWeights, dist.size);
-    return dist.values[idx];
+    if (!dist.smooth) {
+        const auto idx = binary_search(rng.nextDouble() * dist.weightSum, dist.prefixWeights, dist.size);
+        return dist.values[idx];
+    }
+
+    // a single value has no segment to spread over
+    if (dist.size < 2) return dist.values[0];
+
+    // pick a segment by its area, then a point in it by inverting the distribution function of the linear density
+    const auto idx = binary_search(rng.nextDouble() * dist.weightSum, dist.prefixWeights, dist.size - 1);
+    const auto w0  = dist.weights[idx];
+    const auto w1  = dist.weights[idx + 1];
+    const auto u   = rng.nextDouble();
+
+    // the solution of w0 s + (w1 - w0) s^2 / 2 = u (w0 + w1) / 2 for s in [0, 1], rationalized so that it stays exact
+    // for w0 == w1, where it is u, and does not cancel when w1 - w0 is small
+    const auto denominator = w0 + glm::sqrt(w0 * w0 + (w1 * w1 - w0 * w0) * u);
+    const auto s           = denominator > 0.0 ? u * (w0 + w1) / denominator : 0.0;
+    return dist.values[idx] + s * (dist.values[idx + 1] - dist.values[idx]);
 }
 
 /// one sample of `dist`; a plain double is a fixed value and draws no random number

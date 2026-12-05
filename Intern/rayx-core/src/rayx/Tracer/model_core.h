@@ -96,12 +96,21 @@ struct ValuesDistribution {
     int size;
 };
 
-/// points into one of TraceParams::distributionPrefixWeights and one of TraceParams::distributionValues
+/**
+ *  points into one of TraceParams::distributionPrefixWeights and one of TraceParams::distributionValues, and when
+ *  smooth into one of TraceParams::distributionWeights.
+ *
+ *  Not smooth: prefixWeights has one entry per value, the running sum of the weights.
+ *  Smooth: the density is linear between neighbouring values, so prefixWeights has one entry per segment between two
+ *  neighbours, the running sum of the segments' areas, and weights holds the density at each value.
+ */
 struct WeightedValuesDistribution {
     double* prefixWeights;
     double* values;
+    double* weights;  ///< only when smooth, nullptr otherwise
     double weightSum;
-    int size;
+    int size;  ///< the number of values
+    bool smooth;
 };
 
 using Distribution        = std::variant<double, UniformDistribution, GaussianDistribution, ValuesDistribution, WeightedValuesDistribution>;
@@ -234,6 +243,7 @@ struct TraceParams {
     // additional resources for materials, coatings and distributions
     std::vector<Buf<Acc, CoatingLayer>> coatings;             // one per coating
     std::vector<Buf<Acc, double>> distributionPrefixWeights;  // one per WeightedValuesDistribution
+    std::vector<Buf<Acc, double>> distributionWeights;        // one per smooth WeightedValuesDistribution
     std::vector<Buf<Acc, double>> distributionValues;         // one per ValuesDistribution and WeightedValuesDistribution
     Buf<Acc, int32_t> materialOffsets;
     Buf<Acc, double> materialEnergies;

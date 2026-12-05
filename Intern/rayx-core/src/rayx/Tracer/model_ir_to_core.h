@@ -67,6 +67,7 @@ struct Context {
     // device buffers that are referenced by pointer from within the core model, instead of being a field of model_core::TraceParams
     std::vector<model_core::Buf<Acc, model_core::CoatingLayer>> d_coatings;  // one per coating
     std::vector<model_core::Buf<Acc, double>> d_distributionPrefixWeights;   // one per WeightedValuesDistribution
+    std::vector<model_core::Buf<Acc, double>> d_distributionWeights;         // one per smooth WeightedValuesDistribution
     std::vector<model_core::Buf<Acc, double>> d_distributionValues;          // one per ValuesDistribution and WeightedValuesDistribution
 
     /**
@@ -178,24 +179,42 @@ inline R toCore(Ctx& ctx, const model_ir::WeightedValuesDistribution& dist) {
     if (dist.weights.size() != size)
         throw InvalidInputError() << "WeightedValuesDistribution: " << dist.weights.size() << " weights for " << size
                                   << " values, they must have the same size";
+    if (dist.smooth && !std::is_sorted(dist.values.begin(), dist.values.end()))
+        throw InvalidInputError() << "WeightedValuesDistribution: a smooth distribution needs its values sorted ascending";
 
+    // the masses to draw from: one per value, or one per segment between two neighbouring values when smooth
     // TODO: this algorithm can actually run on device
-    std::vector<double> prefixWeights(size);
-    std::inclusive_scan(dist.weights.begin(), dist.weights.end(), prefixWeights.begin());
+    std::vector<double> prefixWeights;
+    if (!dist.smooth) {
+        prefixWeights.resize(size);
+        std::inclusive_scan(dist.weights.begin(), dist.weights.end(), prefixWeights.begin());
+    } else if (size >= 2) {
+        prefixWeights.resize(size - 1);
+        for (size_t i = 0; i + 1 < size; ++i)
+            prefixWeights[i] = (dist.weights[i] + dist.weights[i + 1]) / 2.0 * (dist.values[i + 1] - dist.values[i]);
+        std::inclusive_scan(prefixWeights.begin(), prefixWeights.end(), prefixWeights.begin());
+    }
 
     // keep the computed data alive until the async copy has finished
     const auto& h_prefixWeights = ctx.h_prefixWeights.emplace_back(std::move(prefixWeights));
 
-    // the values are copied straight from the ir, which stays alive until alpaka::wait(q)
+    // the values and weights are copied straight from the ir, which stays alive until alpaka::wait(q)
     auto d_prefixWeights = upload(ctx, h_prefixWeights);
     auto d_values        = upload(ctx, dist.values);
 
     auto result = model_core::WeightedValuesDistribution{
         .prefixWeights = alpaka::getPtrNative(d_prefixWeights),
         .values        = alpaka::getPtrNative(d_values),
-        .weightSum     = size > 0 ? h_prefixWeights.back() : 0.0,
+        .weights       = nullptr,
+        .weightSum     = h_prefixWeights.empty() ? 0.0 : h_prefixWeights.back(),
         .size          = static_cast<int>(size),
+        .smooth        = dist.smooth,
     };
+    if (dist.smooth) {
+        auto d_weights = upload(ctx, dist.weights);
+        result.weights = alpaka::getPtrNative(d_weights);
+        ctx.d_distributionWeights.push_back(std::move(d_weights));
+    }
     ctx.d_distributionPrefixWeights.push_back(std::move(d_prefixWeights));
     ctx.d_distributionValues.push_back(std::move(d_values));
     return result;
@@ -445,6 +464,7 @@ inline model_core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devA
         // additional resources for materials, coatings and distributions
         .coatings                  = std::move(ctx.d_coatings),
         .distributionPrefixWeights = std::move(ctx.d_distributionPrefixWeights),
+        .distributionWeights       = std::move(ctx.d_distributionWeights),
         .distributionValues        = std::move(ctx.d_distributionValues),
         .materialOffsets           = std::move(d_materialOffsets),
         .materialEnergies          = std::move(d_materialEnergies),

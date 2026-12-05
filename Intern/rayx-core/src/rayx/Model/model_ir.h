@@ -204,7 +204,12 @@ struct ValuesDistribution {
 struct WeightedValuesDistribution {
     std::vector<double> values;
     std::vector<double> weights;  // one per value, so the same size as values
-    // bool smooth; // TODO: implement
+    /**
+     *  false: only the values themselves are drawn, each with probability proportional to its weight.
+     *  true: the weights are samples of a density at the values, which is linear in between, and any value from the
+     *  first to the last can be drawn. The values must then be sorted ascending.
+     */
+    bool smooth;
 };
 
 using Distribution        = std::variant<double, UniformDistribution, GaussianDistribution, ValuesDistribution, WeightedValuesDistribution>;
