@@ -135,8 +135,8 @@ using SlopeError = rayx::detail::model_ir::SlopeError;
 
 struct CoatingLayer {
     Material material;
-    double thickness;
-    double roughness;
+    double thickness;  ///< [nm], unlike other lengths
+    double roughness;  ///< [nm], unlike other lengths
 };
 
 using Coating = std::vector<CoatingLayer>;
@@ -150,8 +150,8 @@ using CrystalBehavior  = rayx::detail::model_ir::CrystalBehavior;
 
 struct FoilBehavior {
     Material substrate;
-    double substrateThickness;
-    double substrateRoughness;
+    double substrateThickness;  ///< [nm], unlike other lengths
+    double substrateRoughness;  ///< [nm], unlike other lengths
     Coating coating;
 };
 
