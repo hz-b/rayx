@@ -135,6 +135,23 @@ inline std::ostream& operator<<(std::ostream& os, const RayAttrMask mask) {
     return os;
 }
 
+/**
+ *  The events of a trace, one column per attribute; an attribute that was not recorded has an empty column.
+ *
+ *  Per event:
+ *  - path_id: a running number over the rays of a trace, the sources' rays one after another in beamline order, each
+ *    source's rays in its own order. In sequential tracing there is one source, so it is the ray's index there.
+ *  - path_event_id: counts the events of a path up from 0, without gaps. Event 0 is the emission at the source
+ *    (EventType::Emitted), then one event per element hit. A ray that misses the next element ends there, and
+ *    nothing is recorded for the miss. Absorbed ends a path.
+ *  - object_id: the index of the object in Beamline::objects.
+ *  - position, direction, electric_field: in the frame of the object the event happened at. The direction is a unit
+ *    vector, the one the ray leaves with, and the field is transverse to it (see ElectricField.h for its convention).
+ *  - optical_path_length [mm]: grows by the distance travelled between events.
+ *  - energy [eV]: never changes along a path; no element changes a photon's energy.
+ *
+ *  |E|^2 never increases along a path, since no element amplifies.
+ */
 struct Rays {
 #define X(snake, upper_snake, camel, pascal, type) std::vector<type> camel;
     RAYX_RAY_ATTRS(X)

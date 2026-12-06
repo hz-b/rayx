@@ -41,7 +41,7 @@ correctness).
 
 - Units: lengths in mm, angles in rad, photon energies in eV. Exception: the thicknesses of coating layers and
   foils are in nm.
-- The beam travels along +z, y is up.
+- Coordinates are right-handed: the beam travels along +z, y is up, so x points to the left looking downstream.
 - A source emits along its local +z. A ray's direction is built from a horizontal angle phi and a vertical angle psi:
   `(cos psi sin phi, -sin psi, cos psi cos phi)`. A source's local electric field is given in the ray's own frame:
   first component horizontal (the direction phi grows in), second vertical.

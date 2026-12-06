@@ -2,6 +2,20 @@
  *  @file
  *  @brief The model as a user of rayx writes it.
  *
+ *  Conventions of the whole model:
+ *  - Units: lengths in mm, angles in rad, photon energies in eV. Exception: thicknesses of coating layers and foils
+ *    are in nm.
+ *  - Coordinates are right-handed. The beam travels along +z, y is up, so x = cross(y, z) points to the left, looking
+ *    downstream.
+ *  - `globalTransform` maps an object's local frame to the global one. Moving every object of a beamline by the same
+ *    rigid motion changes no result recorded in the objects' own frames.
+ *  - A source emits along its local +z. A ray's direction is built from a horizontal angle phi and a vertical angle
+ *    psi: (cos psi sin phi, -sin psi, cos psi cos phi).
+ *  - An element's surface lies in its local xz plane with its normal along local +y. A ray arriving at grazing angle
+ *    theta travels along local (0, -sin theta, cos theta); a mirror reflects it to (0, sin theta, cos theta).
+ *  - Fields are complex amplitudes of e^{i(k.r - omega t)}: in free space a ray's phase grows by +k times its optical
+ *    path. Refractive indices are n = 1 - delta + i beta, beta >= 0 absorbing.
+ *
  *  rules:
  *  - alias ir until it diverges
  */
@@ -103,6 +117,11 @@ struct CoatingLayer {
     double thickness;  ///< [nm], unlike other lengths
 };
 
+/**
+ *  The layers on a mirror's or foil's substrate, from layer 0, facing vacuum, down to the one on the substrate. The
+ *  stack reflects and transmits as the textbook recursion over sharp interfaces does (Parratt for reflection, Airy
+ *  for transmission), for any number of layers, s and p alike; a layer of thickness 0 is no layer.
+ */
 using Coating = std::vector<CoatingLayer>;
 
 using DetectorBehavior = rayx::detail::model_ir::DetectorBehavior;
@@ -151,6 +170,13 @@ struct SurfaceElement {
 // source building blocks
 //////////////////////////////////////////////////////////////
 
+/**
+ *  The distributions of a PointSource, each drawn independently per ray:
+ *  - a double: that value, always.
+ *  - UniformDistribution{center, width}: uniform on [center - width / 2, center + width / 2]; width is the full width.
+ *  - GaussianDistribution{mean, standardDeviation}: normal.
+ *  - WeightedValuesDistribution: see its own documentation.
+ */
 using UniformDistribution        = rayx::detail::model_ir::UniformDistribution;
 using GaussianDistribution       = rayx::detail::model_ir::GaussianDistribution;
 using WeightedValuesDistribution = rayx::detail::model_ir::WeightedValuesDistribution;
@@ -193,6 +219,9 @@ using ProductDistribution = std::variant<double, ValuesDistribution, LinSpaceDis
  *  randomly sampled source.
  *  ray attributes are independently sampled from the specified distributions.
  *  can create coherent plane or spherical waves.
+ *
+ *  Emits exactly numRays rays. The draws depend only on the trace's seed and the ray's index, so the same seed gives
+ *  the same rays.
  */
 struct PointSource {
     glm::dmat4 globalTransform;
