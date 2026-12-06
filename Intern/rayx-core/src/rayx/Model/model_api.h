@@ -159,7 +159,7 @@ using Distribution               = rayx::detail::model_ir::Distribution;
 /**
  *  numSamples values evenly spaced from `from` to `to`, both included: the first value is exactly from, the last
  *  exactly to, and value i between them is from + i (to - from) / (numSamples - 1) up to round-off. With
- *  numSamples == 1 the only value is from. to may be below from, which runs the values backwards.
+ *  numSamples == 1 the only value is `from`. `to` may be below `from`, which runs the values backwards.
  *  numSamples must be at least 1.
  *
  *  couplingId: distributions of one ProductSource with the same couplingId step through their values together, with
