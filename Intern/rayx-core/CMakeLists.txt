@@ -43,6 +43,133 @@ endif()
 
 # -----------------------
 
+# ---- Target setup ----
+# Everything a target compiled from rayx-core's sources needs: the library itself, and the test binary, which builds
+# the same sources so that it can reach the internals the shared library hides.
+set(RAYX_CORE_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+
+function(rayx_core_setup_target target)
+    alpaka_target(${target})
+
+    # -----OpenMP--------
+    find_package(OpenMP)
+
+    if(OpenMP_CXX_FOUND)
+        target_link_libraries(${target} PUBLIC OpenMP::OpenMP_CXX)
+        prepend_xcompiler(OpenMP_CXX_FLAGS OpenMP_CUDA_FLAGS)
+        target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:${OpenMP_CUDA_FLAGS}>)
+    else()
+        message(STATUS "OpenMP not found")
+    endif()
+
+    # -------------------
+
+    # ---- Device code ----
+    # The kernel reads std::variant and std::optional in device code: variants through std::holds_alternative and
+    # std::get_if, optionals through operator bool and operator*. Those are constexpr but host only, so nvcc rejects them
+    # without this flag. Never use std::visit, std::get or optional::value() in device code: each pulls in a throw helper
+    # that is not constexpr, which the flag does not cover. alpaka 3.0 adds the flag itself, so this becomes redundant
+    # after that upgrade.
+    target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>)
+
+    # ---------------------
+
+    # ---- Warnings ----
+    if(MSVC)
+        message(STATUS "MSVC")
+
+        set(MSVC_CXX_FLAGS /W3) # enable warning level 3
+        list(APPEND MSVC_CXX_FLAGS /wd4251) # disable warnings related to missing DLL export annotation on members of exported classes
+        list(APPEND MSVC_CXX_FLAGS /wd4267) # disable warnings related to narrowing conversion
+        list(APPEND MSVC_CXX_FLAGS /Zc:preprocessor) # enable __VA_OPT__
+        if(RAYX_WERROR)
+            list(APPEND MSVC_CXX_FLAGS /WX) # handle warnings as errors
+        endif()
+        prepend_xcompiler(MSVC_CXX_FLAGS MSVC_CUDA_FLAGS)
+        list(APPEND MSVC_CUDA_FLAGS --diag-suppress 1394) # disable warnings related to missing DLL export annotation on members of exported classes
+
+        target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${MSVC_CXX_FLAGS}>)
+        target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:${MSVC_CUDA_FLAGS}>)
+        target_compile_definitions(${target} PRIVATE _CRT_SECURE_NO_WARNINGS)
+    else()
+        message(STATUS "GCC or Clang")
+
+        target_compile_options(${target} PRIVATE -Wall -Wextra)
+        target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wpedantic>)
+
+        target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fvisibility=hidden>)
+        target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler="-fvisibility=hidden">)
+
+        if(RAYX_KERNEL_DEBUG)
+            # print cuda device function properties
+            target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-Xptxas="-v">)
+            # generate line number information for  device code. usefull when profiling with nvidia nsight compute
+            target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo>)
+        endif()
+
+        # Enable werror if requested (mostly used for CI)
+        if(RAYX_WERROR)
+            target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Werror>)
+            target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-Werror all-warnings>)
+        endif()
+    endif()
+
+    # ------------------
+
+    # ---- H5 ----
+
+    if(RAYX_H5_ENABLED)
+        target_link_libraries(${target} PUBLIC ${RAYX_HDF5_LIBRARIES})
+        target_include_directories(${target} SYSTEM PUBLIC ${RAYX_HDF5_INCLUDE_DIRS})
+        target_compile_definitions(${target} PUBLIC ${RAYX_HDF5_DEFINITIONS})
+        # public: tells users whether the h5 writer (rayx/Io/H5Writer.h) exists
+        target_compile_definitions(${target} PUBLIC RAYX_H5_ENABLED)
+    endif()
+
+    # -------------
+
+    # ---- Defines ----
+    # RAYX_DETAIL_* are for building rayx only and stay private; the public ones are part of the api.
+    target_compile_definitions(${target}
+        PRIVATE RAYX_DETAIL_BUILD_DLL
+        PRIVATE RAYX_DETAIL_DATA_DIR="${INSTALL_DATA_DIR}"
+        PRIVATE RAYX_DETAIL_FONTS_DIR="${INSTALL_FONTS_DIR}"
+        PRIVATE $<$<CONFIG:Debug>:RAYX_DETAIL_DEBUG_MODE>
+        PRIVATE $<$<CONFIG:RelWithDebInfo>:RAYX_DETAIL_DEBUG_MODE>
+        PUBLIC GLM_ENABLE_EXPERIMENTAL
+        # glm::tvec/tmat over a complex scalar are only default constructible without the swizzle unions
+        PUBLIC GLM_FORCE_XYZW_ONLY
+    )
+
+    # public: tell users which backends this build of rayx was compiled with
+    if(alpaka_ACC_GPU_CUDA_ENABLE)
+        target_include_directories(${target} PUBLIC ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})
+        target_compile_definitions(${target} PUBLIC RAYX_CUDA_ENABLED)
+    endif()
+    if(alpaka_ACC_CPU_B_OMP2_T_SEQ_ENABLE)
+        target_compile_definitions(${target} PUBLIC RAYX_OPENMP_ENABLED)
+    endif()
+
+    # -----------------
+
+    # ---- Dependencies ----
+    target_include_directories(${target} PRIVATE ${RAYX_CORE_SOURCE_DIR}/src)
+    target_include_directories(${target} SYSTEM INTERFACE ${RAYX_CORE_SOURCE_DIR}/src)
+    target_include_directories(${target} SYSTEM PUBLIC
+        ${RAYX_CORE_SOURCE_DIR}/../../Extern/glm/glm/
+        ${RAYX_CORE_SOURCE_DIR}/../../Extern/rapidxml-1.13/
+        ${RAYX_CORE_SOURCE_DIR}/../../Extern/alpaka/include/
+    )
+    target_link_libraries(${target} PUBLIC alpaka::alpaka)
+    if(RAYX_H5_ENABLED)
+        target_link_libraries(${target} PUBLIC HighFive::HighFive)
+    endif()
+
+    # ------------------------
+endfunction()
+
+# ----------------------
+
 # ---- Project ----
 project(rayx-core VERSION ${RAYX_VERSION})
 file(GLOB_RECURSE SOURCE ${PROJECT_SOURCE_DIR}/src/*.cpp)
@@ -61,133 +188,16 @@ else()
     add_library(${PROJECT_NAME} SHARED ${SOURCE})
 endif()
 
-alpaka_target(${PROJECT_NAME})
 alpaka_source(${ALPAKA_SOURCE})
-# -----------------
-
-# -----OpenMP--------
-find_package(OpenMP)
-
-if(OpenMP_CXX_FOUND)
-    target_link_libraries(${PROJECT_NAME} PUBLIC OpenMP::OpenMP_CXX)
-    prepend_xcompiler(OpenMP_CXX_FLAGS OpenMP_CUDA_FLAGS)
-    target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:${OpenMP_CUDA_FLAGS}>)
-else()
-    message(STATUS "OpenMP not found")
-endif()
-
-# -------------------
-
-# ---- Device code ----
-# The kernel reads std::variant and std::optional in device code: variants through std::holds_alternative and
-# std::get_if, optionals through operator bool and operator*. Those are constexpr but host only, so nvcc rejects them
-# without this flag. Never use std::visit, std::get or optional::value() in device code: each pulls in a throw helper
-# that is not constexpr, which the flag does not cover. alpaka 3.0 adds the flag itself, so this becomes redundant
-# after that upgrade.
-target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>)
-
-# ---------------------
-
-# ---- Warnings ----
-if(MSVC)
-    message(STATUS "MSVC")
-
-    set(MSVC_CXX_FLAGS /W3) # enable warning level 3
-    list(APPEND MSVC_CXX_FLAGS /wd4251) # disable warnings related to missing DLL export annotation on members of exported classes
-    list(APPEND MSVC_CXX_FLAGS /wd4267) # disable warnings related to narrowing conversion
-    list(APPEND MSVC_CXX_FLAGS /Zc:preprocessor) # enable __VA_OPT__
-    if(RAYX_WERROR)
-        list(APPEND MSVC_CXX_FLAGS /WX) # handle warnings as errors
-    endif()
-    prepend_xcompiler(MSVC_CXX_FLAGS MSVC_CUDA_FLAGS)
-    list(APPEND MSVC_CUDA_FLAGS --diag-suppress 1394) # disable warnings related to missing DLL export annotation on members of exported classes
-
-    target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${MSVC_CXX_FLAGS}>)
-    target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:${MSVC_CUDA_FLAGS}>)
-    target_compile_definitions(${PROJECT_NAME} PRIVATE _CRT_SECURE_NO_WARNINGS)
-else()
-    message(STATUS "GCC or Clang")
-
-    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra)
-    target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wpedantic>)
-
-    target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fvisibility=hidden>)
-    target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler="-fvisibility=hidden">)
-
-    if(RAYX_KERNEL_DEBUG)
-        # print cuda device function properties
-        target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-Xptxas="-v">)
-        # generate line number information for  device code. usefull when profiling with nvidia nsight compute
-        target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo>)
-    endif()
-
-    # Enable werror if requested (mostly used for CI)
-    if(RAYX_WERROR)
-        target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Werror>)
-        target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-Werror all-warnings>)
-    endif()
-endif()
-
-# ------------------
-
-# ---- H5 ----
-
-if(RAYX_H5_ENABLED)
-    target_link_libraries(${PROJECT_NAME} PUBLIC ${RAYX_HDF5_LIBRARIES})
-    target_include_directories(${PROJECT_NAME} SYSTEM PUBLIC ${RAYX_HDF5_INCLUDE_DIRS})
-    target_compile_definitions(${PROJECT_NAME} PUBLIC ${RAYX_HDF5_DEFINITIONS})
-    # public: tells users whether the h5 writer (rayx/Io/H5Writer.h) exists
-    target_compile_definitions(${PROJECT_NAME} PUBLIC RAYX_H5_ENABLED)
-endif()
-
-# -------------
-
-# ---- Defines ----
-# RAYX_DETAIL_* are for building rayx only and stay private; the public ones are part of the api.
-target_compile_definitions(${PROJECT_NAME}
-    PRIVATE RAYX_DETAIL_BUILD_DLL
-    PRIVATE RAYX_DETAIL_DATA_DIR="${INSTALL_DATA_DIR}"
-    PRIVATE RAYX_DETAIL_FONTS_DIR="${INSTALL_FONTS_DIR}"
-    PRIVATE $<$<CONFIG:Debug>:RAYX_DETAIL_DEBUG_MODE>
-    PRIVATE $<$<CONFIG:RelWithDebInfo>:RAYX_DETAIL_DEBUG_MODE>
-    PUBLIC GLM_ENABLE_EXPERIMENTAL
-    # glm::tvec/tmat over a complex scalar are only default constructible without the swizzle unions
-    PUBLIC GLM_FORCE_XYZW_ONLY
-)
-
-# public: tell users which backends this build of rayx was compiled with
-if(alpaka_ACC_GPU_CUDA_ENABLE)
-    target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})
-    target_compile_definitions(${PROJECT_NAME} PUBLIC RAYX_CUDA_ENABLED)
-endif()
-if(alpaka_ACC_CPU_B_OMP2_T_SEQ_ENABLE)
-    target_compile_definitions(${PROJECT_NAME} PUBLIC RAYX_OPENMP_ENABLED)
-endif()
-
+rayx_core_setup_target(${PROJECT_NAME})
 # -----------------
 
 # ---- Tests ----
-# tests/ is added once it has a CMakeLists.txt.
-if(RAYX_BUILD_RAYX_TESTS AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/CMakeLists.txt)
+if(RAYX_BUILD_RAYX_TESTS)
     add_subdirectory(tests)
 endif()
 
 # ---------------
-
-# ---- Dependencies ----
-target_include_directories(${PROJECT_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/src)
-target_include_directories(${PROJECT_NAME} SYSTEM INTERFACE ${PROJECT_SOURCE_DIR}/src)
-target_include_directories(${PROJECT_NAME} SYSTEM PUBLIC
-    ${PROJECT_SOURCE_DIR}/../../Extern/glm/glm/
-    ${PROJECT_SOURCE_DIR}/../../Extern/rapidxml-1.13/
-    ${PROJECT_SOURCE_DIR}/../../Extern/alpaka/include/
-)
-target_link_libraries(${PROJECT_NAME} PUBLIC alpaka::alpaka)
-if(RAYX_H5_ENABLED)
-    target_link_libraries(${PROJECT_NAME} PUBLIC HighFive::HighFive)
-endif()
-
-# ------------------------
 
 # ---- Data ----
 # Define the source and destination paths

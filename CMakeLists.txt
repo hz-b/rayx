@@ -84,6 +84,12 @@ endif()
 # ------------------
 
 
+# ---- Tests ----
+if(RAYX_BUILD_RAYX_TESTS)
+    enable_testing()
+endif()
+# ------------------
+
 # ---- Subdirectories ----
 add_subdirectory(Extern)
 add_subdirectory(Intern)
