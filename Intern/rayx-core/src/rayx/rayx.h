@@ -10,6 +10,7 @@
 #include "rayx/Io/Error.h"
 #include "rayx/Io/H5Writer.h"
 #include "rayx/Io/Logging.h"
+#include "rayx/Io/Rml.h"
 #include "rayx/Material/Materials.h"
 #include "rayx/Tracer/Tracer.h"
 #include "rayx/Model/model_api.h"
