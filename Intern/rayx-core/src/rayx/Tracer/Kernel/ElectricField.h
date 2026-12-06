@@ -120,13 +120,15 @@ ALPAKA_FN_ACC inline ElectricField localToGlobalElectricField(const LocalElectri
 //////////////////////////////////////////////////////////////
 
 /**
- *  A local field with the intensity and polarization of `stokes`. A single coherent field can only describe fully
- *  polarized light, so for partially polarized light U and V are rescaled to full polarization, keeping I and Q.
+ *  A local field with the intensity and polarization of `stokes`, in the textbook convention for a field (Ex, Ey):
+ *  I = |Ex|^2 + |Ey|^2, Q = |Ex|^2 - |Ey|^2, U = 2 Re(conj(Ex) Ey), V = 2 Im(conj(Ex) Ey). A single coherent field can
+ *  only describe fully polarized light, so for partially polarized light U and V are rescaled to full polarization,
+ *  keeping I and Q.
  */
 ALPAKA_FN_ACC inline LocalElectricField stokesToLocalElectricField(const Stokes stokes) {
     const auto x_real  = glm::sqrt((stokes.x + stokes.y) / 2.0);
     const auto y_mag   = glm::sqrt((stokes.x - stokes.y) / 2.0);
-    const auto y_theta = -1.0 * glm::atan(stokes.w, stokes.z);
+    const auto y_theta = glm::atan(stokes.w, stokes.z);
     const auto y       = complex::polar(y_mag, y_theta);
     return LocalElectricField(complex::Complex{x_real, 0}, y);
 }

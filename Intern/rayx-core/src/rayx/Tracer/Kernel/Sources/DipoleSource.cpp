@@ -167,9 +167,10 @@ ALPAKA_FN_ACC PsiAndStokes dipoleFold(const double psi, const double photonEnerg
     }
     const Stokes mean = sum / static_cast<double>(ln);
 
-    // I, Q, U, V from the parallel and perpendicular components
+    // I, Q, U, V from the parallel and perpendicular components. The sum computes V with the opposite sign to the
+    // textbook convention that stokesToLocalElectricField uses, hence the minus
     return PsiAndStokes{
-        .stokes = Stokes(mean[2] + mean[3], mean[0], 0.0, mean[1]),
+        .stokes = Stokes(mean[2] + mean[3], mean[0], 0.0, -mean[1]),
         .psi    = newpsi,
     };
 }
