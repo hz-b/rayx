@@ -32,9 +32,10 @@ Each test suite's name starts with its layer, e.g. `Invariant_Mirror`, which is 
 | `Pipeline` | the logic of tracing, not physics | results independent of the batch size, backends agree, same seed same rays, record masks, events in order, errors |
 | `Analytic` | closed form results of small beamlines | an ellipsoid images one focus onto the other, the grating equation, Fresnel reflectivity, source distributions |
 | `Validation` | invalid input is rejected with `InvalidInputError` | empty distributions, negative counts, record masks of the wrong size. The specification for the validation layer, which does not exist yet: its ctest entry is disabled |
+| `Reference` | RAY-UI: its beamline files and its own ray exports | imported RMLs traced and compared ray by ray with Ray-UI's csv exports (deterministic sources), the importer's model against beamlines built by hand from the RML, import errors. Where rayx deviates from Ray-UI on purpose, or Ray-UI contradicts itself, the case documents it: `reference/RAYUI_DEVIATIONS.md` |
 
-Later: `Reference` (curated comparisons with Ray-UI, ray by ray for deterministic sources, by statistics otherwise) and
-`Snapshot` (change detection by summary statistics per seed, updated deliberately, never mistaken for correctness).
+Later: `Snapshot` (change detection by summary statistics per seed, updated deliberately, never mistaken for
+correctness).
 
 ## Conventions (what the api means)
 
