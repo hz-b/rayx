@@ -126,12 +126,20 @@ constexpr int COATING_NONE     = 0;
 constexpr int COATING_ONE      = 1;
 constexpr int COATING_MULTIPLE = 2;
 
+constexpr const char* NO_ROUGHNESS = "rayx models no roughness";
+
+/// reports a nonzero roughness of the substrate as skipped, and marks it as read
+void skipSubstrateRoughness(ObjectReader& r) {
+    r.skipUnless("roughnessSubstrate", 0.0, NO_ROUGHNESS);
+    r.ignore("roughnessSubstrate");
+}
+
 /// layer `index` of RAY-UI's coating parameters: materialCoating<index>, thicknessCoating<index>, ...
 CoatingLayer readNumberedLayer(ObjectReader& r, const std::string& suffix) {
+    r.skipUnless("roughnessCoating" + suffix, 0.0, NO_ROUGHNESS);
     return CoatingLayer{
         .material  = readMaterial(r, "materialCoating" + suffix, "densityCoating" + suffix),
         .thickness = r.number("thicknessCoating" + suffix),  // nm
-        .roughness = r.optNumber("roughnessCoating" + suffix).value_or(0.0),  // nm; Ray-UI writes none for gratings
     };
 }
 
@@ -165,13 +173,13 @@ Coating readCoating(ObjectReader& r) {
     if (type == COATING_NONE) {
         // nothing
     } else if (type == COATING_ONE) {
-        if (r.has("materialCoating"))
+        if (r.has("materialCoating")) {
+            r.skipUnless("roughnessCoating", 0.0, NO_ROUGHNESS);
             coating.push_back(CoatingLayer{
                 .material  = readMaterial(r, "materialCoating", "densityCoating"),
                 .thickness = r.number("thicknessCoating"),
-                .roughness = r.optNumber("roughnessCoating").value_or(0.0),
             });
-        else
+        } else
             coating.push_back(readNumberedLayer(r, "1"));
     } else if (type == COATING_MULTIPLE || type == 3) {  // hand-written files use 3 for multiple coatings, too
         if (r.has("Coating")) {
@@ -195,7 +203,10 @@ Coating readCoating(ObjectReader& r) {
                 if (!l->first_attribute("density"))
                     RAYX_VERB << "RAY-UI import: " << r.describe() << ": a <layer> of parameter 'Coating' has no density, taking RAY-UI's density "
                               << *density << " g/cm^3 of " << formula;
-                defined.push_back(CoatingLayer{.material = {formula, *density}, .thickness = num("thickness"), .roughness = num("roughness")});
+                if (l->first_attribute("roughness") && num("roughness") != 0.0)
+                    RAYX_VERB << "RAY-UI import: " << r.describe() << ": skipped the roughness " << num("roughness")
+                              << " nm of a <layer> of parameter 'Coating': " << NO_ROUGHNESS;
+                defined.push_back(CoatingLayer{.material = {formula, *density}, .thickness = num("thickness")});
             }
             if (defined.empty()) r.fail("Coating", "has no <layer>");
             const int n = r.optInteger("NumberOfLayer").value_or(static_cast<int>(defined.size()));
@@ -203,10 +214,10 @@ Coating readCoating(ObjectReader& r) {
             for (int i = 0; i < n; ++i) coating.push_back(defined[i % defined.size()]);
         } else {
             if (r.has("materialTopLayer") && !r.text("materialTopLayer").empty()) {
+                r.skipUnless("roughnessTopLayer", 0.0, NO_ROUGHNESS);
                 coating.push_back(CoatingLayer{
                     .material  = readMaterial(r, "materialTopLayer", "densityTopLayer"),
                     .thickness = r.number("thicknessTopLayer"),
-                    .roughness = r.optNumber("roughnessTopLayer").value_or(0.0),
                 });
             }
             const int n = r.integer("numberLayer");
@@ -237,7 +248,9 @@ MirrorBehavior readMirrorBehavior(ObjectReader& r) {
         RAYX_VERB << "RAY-UI import: " << r.describe()
                   << ": skipped the reflectivity: the file has no reflectivityType, Ray-UI's default is '100%', and rayx has no lossless "
                      "reflectivity; using the Fresnel reflectivity of Ray-UI's default substrate Au at 19.3 g/cm^3 instead";
-        return MirrorBehavior{.substrate = Material{.formula = "Au", .density = 19.3}, .coating = readCoating(r)};
+        const auto behavior = MirrorBehavior{.substrate = Material{.formula = "Au", .density = 19.3}, .coating = readCoating(r)};
+        skipSubstrateRoughness(r);
+        return behavior;
     }
 
     const int type = r.has("reflectivityType") ? r.integer("reflectivityType") : REFLECTIVITY_MATERIAL;
@@ -251,9 +264,8 @@ MirrorBehavior readMirrorBehavior(ObjectReader& r) {
     // Ray-UI's display of the s and p reflectivity and phase it derives from the material at the design energy
     r.ignore({"reflectivitySenkrecht", "reflectivityParallel", "reflectivityPhase"});
 
-    auto behavior = MirrorBehavior{.substrate = readSubstrate(r), .coating = readCoating(r)};
-    if (type == REFLECTIVITY_MATERIAL) r.skipUnless("roughnessSubstrate", 0.0, "rayx models no roughness of a mirror's substrate");
-    r.ignore("roughnessSubstrate");
+    const auto behavior = MirrorBehavior{.substrate = readSubstrate(r), .coating = readCoating(r)};
+    skipSubstrateRoughness(r);
     return behavior;
 }
 
@@ -637,9 +649,9 @@ SurfaceElement translateFoil(ObjectReader& r, const glm::dmat4& t) {
     const auto behavior = FoilBehavior{
         .substrate          = readSubstrate(r),
         .substrateThickness = r.number("thicknessSubstrate"),                     // nm
-        .substrateRoughness = r.optNumber("roughnessSubstrate").value_or(0.0),  // nm
         .coating            = readCoating(r),
     };
+    skipSubstrateRoughness(r);
     return surface(t * xyDesignPlaneToXz(), std::move(area), FlatCurvature{}, readSlopeError(r), behavior);
 }
 

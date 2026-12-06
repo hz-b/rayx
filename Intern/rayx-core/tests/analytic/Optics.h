@@ -57,6 +57,48 @@ inline cplx refractiveIndexAt(const detail::MaterialRefractiveIndices& table, co
     return table.refractiveIndices[i - 1] * (1 - t) + table.refractiveIndices[i] * t;
 }
 
+/**
+ *  A material evaluated at one energy for the reference: n + ik interpolated linearly from its table, and a bound on
+ *  how far any reasonable interpolation of the same table can lie from that.
+ *
+ *  The materials of a stack are tabulated on different energy grids (the nff files of Au and Si share no point between
+ *  1 and 8 keV, W, B, C and Si none either), so a stack cannot be evaluated at an energy tabulated for all of its
+ *  materials. Linear interpolation between neighbours e_i < E < e_i+1 misses the true smooth curve f by
+ *      t (1 - t) h^2 / 2 |f''|,   h = e_i+1 - e_i, t = (E - e_i) / h,
+ *  and f'' is estimated from the three point divided differences at e_i and e_i+1 (the larger of the two). Any other
+ *  interpolation that is at least as accurate as linear (linear in another variable, of f1 before dividing by E^2,
+ *  splines) lies within the same distance of the true curve, so two schemes differ by at most twice that: `spread`,
+ *  separately for the real and the imaginary part. At a tabulated energy the spread is 0. Energies are chosen away
+ *  from absorption edges, where f'' would not be meaningful.
+ */
+struct IndexAt {
+    cplx n;
+    double spreadRe;
+    double spreadIm;
+};
+
+inline IndexAt indexAt(const Material& material, const double energy) {
+    const auto table = refractiveIndices(material);
+    const auto& e    = table.energies;
+    const auto& v    = table.refractiveIndices;
+    IndexAt result{refractiveIndexAt(table, energy), 0, 0};
+    const auto it = std::lower_bound(e.begin(), e.end(), energy);
+    if (it != e.end() && *it == energy) return result;
+    const auto i = static_cast<size_t>(it - e.begin()) - 1;  // e[i] < energy < e[i + 1]
+    EXPECT_TRUE(i >= 1 && i + 2 < e.size()) << material.formula << ": " << energy << " eV must lie inside the table";
+    const auto secondDerivative = [&](const size_t k) {
+        const cplx right = (v[k + 1] - v[k]) / (e[k + 1] - e[k]);
+        const cplx left  = (v[k] - v[k - 1]) / (e[k] - e[k - 1]);
+        return 2.0 * (right - left) / (e[k + 1] - e[k - 1]);
+    };
+    const cplx a = secondDerivative(i), b = secondDerivative(i + 1);
+    const double h = e[i + 1] - e[i], t = (energy - e[i]) / h;
+    const double scale = t * (1 - t) * h * h / 2;
+    result.spreadRe    = 2 * scale * std::max(std::abs(a.real()), std::abs(b.real()));
+    result.spreadIm    = 2 * scale * std::max(std::abs(a.imag()), std::abs(b.imag()));
+    return result;
+}
+
 /// sqrt(n^2 - cos^2(theta)), the normal component of the wave vector in the medium over k0, on the decaying branch
 inline cplx normalWaveNumber(const cplx n, const double grazing) {
     const double c = std::cos(grazing);

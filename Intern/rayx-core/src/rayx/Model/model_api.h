@@ -101,7 +101,6 @@ using SlopeError = rayx::detail::model_ir::SlopeError;
 struct CoatingLayer {
     Material material;
     double thickness;  ///< [nm], unlike other lengths
-    double roughness;  ///< [nm], unlike other lengths
 };
 
 using Coating = std::vector<CoatingLayer>;
@@ -113,13 +112,21 @@ using GratingBehavior  = rayx::detail::model_ir::GratingBehavior;
 using RzpBehavior      = rayx::detail::model_ir::RzpBehavior;
 using CrystalBehavior  = rayx::detail::model_ir::CrystalBehavior;
 
+/**
+ *  A foil transmits through the stack vacuum | coating | substrate | vacuum, the coating ordered from layer 0 down to
+ *  the substrate. Transmission through a foil is reciprocal: a foil transmits the same from either face, so rayx walks
+ *  the stack in this one order for a ray hitting either face.
+ */
 struct FoilBehavior {
     Material substrate;
     double substrateThickness;  ///< [nm], unlike other lengths
-    double substrateRoughness;  ///< [nm], unlike other lengths
     Coating coating;
 };
 
+/**
+ *  A mirror reflects off the stack vacuum | coating | substrate, the coating ordered from the top, facing vacuum, down
+ *  to the substrate; the substrate is infinitely thick.
+ */
 struct MirrorBehavior {
     Material substrate;
     Coating coating;

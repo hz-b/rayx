@@ -15,7 +15,6 @@
 #include "rayx/Tracer/Kernel/Elements/RefractiveIndex.h"
 #include "rayx/Tracer/Kernel/Elements/SphericalCoords.h"
 #include "rayx/Tracer/Kernel/Throw.h"
-#include "rayx/Tracer/Kernel/Elements/Transmission.h"
 #include "rayx/Tracer/Kernel/Utils.h"
 
 namespace rayx::detail::kernel {
@@ -149,8 +148,8 @@ void behaveGrating(Ray& __restrict ray, const model_core::GratingBehavior& __res
 
 /**
  *  The layers of `mirror.coating` are ordered from the top (the side facing vacuum) down to the
- *  substrate. The reflection amplitude is Parratt's recursion from the substrate up: the Fresnel
- *  reflection at the substrate, then one `parrattStep` per layer. A bare substrate takes no step.
+ *  substrate. The reflection amplitude is Parratt's recursion from the substrate up: the reflection
+ *  at the substrate's surface, then one `reflectStep` per layer. A bare substrate takes no step.
  *
  *  Head on there is no plane of incidence, s and p are the same, and the amplitude applies to the
  *  whole transverse field.
@@ -193,7 +192,9 @@ void behaveMirror(Ray& __restrict ray, const model_core::MirrorBehavior& __restr
             thetaAbove = calcRefractAngle(incidentAngle, vacuum_ior, iorAbove);
         }
 
-        amplitude = parrattStep(amplitude, thetaAbove, theta, iorAbove, ior, coating.layers[j].thickness, wavelength);
+        const auto& layer = coating.layers[j];
+        const auto top    = calcReflectAmplitude(thetaAbove, theta, iorAbove, ior);
+        amplitude         = reflectStep(amplitude, top, layerRoundTrip(theta, ior, layer.thickness, wavelength));
 
         ior   = iorAbove;
         theta = thetaAbove;
@@ -208,14 +209,26 @@ void behaveMirror(Ray& __restrict ray, const model_core::MirrorBehavior& __restr
     ray.order          = 0;
 }
 
-// TODO: foil.coating and foil.substrateRoughness are not applied, only the substrate and its thickness.
+/**
+ *  A foil is the stack vacuum | `foil.coating` | substrate | vacuum, with the coating's layers ordered from the side
+ *  the ray enters down to the substrate. The transmission amplitude is the recursion of `transmitStep` from the back
+ *  up: the substrate's back surface, then the substrate as a layer of `foil.substrateThickness`, then one step per
+ *  coating layer.
+ *
+ *  Transmission is reciprocal, so a ray from either face sees the stack in the same order (see
+ *  model_api::FoilBehavior): the angle is taken to the normal on the side the ray comes from.
+ */
 ALPAKA_FN_ACC
 void behaveFoil(Ray& __restrict ray, const model_core::FoilBehavior& __restrict foil, const CollisionPoint& __restrict col,
                 const model_core::MaterialTable& __restrict materials) {
-    const auto indexVacuum               = complex::Complex(1., 0.);
-    const complex::Complex indexMaterial = getRefractiveIndex(ray.energy, foil.substrate, materials);
+    const auto& coating = foil.coating;
+    const int numLayers = coating.numLayers;
 
-    double angle = angleBetweenUnitVectors(-ray.direction, col.normal);  // in rad
+    constexpr int vacuum_material        = -1;
+    const complex::Complex vacuum_ior    = getRefractiveIndex(ray.energy, vacuum_material, materials);
+    const complex::Complex substrate_ior = getRefractiveIndex(ray.energy, foil.substrate, materials);
+
+    double angle = glm::acos(glm::abs(glm::dot(ray.direction, col.normal)));  // in rad, to the normal on the side the ray comes from
 
 #if !defined(RAYX_CUDA_ENABLED)
     // std::isnan is not tagged as device function, when compiling with nvcc
@@ -224,15 +237,38 @@ void behaveFoil(Ray& __restrict ray, const model_core::FoilBehavior& __restrict 
 
     if (isnan(angle) || angle == 0) angle = 1e-8;
     const auto incidentAngle = complex::Complex(angle, 0);
+    const double wavelength  = energyToWaveLength(ray.energy);
 
-    const double wavelength = energyToWaveLength(ray.energy);
+    // the back surface: from the substrate out into the vacuum, which leaves at the incident angle
+    const auto substrateTheta = calcRefractAngle(incidentAngle, vacuum_ior, substrate_ior);
+    auto amplitudes           = StackAmplitudes{
+                  .r = calcReflectAmplitude(substrateTheta, incidentAngle, substrate_ior, vacuum_ior),
+                  .t = calcRefractAmplitude(substrateTheta, incidentAngle, substrate_ior, vacuum_ior),
+    };
 
-    const auto totalTransmission = computeTransmittance(wavelength, incidentAngle, indexVacuum, indexMaterial, foil.substrateThickness);
+    // walk up from the substrate as on a mirror, the substrate now being a layer of its own
+    auto ior       = substrate_ior;
+    auto theta     = substrateTheta;
+    auto thickness = foil.substrateThickness;
+    for (int j = numLayers; j >= 0; --j) {
+        auto iorAbove   = vacuum_ior;
+        auto thetaAbove = incidentAngle;
+        if (j > 0) {
+            iorAbove   = getRefractiveIndex(ray.energy, coating.layers[j - 1].material, materials);
+            thetaAbove = calcRefractAngle(incidentAngle, vacuum_ior, iorAbove);
+        }
 
-    // calc efficiency
-    ray.electric_field = interceptFoil(ray.electric_field, ray.direction, col.normal, totalTransmission);
+        const auto topR = calcReflectAmplitude(thetaAbove, theta, iorAbove, ior);
+        const auto topT = calcRefractAmplitude(thetaAbove, theta, iorAbove, ior);
+        amplitudes      = transmitStep(amplitudes, topR, topT, layerPhase(theta, ior, thickness, wavelength));
 
-    ray.order = 0;
+        if (j > 0) thickness = coating.layers[j - 1].thickness;
+        ior   = iorAbove;
+        theta = thetaAbove;
+    }
+
+    ray.electric_field = interceptFoil(ray.electric_field, ray.direction, col.normal, amplitudes.t);
+    ray.order          = 0;
 }
 
 // TODO: the semantics of an aperture are not decided yet. until then a ray passes it unchanged.

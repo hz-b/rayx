@@ -24,6 +24,12 @@
  *    divergences and misalignment rotations, which are mrad (horDiv 1 gives rays at +-0.5 mrad in MatrixSource.csv;
  *    rotationXerror 1 turns worldY by 1e-3 rad). Coating and foil thicknesses are nm, as rayx wants them (the RML
  *    writes thickness="10" for an Au layer, which only makes sense in nm). Energies eV.
+ *  - Roughness. rayx models none: a nonzero roughness (roughnessSubstrate, the coatings' roughnesses, a <layer>'s
+ *    roughness attribute) is skipped and reported, a zero one is simply not used.
+ *  - Coatings. surfaceCoating 0 is none, 1 one layer (materialCoating1, densityCoating1, thicknessCoating1, or the
+ *    same without the suffix in hand-written files), 2 several: either a <layer> list, first
+ *    <layer> on top, repeated cyclically up to NumberOfLayer, or RAY-UI's optional top layer (materialTopLayer ...,
+ *    absent with an empty material) over numberLayer layers alternating coating 1 and coating 2, coating 1 first.
  *  - Areas. totalWidth is the extent along local x, totalLength (mirrors) or totalHeight (foils, slits) the other one:
  *    RectArea{width = along x, height = along local z}.
  *  - Materials. A material written with a density (densitySubstrate 19.3) is Material{formula, that density}. A coating
@@ -42,6 +48,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cctype>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -129,7 +136,6 @@ void expectSame(const T& actual, const T& expected, const std::string& at) {
     } else if constexpr (std::is_same_v<T, CoatingLayer>) {
         FIELD(material);
         FIELD(thickness);
-        FIELD(roughness);
     } else if constexpr (std::is_same_v<T, UnlimitedArea> || std::is_same_v<T, FlatCurvature> || std::is_same_v<T, DetectorBehavior>) {
     } else if constexpr (std::is_same_v<T, RectArea>) {
         FIELD(width);
@@ -181,7 +187,6 @@ void expectSame(const T& actual, const T& expected, const std::string& at) {
     } else if constexpr (std::is_same_v<T, FoilBehavior>) {
         FIELD(substrate);
         FIELD(substrateThickness);
-        FIELD(substrateRoughness);
         FIELD(coating);
     } else if constexpr (std::is_same_v<T, MirrorBehavior>) {
         FIELD(substrate);
@@ -301,6 +306,75 @@ MirrorBehavior anyMirror() { return MirrorBehavior{Material{"Au", 19.3}, {}}; }
 
 const Material AU = {"Au", 19.3};  ///< Ray-UI's Au, see the file comment
 
+/// the text of an input file
+std::string readInput(const std::string& file) {
+    std::ifstream in(input(file));
+    std::stringstream ss;
+    ss << in.rdbuf();
+    return ss.str();
+}
+
+/// `text` with its only occurrence of `from` replaced by `to`; fails the test if `from` does not occur exactly once
+std::string replaceOnce(std::string text, const std::string& from, const std::string& to) {
+    const auto at = text.find(from);
+    EXPECT_NE(at, std::string::npos) << "not in the file: " << from;
+    if (at == std::string::npos) return text;
+    EXPECT_EQ(text.find(from, at + 1), std::string::npos) << "more than once in the file: " << from;
+    return text.replace(at, from.size(), to);
+}
+
+struct LoggedImport {
+    Beamline beamline;
+    std::string log;  ///< everything the importer wrote, verbose messages included
+};
+
+/**
+ *  imports `text`, written to a temporary file of the given name, with the verbose log captured. Two imports under the
+ *  same name write the same path into their messages, so their logs can be compared line for line.
+ */
+LoggedImport importText(const std::string& text, const std::string& name) {
+    const auto path = std::filesystem::path(testing::TempDir()) / name;
+    std::ofstream(path) << text;
+    std::ostringstream log;
+    const bool verbose = logVerboseEnabled();
+    setLogStream(&log);
+    setLogVerboseEnabled(true);
+    LoggedImport result;
+    try {
+        result.beamline = importRml(path);
+    } catch (const std::exception& e) {
+        ADD_FAILURE() << "importRml(" << name << ") threw: " << e.what();
+    }
+    setLogVerboseEnabled(verbose);
+    setLogStream(&std::cout);
+    result.log = log.str();
+    return result;
+}
+
+/// the behavior of object `index`, if it is a surface element with a behavior of type T
+template <typename T>
+std::optional<T> behaviorAt(const Beamline& beamline, const size_t index) {
+    if (index >= beamline.objects.size()) return std::nullopt;
+    const auto* element = std::get_if<SurfaceElement>(&beamline.objects[index]);
+    if (element == nullptr) return std::nullopt;
+    const auto* behavior = std::get_if<T>(&element->behavior);
+    if (behavior == nullptr) return std::nullopt;
+    return *behavior;
+}
+
+/// MultilayerCone.rml's coating, as written there: two 10 nm Au layers, both smooth
+const std::string CONE_LAYERS = R"(      <layer material="Au" thickness="10" roughness="0">layer0</layer>
+      <layer material="Au" thickness="10" roughness="0">layer1</layer>
+)";
+
+/// two Au layers told apart by their thickness, with the given roughness attributes
+std::string distinctLayers(const std::string& roughness0, const std::string& roughness1) {
+    return R"(      <layer material="Au" thickness="11" roughness=")" + roughness0 + R"(">layer0</layer>
+      <layer material="Au" thickness="12" roughness=")" + roughness1 + R"(">layer1</layer>
+)";
+}
+
+
 /**
  *  s in rayx's grating equation, in the grating's frame: out_z - in_z = s m N lambda. Read off one ray on a flat
  *  grating of order +1, since the api documents no sign convention.
@@ -316,6 +390,75 @@ int rayxOrderSign() {
 
 /// rayx's order for Ray-UI's order m: Ray-UI's order +1 lowers z by N lambda (file comment), so -m s
 int rayxOrder(const int rayUiOrder) { return -rayUiOrder * rayxOrderSign(); }
+
+
+/// a coating parameter as RAY-UI writes it
+std::string coatingParam(const std::string& id, const std::string& value) {
+    return R"(    <param id=")" + id + R"(" enabled="T">)" + value + "</param>\n";
+}
+
+/// Ellipsoid.rml (a gold mirror, "Substrate only") with its block of coating parameters replaced by `block`
+std::string ellipsoidWithCoating(const std::string& block) {
+    const auto text  = readInput("Ellipsoid.rml");
+    const auto begin = text.find(R"(    <param id="surfaceCoating")");
+    const auto last  = text.find(R"(<param id="densityTopLayer")", begin);
+    EXPECT_NE(begin, std::string::npos);
+    EXPECT_NE(last, std::string::npos);
+    const auto end = text.find('\n', last) + 1;
+    return text.substr(0, begin) + block + text.substr(end);
+}
+
+/// one coating layer's parameters: material, density, thickness and roughness under the given id suffix
+std::string layerParams(const std::string& suffix, const std::string& material, const std::string& density, const std::string& thickness,
+                        const std::string& roughness) {
+    return coatingParam("material" + suffix, material) + coatingParam("density" + suffix, density) + coatingParam("thickness" + suffix, thickness) +
+           coatingParam("roughness" + suffix, roughness);
+}
+
+/// the coating of the mirror at object 1 of `import`, after checking that there is one
+std::optional<Coating> mirrorCoating(const LoggedImport& import) {
+    const auto mirror = behaviorAt<MirrorBehavior>(import.beamline, 1);
+    if (!mirror) return std::nullopt;
+    return mirror->coating;
+}
+
+const Material NI = {"Ni", 8.9};
+
+/// a single coating (surfaceCoating 1) of 7 nm Au, its parameters under `suffix`, with the given roughness
+std::string singleCoating(const std::string& suffix, const std::string& roughness) {
+    return R"(    <param id="surfaceCoating" comment="One Coating" enabled="T">1</param>)" "\n" + layerParams(suffix, "Au", "19.3", "7", roughness);
+}
+
+/**
+ *  RAY-UI's multiple coatings (surfaceCoating 2): numberLayer 3 of coating 1 (Au 6 nm) and coating 2 (Ni 8.9, 7 nm),
+ *  under a top layer of Au 5 nm if `top`, else under an empty one; the roughnesses as given
+ */
+std::string multipleCoatings(const bool top, const std::string& rTop, const std::string& r1, const std::string& r2) {
+    return R"(    <param id="surfaceCoating" comment="Multilayer Coating" enabled="T">2</param>)" "\n" + coatingParam("numberLayer", "3") +
+           layerParams("Coating1", "Au", "19.3", "6", r1) + layerParams("Coating2", "Ni", "8.9", "7", r2) +
+           layerParams("TopLayer", top ? "Au" : "", top ? "19.3" : "0", top ? "5" : "0", rTop);
+}
+
+/// the reason the importer gives for a skipped roughness
+const std::string NO_ROUGHNESS = "rayx models no roughness";
+
+/// the lines of `log` that report a skipped roughness
+std::vector<std::string> roughnessSkips(const std::string& log) {
+    std::vector<std::string> lines;
+    std::istringstream in(log);
+    for (std::string line; std::getline(in, line);)
+        if (line.find(NO_ROUGHNESS) != std::string::npos) lines.push_back(line);
+    return lines;
+}
+
+/// `log` without the lines that report a skipped roughness
+std::string withoutRoughnessSkips(const std::string& log) {
+    std::string result;
+    std::istringstream in(log);
+    for (std::string line; std::getline(in, line);)
+        if (line.find(NO_ROUGHNESS) == std::string::npos) result += line + "\n";
+    return result;
+}
 
 }  // namespace
 
@@ -438,7 +581,7 @@ TEST(Reference_RmlImport, MultilayerCoating) {
     IMPORT_OR_RETURN(beamline, "MultilayerCone.rml", 3);
     const auto behavior = MirrorBehavior{
         .substrate = AU,
-        .coating   = {CoatingLayer{AU, 10, 0}, CoatingLayer{AU, 10, 0}},
+        .coating   = {CoatingLayer{AU, 10}, CoatingLayer{AU, 10}},
     };
     expectElement(beamline.objects[1], element(mirrorAt({0, 0, 10000}, 10 * DEG), RectArea{50, 200}, ConeCurvature{10 * DEG, 10000, 1000, 200}, behavior),
                   "cone");
@@ -489,8 +632,173 @@ TEST(Reference_RmlImport, Foil) {
     IMPORT_OR_RETURN(beamline, "Foil.rml", 2);
     expectElement(beamline.objects[1],
                   element(screenAt({0, 0, 10000}), RectArea{40, 60}, FlatCurvature{},
-                          FoilBehavior{.substrate = AU, .substrateThickness = 50, .substrateRoughness = 0, .coating = {}}),
+                          FoilBehavior{.substrate = AU, .substrateThickness = 50, .coating = {}}),
                   "foil");
+}
+
+/**
+ *  A coated foil. Foil.rml with, in place of "Substrate only", the coating block of MultilayerCone.rml
+ *  (surfaceCoating 2, two <layer>s of Au, 11 and 12 nm). The foil's coating is read as a mirror's: it must equal the
+ *  coating the importer reads from the same block on the cone; substrate and thickness as before.
+ */
+TEST(Reference_RmlImport, CoatedFoil) {
+    const auto coneText = readInput("MultilayerCone.rml");
+    const auto block    = [&] {
+        const auto begin = coneText.find(R"(<param id="surfaceCoating")");
+        const auto end   = coneText.find("</param>", coneText.find(R"(<param id="Coating")")) + std::string("</param>").size();
+        return replaceOnce(coneText.substr(begin, end - begin), CONE_LAYERS, distinctLayers("0", "0"));
+    }();
+    const auto cone        = importText(replaceOnce(coneText, CONE_LAYERS, distinctLayers("0", "0")), "rayx-reference-cone.rml");
+    const auto coneCoating = behaviorAt<MirrorBehavior>(cone.beamline, 1);
+    ASSERT_TRUE(coneCoating) << "the cone is a mirror";
+    ASSERT_EQ(coneCoating->coating.size(), 2u);
+
+    const auto text = replaceOnce(readInput("Foil.rml"), R"(<param id="surfaceCoating" comment="Substrate only" enabled="T">0</param>)", block);
+    const auto foil = importText(text, "rayx-reference-foil.rml");
+    ASSERT_EQ(foil.beamline.objects.size(), 2u);
+    expectElement(foil.beamline.objects[1],
+                  element(screenAt({0, 0, 10000}), RectArea{40, 60}, FlatCurvature{},
+                          FoilBehavior{.substrate = AU, .substrateThickness = 50, .coating = coneCoating->coating}),
+                  "foil");
+}
+
+/**
+ *  A single coating (surfaceCoating 1) on Ellipsoid.rml's gold mirror: 7 nm of Au (density 19.3), written in RAY-UI's
+ *  spelling (materialCoating1, densityCoating1, thicknessCoating1, roughnessCoating1) and in the hand-written one
+ *  without the suffix. Both must give the one CoatingLayer {Au 19.3, 7 nm}. The roughness is 0, so nothing is skipped.
+ */
+TEST(Reference_RmlImport, SingleCoating) {
+    for (const std::string suffix : {"Coating1", "Coating"}) {
+        SCOPED_TRACE(suffix);
+        const auto import  = importText(ellipsoidWithCoating(singleCoating(suffix, "0")), "rayx-reference-single.rml");
+        const auto coating = mirrorCoating(import);
+        ASSERT_TRUE(coating) << "the ellipsoid is a mirror";
+        expectSame(*coating, Coating{CoatingLayer{AU, 7}}, "coating");
+        EXPECT_TRUE(roughnessSkips(import.log).empty()) << "a zero roughness is not skipped:\n" << import.log;
+    }
+}
+
+/**
+ *  RAY-UI's multiple coatings (surfaceCoating 2, no <layer> list): a top layer (Au 5 nm), then numberLayer = 3 layers
+ *  alternating coating 1 (Au 6 nm) and coating 2 (Ni 8.9, 7 nm), coating 1 directly under the top layer. The coating
+ *  from vacuum down is top, c1, c2, c1. Without a top layer (empty materialTopLayer) it is c1, c2, c1. All roughnesses
+ *  0, so nothing is skipped.
+ */
+TEST(Reference_RmlImport, RayUiMultipleCoatings) {
+    {
+        SCOPED_TRACE("with a top layer");
+        const auto import  = importText(ellipsoidWithCoating(multipleCoatings(true, "0", "0", "0")), "rayx-reference-multiple.rml");
+        const auto coating = mirrorCoating(import);
+        ASSERT_TRUE(coating) << "the ellipsoid is a mirror";
+        expectSame(*coating, Coating{CoatingLayer{AU, 5}, CoatingLayer{AU, 6}, CoatingLayer{NI, 7}, CoatingLayer{AU, 6}}, "coating");
+        EXPECT_TRUE(roughnessSkips(import.log).empty()) << "a zero roughness is not skipped:\n" << import.log;
+    }
+    {
+        SCOPED_TRACE("without a top layer");
+        const auto import  = importText(ellipsoidWithCoating(multipleCoatings(false, "0", "0", "0")), "rayx-reference-multiple.rml");
+        const auto coating = mirrorCoating(import);
+        ASSERT_TRUE(coating) << "the ellipsoid is a mirror";
+        expectSame(*coating, Coating{CoatingLayer{AU, 6}, CoatingLayer{NI, 7}, CoatingLayer{AU, 6}}, "coating");
+        EXPECT_TRUE(roughnessSkips(import.log).empty()) << "a zero roughness is not skipped:\n" << import.log;
+    }
+}
+
+/**
+ *  The <layer> list's order: the first <layer> is on top (coating index 0), and the list repeats cyclically up to
+ *  NumberOfLayer. MultilayerCone.rml with the layers 11 nm and 12 nm: with NumberOfLayer 2 the coating is [11, 12],
+ *  with 3 it is [11, 12, 11]. The same layers without a roughness attribute import the same, and neither form reports
+ *  a skipped roughness (0 there, absent here).
+ */
+TEST(Reference_RmlImport, CoatingLayerListOrder) {
+    const auto text = readInput("MultilayerCone.rml");
+    const std::string withoutRoughness = R"(      <layer material="Au" thickness="11">layer0</layer>
+      <layer material="Au" thickness="12">layer1</layer>
+)";
+    for (const int count : {2, 3}) {
+        SCOPED_TRACE("NumberOfLayer " + std::to_string(count));
+        const auto withLayers = [&](const std::string& layers) {
+            return replaceOnce(replaceOnce(text, CONE_LAYERS, layers), R"(<param id="NumberOfLayer" enabled="T">2<)",
+                               R"(<param id="NumberOfLayer" enabled="T">)" + std::to_string(count) + "<");
+        };
+        Coating want = {CoatingLayer{AU, 11}, CoatingLayer{AU, 12}};
+        if (count == 3) want.push_back(CoatingLayer{AU, 11});
+        for (const auto& [form, layers] : {std::pair{"roughness 0", distinctLayers("0", "0")}, std::pair{"no roughness attribute", withoutRoughness}}) {
+            SCOPED_TRACE(form);
+            const auto import = importText(withLayers(layers), "rayx-reference-order.rml");
+            const auto cone   = behaviorAt<MirrorBehavior>(import.beamline, 1);
+            ASSERT_TRUE(cone) << "the cone is a mirror";
+            expectSame(cone->coating, want, "coating");
+            EXPECT_TRUE(roughnessSkips(import.log).empty()) << "no roughness is skipped:\n" << import.log;
+        }
+    }
+}
+
+/**
+ *  rayx models no roughness, so the importer skips every nonzero one: it reports each as skipped (RAYX_VERB, one line
+ *  naming the parameter and the reason "rayx models no roughness"), and the model is the one of the same file with
+ *  that roughness 0. Checked per parameter, each case against the same file with the roughness 0 written to the same
+ *  path:
+ *  - the substrate: roughnessSubstrate of a mirror (Ellipsoid.rml, 0.7) and of a foil (Foil.rml, 0.6);
+ *  - a single coating: roughnessCoating1, and roughnessCoating in the hand-written spelling (0.3);
+ *  - RAY-UI's multiple coatings: roughnessTopLayer 0.2, roughnessCoating1 0.3, roughnessCoating2 0.4, each named
+ *    once, although coating 1 occurs twice in the stack;
+ *  - the <layer> list: both <layer>s rough (0.3, 0.4), one line each, naming "<layer>".
+ *  Besides those lines the log must be the zero roughness import's, and that import must report no roughness.
+ */
+TEST(Reference_RmlImport, NonzeroRoughnessIsSkipped) {
+    struct Case {
+        const char* name;
+        std::string plain, rough;
+        size_t object;
+        std::vector<std::string> named;  ///< one skip line expected per entry, naming it
+    };
+    const auto ellipsoid  = readInput("Ellipsoid.rml");
+    const auto foil       = readInput("Foil.rml");
+    const auto cone       = readInput("MultilayerCone.rml");
+    const auto substrate  = std::string(R"(<param id="roughnessSubstrate" enabled="T">)");
+    const std::vector<Case> cases = {
+        {"mirror substrate", ellipsoid, replaceOnce(ellipsoid, substrate + "0<", substrate + "0.7<"), 1, {"roughnessSubstrate"}},
+        {"foil substrate", foil, replaceOnce(foil, substrate + "0<", substrate + "0.6<"), 1, {"roughnessSubstrate"}},
+        {"single coating", ellipsoidWithCoating(singleCoating("Coating1", "0")), ellipsoidWithCoating(singleCoating("Coating1", "0.3")), 1,
+         {"roughnessCoating1"}},
+        {"single coating, hand-written", ellipsoidWithCoating(singleCoating("Coating", "0")), ellipsoidWithCoating(singleCoating("Coating", "0.3")), 1,
+         {"roughnessCoating"}},
+        {"multiple coatings", ellipsoidWithCoating(multipleCoatings(true, "0", "0", "0")), ellipsoidWithCoating(multipleCoatings(true, "0.2", "0.3", "0.4")),
+         1, {"roughnessTopLayer", "roughnessCoating1", "roughnessCoating2"}},
+        {"<layer> list", replaceOnce(cone, CONE_LAYERS, distinctLayers("0", "0")), replaceOnce(cone, CONE_LAYERS, distinctLayers("0.3", "0.4")), 1,
+         {"<layer>", "<layer>"}},
+    };
+    for (const auto& c : cases) {
+        SCOPED_TRACE(c.name);
+        const auto plain = importText(c.plain, "rayx-reference-skip.rml");
+        const auto rough = importText(c.rough, "rayx-reference-skip.rml");
+        EXPECT_TRUE(roughnessSkips(plain.log).empty()) << "a zero roughness is not skipped:\n" << plain.log;
+
+        const auto skips = roughnessSkips(rough.log);
+        EXPECT_EQ(skips.size(), c.named.size()) << rough.log;
+        // every expected name in its own line; "roughnessCoating" is a prefix of "roughnessCoating1", so match whole
+        // words: the name followed by something that cannot continue a parameter name
+        const auto names = [](const std::string& line, const std::string& name) {
+            for (auto at = line.find(name); at != std::string::npos; at = line.find(name, at + 1)) {
+                const auto next = at + name.size();
+                if (next == line.size() || !std::isalnum(static_cast<unsigned char>(line[next]))) return true;
+            }
+            return false;
+        };
+        std::vector<bool> used(skips.size(), false);
+        for (const auto& name : c.named) {
+            bool found = false;
+            for (size_t i = 0; i < skips.size() && !found; ++i)
+                if (!used[i] && names(skips[i], name)) used[i] = found = true;
+            EXPECT_TRUE(found) << "no line reports " << name << " as skipped:\n" << rough.log;
+        }
+        EXPECT_EQ(withoutRoughnessSkips(rough.log), plain.log) << "apart from the skipped roughnesses the import must report the same";
+
+        ASSERT_EQ(rough.beamline.objects.size(), plain.beamline.objects.size());
+        ASSERT_TRUE(isSurfaceElement(rough.beamline.objects[c.object]) && isSurfaceElement(plain.beamline.objects[c.object]));
+        expectSame(std::get<SurfaceElement>(rough.beamline.objects[c.object]).behavior, std::get<SurfaceElement>(plain.beamline.objects[c.object]).behavior,
+                   "behavior: a skipped roughness does not reach the model");
+    }
 }
 
 /// a slit with a 3 x 3 mm opening in an 8 x 8 mm plate, no beamstop

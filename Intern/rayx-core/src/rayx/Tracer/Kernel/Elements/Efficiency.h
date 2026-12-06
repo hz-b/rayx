@@ -1,7 +1,7 @@
 /**
  *  @file
- *  @brief Fresnel coefficients, multilayer reflectance and the polarization matrices that apply them
- *  to the electric field.
+ *  @brief Fresnel coefficients, the reflectance and transmittance of a stack of layers, and the polarization matrices
+ *  that apply them to the electric field.
  */
 
 #pragma once
@@ -163,25 +163,94 @@ inline cmat3 calcReflectPolarizationMatrixAtNormalIncidence(const ComplexFresnel
 }
 
 /**
- *  One step of Parratt's recursion for a stack of layers, taken from the bottom up.
- *
- *  `below` is the reflection amplitude of everything under a layer, at the layer's lower interface. The step
- *  returns the reflection amplitude at the layer's upper interface: the Fresnel reflection there, combined with
- *  `below` delayed by the round trip through the layer. Angles are measured from the surface normal; `thetaAbove`
- *  and `thetaLayer` are the angles in the medium above and in the layer, related by Snell's law.
+ *  The component of the wave vector along the surface normal, in a medium of index `ior` where the wave makes the
+ *  angle `theta` with the normal: k_z = (2 pi / wavelength) n cos theta. Complex in an absorbing medium. In 1/nm, as
+ *  `wavelength` is in nm.
  */
 ALPAKA_FN_ACC
-inline ComplexFresnelCoeffs parrattStep(const ComplexFresnelCoeffs below, const complex::Complex thetaAbove, const complex::Complex thetaLayer,
-                                        const complex::Complex iorAbove, const complex::Complex iorLayer, const double thickness,
-                                        const double wavelength) {
-    const auto delta = (2.0 * PI / wavelength) * iorLayer * complex::cos(thetaLayer) * thickness;
-    const auto phase = complex::exp(complex::Complex(0.0, 2.0) * delta);
+inline complex::Complex normalWaveNumber(const complex::Complex theta, const complex::Complex ior, const double wavelength) {
+    return (2.0 * PI / wavelength) * ior * complex::cos(theta);
+}
 
-    const auto top = calcReflectAmplitude(thetaAbove, thetaLayer, iorAbove, iorLayer);
+/**
+ *  The phase a wave picks up crossing a layer once along its normal: exp(i k_z d), with k_z in the layer and `thickness`
+ *  d in nm, as `wavelength`.
+ */
+ALPAKA_FN_ACC
+inline complex::Complex layerPhase(const complex::Complex thetaLayer, const complex::Complex iorLayer, const double thickness,
+                                   const double wavelength) {
+    return complex::exp(complex::Complex(0.0, 1.0) * (normalWaveNumber(thetaLayer, iorLayer, wavelength) * thickness));
+}
 
+/// the phase of the way down through a layer and back up, exp(2 i k_z d); one exp, where squaring `layerPhase` takes two steps
+ALPAKA_FN_ACC
+inline complex::Complex layerRoundTrip(const complex::Complex thetaLayer, const complex::Complex iorLayer, const double thickness,
+                                       const double wavelength) {
+    return complex::exp(complex::Complex(0.0, 2.0) * (normalWaveNumber(thetaLayer, iorLayer, wavelength) * thickness));
+}
+
+/**
+ *  The reflection amplitude of a layer and everything under it, seen from above the layer (Parratt):
+ *      r = (r_top + r_below e^{2 i k_z d}) / (1 + r_top r_below e^{2 i k_z d}).
+ *  `top` is the amplitude of the layer's upper interface, `below` the reflection amplitude of everything under the
+ *  layer at its lower interface, and `roundTrip` the phase e^{2 i k_z d} of the way down through the layer and back.
+ */
+ALPAKA_FN_ACC
+inline complex::Complex reflectThroughLayer(const complex::Complex top, const complex::Complex below, const complex::Complex roundTrip) {
+    return (top + below * roundTrip) / (complex::Complex(1.0) + top * below * roundTrip);
+}
+
+/**
+ *  One step of a reflection stack, taken from the bottom up: `below` is the reflection amplitude of everything under a
+ *  layer, `top` the reflection amplitude of the layer's upper interface, and `roundTrip` the layer's `layerRoundTrip`.
+ *  Returns the reflection amplitude at the layer's upper interface.
+ */
+ALPAKA_FN_ACC
+inline ComplexFresnelCoeffs reflectStep(const ComplexFresnelCoeffs below, const ComplexFresnelCoeffs top, const complex::Complex roundTrip) {
     return {
-        .s = (top.s + below.s * phase) / (complex::Complex(1.0) + top.s * below.s * phase),
-        .p = (top.p + below.p * phase) / (complex::Complex(1.0) + top.p * below.p * phase),
+        .s = reflectThroughLayer(top.s, below.s, roundTrip),
+        .p = reflectThroughLayer(top.p, below.p, roundTrip),
+    };
+}
+
+/// the reflection and transmission amplitude of a stack, for a wave coming from above
+struct StackAmplitudes {
+    ComplexFresnelCoeffs r;
+    ComplexFresnelCoeffs t;
+};
+
+/**
+ *  The transmission amplitude of a layer and everything under it, for a wave coming from above (Airy):
+ *      t = t_top t_below e^{i k_z d} / (1 + r_top r_below e^{2 i k_z d}).
+ *  The arguments are those of `reflectThroughLayer`, with the transmission amplitudes `topT` of the upper interface
+ *  and `belowT` of everything under the layer, and the `phase` e^{i k_z d} of one crossing.
+ */
+ALPAKA_FN_ACC
+inline complex::Complex transmitThroughLayer(const complex::Complex topR, const complex::Complex topT, const complex::Complex belowR,
+                                             const complex::Complex belowT, const complex::Complex phase, const complex::Complex roundTrip) {
+    return topT * belowT * phase / (complex::Complex(1.0) + topR * belowR * roundTrip);
+}
+
+/**
+ *  One step of a transmission stack, taken from the bottom up, as `reflectStep` but carrying the transmission too.
+ *  `below` holds the amplitudes of everything under the layer, `topR` and `topT` those of the layer's upper interface,
+ *  and `phase` the layer's `layerPhase`.
+ */
+ALPAKA_FN_ACC
+inline StackAmplitudes transmitStep(const StackAmplitudes below, const ComplexFresnelCoeffs topR, const ComplexFresnelCoeffs topT,
+                                    const complex::Complex phase) {
+    const auto roundTrip = phase * phase;
+    return {
+        .r =
+            {
+                .s = reflectThroughLayer(topR.s, below.r.s, roundTrip),
+                .p = reflectThroughLayer(topR.p, below.r.p, roundTrip),
+            },
+        .t =
+            {
+                .s = transmitThroughLayer(topR.s, topT.s, below.r.s, below.t.s, phase, roundTrip),
+                .p = transmitThroughLayer(topR.p, topT.p, below.r.p, below.t.p, phase, roundTrip),
+            },
     };
 }
 

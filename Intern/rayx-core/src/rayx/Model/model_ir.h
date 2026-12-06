@@ -108,7 +108,6 @@ struct SlopeError {
 
 struct CoatingLayer {
     double thickness;  ///< [nm], unlike other lengths
-    double roughness;  ///< [nm], unlike other lengths
     int material;
 };
 
@@ -128,7 +127,6 @@ struct SlitBehavior {
 struct FoilBehavior {
     int substrate;
     double substrateThickness;  ///< [nm], unlike other lengths
-    double substrateRoughness;  ///< [nm], unlike other lengths
     Coating coating;
 };
 

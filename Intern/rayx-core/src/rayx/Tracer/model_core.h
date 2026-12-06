@@ -56,7 +56,6 @@ using SlitBehavior     = model_ir::SlitBehavior;
 
 struct FoilBehavior {
     double substrateThickness;
-    double substrateRoughness;
     Coating coating;
     int substrate;
 };

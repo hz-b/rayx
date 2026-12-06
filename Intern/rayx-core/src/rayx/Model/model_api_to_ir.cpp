@@ -319,7 +319,6 @@ model_ir::Curvature toIr(Context& ctx, const model_api::Curvature& curv) {
 model_ir::CoatingLayer toIr(Context& ctx, const model_api::CoatingLayer& layer) {
     return model_ir::CoatingLayer{
         .thickness = layer.thickness,
-        .roughness = layer.roughness,
         .material  = ctx.registerMaterial(layer.material),
     };
 }
@@ -335,7 +334,6 @@ model_ir::Behavior toIr(Context& ctx, const model_api::FoilBehavior& behavior) {
     return model_ir::FoilBehavior{
         .substrate          = ctx.registerMaterial(behavior.substrate),
         .substrateThickness = behavior.substrateThickness,
-        .substrateRoughness = behavior.substrateRoughness,
         .coating            = toIr(ctx, behavior.coating),
     };
 }

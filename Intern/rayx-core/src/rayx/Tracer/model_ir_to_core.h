@@ -137,7 +137,6 @@ template <typename Ctx>
 inline model_core::Behavior toCore(Ctx& ctx, const model_ir::FoilBehavior& behavior) {
     return model_core::FoilBehavior{
         .substrateThickness = behavior.substrateThickness,
-        .substrateRoughness = behavior.substrateRoughness,
         .coating            = toCore(ctx, behavior.coating),
         .substrate          = behavior.substrate,
     };

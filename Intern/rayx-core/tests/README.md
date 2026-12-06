@@ -39,8 +39,8 @@ correctness).
 
 ## Conventions (what the api means)
 
-- Units: lengths in mm, angles in rad, photon energies in eV. Exception: the thicknesses and roughnesses of coating
-  layers and foils are in nm.
+- Units: lengths in mm, angles in rad, photon energies in eV. Exception: the thicknesses of coating layers and
+  foils are in nm.
 - The beam travels along +z, y is up.
 - A source emits along its local +z. A ray's direction is built from a horizontal angle phi and a vertical angle psi:
   `(cos psi sin phi, -sin psi, cos psi cos phi)`. A source's local electric field is given in the ray's own frame:

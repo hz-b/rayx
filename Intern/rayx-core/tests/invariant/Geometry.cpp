@@ -344,7 +344,7 @@ TEST_P(Invariant_Transmission, SlitStopsOutsideOpening) {
  *  Assumption: the direction recorded at the foil is the one the ray leaves with.
  */
 TEST_P(Invariant_Transmission, FoilDoesNotDeflect) {
-    const auto run   = traceThrough(mirrorAt({0, 0, 1000}, 0.5), FoilBehavior{materials::bulk::Be, 1e-3, 0.0, {}}, 0.01, GetParam());
+    const auto run   = traceThrough(mirrorAt({0, 0, 1000}, 0.5), FoilBehavior{materials::bulk::Be, 1e-3, {}}, 0.01, GetParam());
     const auto& rays = run.rays;
     int transmitted  = 0;
     for (const auto& [id, events] : groupPaths(rays)) {
