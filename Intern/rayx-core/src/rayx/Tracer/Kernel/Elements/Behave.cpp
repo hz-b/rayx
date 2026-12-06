@@ -99,7 +99,9 @@ void behaveSlit(Ray& __restrict ray, const model_core::SlitBehavior& __restrict 
     phi += dPhi;
     psi += dPsi;
 
+    const auto incident = ray.direction;
     sphericalCoordsToDirection(phi, psi, ray.direction);
+    ray.electric_field = rotateFieldWithDirection(ray.electric_field, incident, ray.direction);
 
     ray.order = 0;
 }
@@ -121,7 +123,9 @@ void behaveRZP(Ray& __restrict ray, const model_core::RzpBehavior& __restrict rz
     // only 2D case, not 2 1D gratings with 90 degree rotation as in old RAY
     double az = WL * DZ * Ord * 1e-6;
     double ax = WL * DX * Ord * 1e-6;
+    const auto incident = ray.direction;
     refrac2D(ray, col.normal, az, ax);
+    if (!isRayTerminated(ray.event_type)) ray.electric_field = rotateFieldWithDirection(ray.electric_field, incident, ray.direction);
 
     ray.order = static_cast<int>(Ord);
 }
@@ -138,7 +142,9 @@ void behaveGrating(Ray& __restrict ray, const model_core::GratingBehavior& __res
     // no additional zero order here?
 
     // refraction
+    const auto incident = ray.direction;
     refrac2D(ray, col.normal, adjustedLinedensity, 0);
+    if (!isRayTerminated(ray.event_type)) ray.electric_field = rotateFieldWithDirection(ray.electric_field, incident, ray.direction);
 }
 
 /**

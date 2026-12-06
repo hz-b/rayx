@@ -76,6 +76,32 @@ ALPAKA_FN_ACC inline glm::dmat3 rotationMatrix(const glm::dvec3 forward, const g
     return glm::dmat3(right, up, forward);
 }
 
+/**
+ *  `field` rotated by the smallest rotation that takes the direction `from` onto `to`, both unit vectors: for elements
+ *  that turn a ray without a law for its polarization, such as gratings and slits. It keeps the intensity and the
+ *  phase, and a field perpendicular to `from` comes out perpendicular to `to`.
+ *
+ *  The rotation is I + [v]x + [v]x^2 / (1 + c), with v = from x to and c = from . to, which needs no normalization of
+ *  the axis. Opposite directions have no smallest rotation; there the field is turned by half a turn about an axis
+ *  perpendicular to `from`.
+ */
+ALPAKA_FN_ACC inline ElectricField rotateFieldWithDirection(const ElectricField field, const glm::dvec3 from, const glm::dvec3 to) {
+    const auto c = glm::dot(from, to);
+
+    if (c < -1.0 + 1e-12) {
+        const auto helper = glm::abs(from.x) < 0.9 ? glm::dvec3(1, 0, 0) : glm::dvec3(0, 1, 0);
+        const auto axis   = glm::normalize(glm::cross(from, helper));
+        const auto half   = 2.0 * glm::outerProduct(axis, axis) - glm::dmat3(1.0);  // rotation by pi about axis
+        return half * field;
+    }
+
+    const auto v = glm::cross(from, to);
+    // the cross product matrix [v]x, column by column
+    const auto vx       = glm::dmat3(glm::dvec3(0, v.z, -v.y), glm::dvec3(-v.z, 0, v.x), glm::dvec3(v.y, -v.x, 0));
+    const auto rotation = glm::dmat3(1.0) + vx + vx * vx / (1.0 + c);
+    return rotation * field;
+}
+
 //////////////////////////////////////////////////////////////
 // conversion between local and global electric field
 //////////////////////////////////////////////////////////////
