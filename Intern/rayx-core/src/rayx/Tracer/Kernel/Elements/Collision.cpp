@@ -375,7 +375,7 @@ ALPAKA_FN_ACC
 OptCollisionPoint getToroidCollision(const glm::dvec3& __restrict rayPosition, const glm::dvec3& __restrict rayDirection,
                                      const model_core::ToroidCurvature& __restrict toroid, bool isTriangul) {
     // Constants
-    const double NEW_TOLERANCE   = 0.0001;
+    const double NEW_TOLERANCE   = 1e-9;  // mm
     const int NEW_MAX_ITERATIONS = 50;
 
     double longRad  = toroid.longRadius;
@@ -394,28 +394,34 @@ OptCollisionPoint getToroidCollision(const glm::dvec3& __restrict rayPosition, c
     double dz                 = 0.0;
     glm::dvec3 normalized_dir = glm::dvec3(rayDirection) / rayDirection.z;
 
-    int n = 0;
-    // Newton's method iteration
-    // While not converged...
-    do {
-        zz = zz + dz;
+    // the point on the ray at depth z, the toroid's (unnormalized) normal there, and the toroid's equation, which is
+    // zero on the surface
+    const auto evaluate = [&](const double z) {
+        zz = z;
         xx = rayPosition.x + normalized_dir.x * (zz - rayPosition.z);
         if (xx * xx > shortRad * shortRad) { xx = xx / glm::abs(xx) * 0.95 * shortRad; }
         yy        = rayPosition.y + normalized_dir.y * (zz - rayPosition.z);
         double sq = sqrt(shortRad * shortRad - xx * xx);
         double rx = (longRad - shortRad + isigro * sq);
 
-        // Calculate toroid normal
         normal.x = (-2 * xx * isigro / sq) * rx;
         normal.y = -2 * (yy - longRad);
         normal.z = -2 * zz;
 
-        double func = -rx * rx + (yy - longRad) * (yy - longRad) + zz * zz;
-        double df   = normalized_dir.x * normal.x + normalized_dir.y * normal.y + normal.z;  // dot(normalized_dir, glm::dvec3(normal));
-        dz          = func / df;
+        return -rx * rx + (yy - longRad) * (yy - longRad) + zz * zz;
+    };
+
+    // Newton's method along the ray. It converges quadratically, so the point after the last step is far closer to the
+    // surface than the one before it: take that step too
+    int n = 0;
+    do {
+        const double func = evaluate(zz + dz);
+        const double df   = normalized_dir.x * normal.x + normalized_dir.y * normal.y + normal.z;  // dot(normalized_dir, glm::dvec3(normal));
+        dz                = func / df;
         n += 1;
         if (n >= NEW_MAX_ITERATIONS) { return std::nullopt; }
     } while (glm::abs(dz) > NEW_TOLERANCE);
+    evaluate(zz + dz);
 
     CollisionPoint col;
     col.normal   = normalize(glm::dvec3(normal));
