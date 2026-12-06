@@ -185,11 +185,6 @@ inline model_core::Distribution toCore(Ctx& ctx, const model_ir::WeightedValuesD
 
     const auto& weights = dist.weights->values;
     const auto smooth   = dist.weights->smooth;
-    if (weights.size() != size)
-        throw InvalidInputError() << "WeightedValuesDistribution: " << weights.size() << " weights for " << size
-                                  << " values, they must have the same size";
-    if (smooth && !std::is_sorted(dist.values.begin(), dist.values.end()))
-        throw InvalidInputError() << "WeightedValuesDistribution: a smooth distribution needs its values sorted ascending";
 
     // the masses to draw from: one per value, or one per segment between two neighbouring values when smooth
     // TODO: this algorithm can actually run on device
@@ -358,10 +353,6 @@ inline void collect(Ctx& ctx, const model_ir::BakedMaterialSet& bakedMaterialSet
     ctx.h_materialOffsets.push_back(0);
 
     for (const auto& entry : bakedMaterialSet.entries) {
-        if (entry.energies.size() != entry.refractiveIndices.size())
-            throw InvalidInputError() << "MaterialRefractiveIndices: " << entry.energies.size() << " energies and " << entry.refractiveIndices.size()
-                                      << " refractive indices, they must have the same size";
-
         ctx.h_materialEnergies.insert(ctx.h_materialEnergies.end(), entry.energies.begin(), entry.energies.end());
         ctx.h_materialRefractiveIndices.insert(ctx.h_materialRefractiveIndices.end(), entry.refractiveIndices.begin(), entry.refractiveIndices.end());
         ctx.h_materialOffsets.push_back(static_cast<int32_t>(ctx.h_materialEnergies.size()));
