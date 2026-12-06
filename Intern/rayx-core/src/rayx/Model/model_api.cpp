@@ -29,7 +29,7 @@ bool isFixed(const model_api::ProductDistribution& dist) {
                           [](const model_api::ValuesDistribution& d) {
                               return std::all_of(d.values.begin(), d.values.end(), [&](double v) { return v == d.values.front(); });
                           },
-                          [](const model_api::LinSpaceDistribution& d) { return d.numSamples == 1 || d.start == d.end; },
+                          [](const model_api::LinSpaceDistribution& d) { return d.numSamples == 1 || d.from == d.to; },
                       },
                       dist);
 }

@@ -150,8 +150,9 @@ using WeightedValuesDistribution = rayx::detail::model_ir::WeightedValuesDistrib
 using Distribution               = rayx::detail::model_ir::Distribution;
 
 /**
- *  numSamples values evenly spaced from start to end, both included: start + i (end - start) / (numSamples - 1).
- *  With numSamples == 1 the only value is start. end may be below start, which runs the values backwards.
+ *  numSamples values evenly spaced from `from` to `to`, both included: the first value is exactly from, the last
+ *  exactly to, and value i between them is from + i (to - from) / (numSamples - 1) up to round-off. With
+ *  numSamples == 1 the only value is from. to may be below from, which runs the values backwards.
  *  numSamples must be at least 1.
  *
  *  couplingId: distributions of one ProductSource with the same couplingId step through their values together, with
@@ -159,8 +160,8 @@ using Distribution               = rayx::detail::model_ir::Distribution;
  */
 struct LinSpaceDistribution {
     std::optional<int> couplingId;
-    double start;
-    double end;
+    double from;
+    double to;
     int numSamples;
 };
 
@@ -221,11 +222,11 @@ struct PointSource {
  *
  *      ProductSource{
  *          .numRaysPerCombination = 1,
- *          .rayOrigin    = {LinSpaceDistribution{.couplingId = 0, .start = -1.0, .end = 1.0, .numSamples = 100},
- *                           LinSpaceDistribution{.couplingId = 1, .start = -1.0, .end = 1.0, .numSamples = 100},
+ *          .rayOrigin    = {LinSpaceDistribution{.couplingId = 0, .from = -1.0, .to = 1.0, .numSamples = 100},
+ *                           LinSpaceDistribution{.couplingId = 1, .from = -1.0, .to = 1.0, .numSamples = 100},
  *                           0.0},
- *          .rayAngle     = {LinSpaceDistribution{.couplingId = 0, .start = -0.01, .end = 0.01, .numSamples = 100},
- *                           LinSpaceDistribution{.couplingId = 1, .start = -0.005, .end = 0.005, .numSamples = 100}},
+ *          .rayAngle     = {LinSpaceDistribution{.couplingId = 0, .from = -0.01, .to = 0.01, .numSamples = 100},
+ *                           LinSpaceDistribution{.couplingId = 1, .from = -0.005, .to = 0.005, .numSamples = 100}},
  *          .rayEnergy    = ValuesDistribution{.couplingId = std::nullopt, .values = {8000.0, 9000.0, 10000.0}},
  *          ...
  *      }

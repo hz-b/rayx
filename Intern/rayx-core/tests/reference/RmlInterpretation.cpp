@@ -201,8 +201,8 @@ void expectSame(const T& actual, const T& expected, const std::string& at) {
         FIELD(values);
     } else if constexpr (std::is_same_v<T, LinSpaceDistribution>) {
         FIELD(couplingId);
-        FIELD(start);
-        FIELD(end);
+        FIELD(from);
+        FIELD(to);
         FIELD(numSamples);
     } else if constexpr (std::is_same_v<T, WeightedValuesDistribution>) {
         FIELD(values);

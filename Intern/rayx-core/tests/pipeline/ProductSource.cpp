@@ -8,7 +8,7 @@
  *  - dimensions are ordered origin x, y, z, angle phi, psi, energy
  *  - a ray's index is split over the dimensions in that order, the first varying fastest; what remains after the last
  *    dimension is the repetition (numRaysPerCombination), slowest
- *  - LinSpace value i is start + i (end - start) / (numSamples - 1), both ends included; numSamples == 1 gives start
+ *  - LinSpace value i is from + i (to - from) / (numSamples - 1), both ends included; numSamples == 1 gives from
  *  - numRays() is numRaysPerCombination times the size of every dimension
  *  - path_id: in sequential tracing with its single source, the ray's index within the source
  *
@@ -66,23 +66,23 @@ struct Member {
 Member passThrough(const Slot slot, const std::vector<double>& values) { return {slot, values, std::vector<double>(values.size(), 0.0)}; }
 
 /**
- *  a LinSpaceDistribution's expected values: start + i (end - start) / (numSamples - 1), with start and end exact,
+ *  a LinSpaceDistribution's expected values: from + i (to - from) / (numSamples - 1), with from and to exact,
  *  since the doc says both are included. An interior value may be computed by another formula of the same value
- *  (e.g. (1 - t) start + t end, or with FMA): at most 4 roundings of eps / 2 each, of intermediates no larger than
- *  2 max(|start|, |end|), so they differ by at most 4 eps max(|start|, |end|).
+ *  (e.g. (1 - t) from + t to, or with FMA): at most 4 roundings of eps / 2 each, of intermediates no larger than
+ *  2 max(|from|, |to|), so they differ by at most 4 eps max(|from|, |to|).
  */
-Member linSpace(const Slot slot, const double start, const double end, const int numSamples) {
+Member linSpace(const Slot slot, const double from, const double to, const int numSamples) {
     Member m{slot, {}, {}};
     for (int i = 0; i < numSamples; ++i) {
         if (i == 0) {
-            m.values.push_back(start);
+            m.values.push_back(from);
             m.tols.push_back(0.0);
         } else if (i == numSamples - 1) {
-            m.values.push_back(end);
+            m.values.push_back(to);
             m.tols.push_back(0.0);
         } else {
-            m.values.push_back(start + i * (end - start) / (numSamples - 1));
-            m.tols.push_back(4 * EPS * std::max(std::abs(start), std::abs(end)));
+            m.values.push_back(from + i * (to - from) / (numSamples - 1));
+            m.tols.push_back(4 * EPS * std::max(std::abs(from), std::abs(to)));
         }
     }
     return m;
@@ -195,9 +195,9 @@ std::string orderMismatches(const Rays& rays, const Layout& layout) {
 std::pair<ProductSource, Layout> matrixSource(const int perCombination) {
     const std::vector<double> ys{-0.2, 0.0, 0.2}, psis{-5e-3, 0.0, 5e-3}, zs{0.0, 1.0}, energies{8000.0, 9000.0};
     auto source      = productSourceAt(perCombination);
-    source.rayOrigin = {LinSpaceDistribution{.couplingId = 5, .start = -1.0, .end = 1.0, .numSamples = 4}, ValuesDistribution{.couplingId = 2, .values = ys},
+    source.rayOrigin = {LinSpaceDistribution{.couplingId = 5, .from = -1.0, .to = 1.0, .numSamples = 4}, ValuesDistribution{.couplingId = 2, .values = ys},
                         ValuesDistribution{.couplingId = std::nullopt, .values = zs}};
-    source.rayAngle  = {LinSpaceDistribution{.couplingId = 5, .start = -0.01, .end = 0.01, .numSamples = 4}, ValuesDistribution{.couplingId = 2, .values = psis}};
+    source.rayAngle  = {LinSpaceDistribution{.couplingId = 5, .from = -0.01, .to = 0.01, .numSamples = 4}, ValuesDistribution{.couplingId = 2, .values = psis}};
     source.rayEnergy = ValuesDistribution{.couplingId = std::nullopt, .values = energies};
 
     Layout layout;
@@ -221,7 +221,7 @@ class Pipeline_ProductSource : public testing::TestWithParam<DeviceType> {};
 TEST_P(Pipeline_ProductSource, RayIndexSplitsOverDimensionsFirstFastest) {
     const std::vector<double> psis{-1e-3, 3e-3}, energies{90.0, 100.0, 110.0, 120.0};
     auto source      = productSourceAt(2);
-    source.rayOrigin = {LinSpaceDistribution{.couplingId = std::nullopt, .start = -1.0, .end = 1.0, .numSamples = 3}, 0.25, -0.5};
+    source.rayOrigin = {LinSpaceDistribution{.couplingId = std::nullopt, .from = -1.0, .to = 1.0, .numSamples = 3}, 0.25, -0.5};
     source.rayAngle  = {2e-3, ValuesDistribution{.couplingId = std::nullopt, .values = psis}};
     source.rayEnergy = ValuesDistribution{.couplingId = std::nullopt, .values = energies};
 
@@ -316,16 +316,16 @@ TEST_P(Pipeline_ProductSource, RepetitionVariesSlowest) {
 }
 
 /**
- *  LinSpace edge cases: x runs backwards (start 0.3, end -0.7, 6 samples), y has numSamples 1 and gives only its start
- *  (0.37, the end 5.0 is never used) and adds no factor beyond 1 to numRays, energy runs backwards too (250.3 to
+ *  LinSpace edge cases: x runs backwards (from 0.3 to -0.7, 6 samples), y has numSamples 1 and gives only its from
+ *  (0.37, the to 5.0 is never used) and adds no factor beyond 1 to numRays, energy runs backwards too (250.3 to
  *  120.7, 5 samples). Both ends come out exactly as given; the interior within the LinSpace round-off (see linSpace).
  *  numRays = 2 * 6 * 1 * 5 = 60.
  */
 TEST_P(Pipeline_ProductSource, LinSpaceEdgeCases) {
     auto source      = productSourceAt(2);
-    source.rayOrigin = {LinSpaceDistribution{.couplingId = std::nullopt, .start = 0.3, .end = -0.7, .numSamples = 6},
-                        LinSpaceDistribution{.couplingId = std::nullopt, .start = 0.37, .end = 5.0, .numSamples = 1}, 0.0};
-    source.rayEnergy = LinSpaceDistribution{.couplingId = std::nullopt, .start = 250.3, .end = 120.7, .numSamples = 5};
+    source.rayOrigin = {LinSpaceDistribution{.couplingId = std::nullopt, .from = 0.3, .to = -0.7, .numSamples = 6},
+                        LinSpaceDistribution{.couplingId = std::nullopt, .from = 0.37, .to = 5.0, .numSamples = 1}, 0.0};
+    source.rayEnergy = LinSpaceDistribution{.couplingId = std::nullopt, .from = 250.3, .to = 120.7, .numSamples = 5};
 
     Layout layout;
     layout.perCombination = 2;
