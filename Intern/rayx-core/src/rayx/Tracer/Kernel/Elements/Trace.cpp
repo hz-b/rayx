@@ -25,7 +25,8 @@ void traceSequential(const int gid, const TraceKernelConstState& __restrict cons
                                  constState.objectRecordMask, ray.object_id, constState.attrRecordMask);
     ray.path_event_id += stored ? 1 : 0;
 
-    rayMatrixMult(constState.objectTransforms[ray.object_id].in, ray.position, ray.direction, ray.electric_field);
+    // the source emits in its own frame: bring the ray into the global frame
+    rayMatrixMult(constState.objectTransforms[ray.object_id].out, ray.position, ray.direction, ray.electric_field);
 
     for (int elementIndex = 0; elementIndex < constState.numSurfaceElements; ++elementIndex) {
         if (isRayTerminated(ray.event_type)) break;
@@ -70,8 +71,9 @@ void traceNonSequential(const int gid, const TraceKernelConstState& __restrict c
                                  constState.objectRecordMask, ray.object_id, constState.attrRecordMask);
     ray.path_event_id += stored ? 1 : 0;
 
+    // the source emits in its own frame: bring the ray into the global frame
     // TODO: object_id from previous beamline is not correct for this beamline
-    rayMatrixMult(constState.objectTransforms[ray.object_id].in, ray.position, ray.direction, ray.electric_field);
+    rayMatrixMult(constState.objectTransforms[ray.object_id].out, ray.position, ray.direction, ray.electric_field);
 
     for (int hitIndex = 0; hitIndex < constState.maxEvents; ++hitIndex) {
         if (isRayTerminated(ray.event_type)) break;
