@@ -149,8 +149,11 @@ void behaveGrating(Ray& __restrict ray, const model_core::GratingBehavior& __res
 
 /**
  *  The layers of `mirror.coating` are ordered from the top (the side facing vacuum) down to the
- *  substrate. No layers means the bare substrate, one layer the single film formula, more than one
- *  the Parratt recursion.
+ *  substrate. The reflection amplitude is Parratt's recursion from the substrate up: the Fresnel
+ *  reflection at the substrate, then one `parrattStep` per layer. A bare substrate takes no step.
+ *
+ *  Head on there is no plane of incidence, s and p are the same, and the amplitude applies to the
+ *  whole transverse field.
  */
 ALPAKA_FN_ACC
 void behaveMirror(Ray& __restrict ray, const model_core::MirrorBehavior& __restrict mirror, const CollisionPoint& __restrict col,
@@ -161,70 +164,48 @@ void behaveMirror(Ray& __restrict ray, const model_core::MirrorBehavior& __restr
     ray.direction           = reflect_vec;
 
     const auto& coating = mirror.coating;
+    const int numLayers = coating.numLayers;
 
-    if (coating.numLayers == 0) {
-        constexpr int vacuum_material        = -1;
-        const complex::Complex vacuum_ior    = getRefractiveIndex(ray.energy, vacuum_material, materials);
-        const complex::Complex substrate_ior = getRefractiveIndex(ray.energy, mirror.substrate, materials);
+    constexpr int vacuum_material        = -1;
+    const complex::Complex vacuum_ior    = getRefractiveIndex(ray.energy, vacuum_material, materials);
+    const complex::Complex substrate_ior = getRefractiveIndex(ray.energy, mirror.substrate, materials);
 
-        const auto reflect_field = interceptReflect(ray.electric_field, incident_vec, reflect_vec, col.normal, vacuum_ior, substrate_ior);
+    const auto incidentAngle = complex::Complex(angleBetweenUnitVectors(-incident_vec, col.normal), 0.0);
+    const double wavelength  = energyToWaveLength(ray.energy);
 
-        ray.electric_field = reflect_field;
-        ray.order          = 0;
-    } else if (coating.numLayers == 1) {
-        const auto& layer = coating.layers[0];
+    // walk the stack from the substrate up, keeping only the current medium. Snell's law gives the angle in any
+    // medium straight from the incident angle, so no medium needs the one below it. The medium on top of the
+    // substrate is the lowest layer, or the vacuum for a bare substrate.
+    auto ior   = vacuum_ior;
+    auto theta = incidentAngle;
+    if (numLayers > 0) {
+        ior   = getRefractiveIndex(ray.energy, coating.layers[numLayers - 1].material, materials);
+        theta = calcRefractAngle(incidentAngle, vacuum_ior, ior);
+    }
+    const auto substrateTheta = calcRefractAngle(incidentAngle, vacuum_ior, substrate_ior);
 
-        constexpr int vacuum_material        = -1;
-        const complex::Complex vacuum_ior    = getRefractiveIndex(ray.energy, vacuum_material, materials);
-        const complex::Complex coating_ior   = getRefractiveIndex(ray.energy, layer.material, materials);
-        const complex::Complex substrate_ior = getRefractiveIndex(ray.energy, mirror.substrate, materials);
-
-        const auto angle         = angleBetweenUnitVectors(-incident_vec, col.normal);
-        const auto incidentAngle = complex::Complex(angle == 0.0 ? 1e-8 : angle, 0.0);
-
-        const double wavelength = energyToWaveLength(ray.energy);
-
-        const auto amplitude = computeSingleCoatingReflectance(incidentAngle, wavelength, layer.thickness, vacuum_ior, coating_ior, substrate_ior);
-
-        const auto polmat  = calcPolaririzationMatrix(incident_vec, reflect_vec, col.normal, amplitude);
-        ray.electric_field = polmat * ray.electric_field;
-        ray.order          = 0;
-    } else {
-        constexpr int vacuum_material        = -1;
-        const complex::Complex vacuum_ior    = getRefractiveIndex(ray.energy, vacuum_material, materials);
-        const complex::Complex substrate_ior = getRefractiveIndex(ray.energy, mirror.substrate, materials);
-
-        const auto angle         = angleBetweenUnitVectors(-incident_vec, col.normal);
-        const auto incidentAngle = complex::Complex(angle == 0.0 ? 1e-8 : angle, 0.0);
-
-        const double wavelength = energyToWaveLength(ray.energy);
-
-        // walk the stack from the substrate up, keeping only the current layer. Snell's law gives the angle in any
-        // medium straight from the incident angle, so no layer needs the one below it.
-        const int last         = coating.numLayers - 1;
-        auto iorLayer          = getRefractiveIndex(ray.energy, coating.layers[last].material, materials);
-        auto thetaLayer        = calcRefractAngle(incidentAngle, vacuum_ior, iorLayer);
-        const auto thetaBottom = calcRefractAngle(incidentAngle, vacuum_ior, substrate_ior);
-
-        auto amplitude = calcReflectAmplitude(thetaLayer, thetaBottom, iorLayer, substrate_ior);
-        for (int j = last; j >= 0; --j) {
-            auto iorAbove   = vacuum_ior;
-            auto thetaAbove = incidentAngle;
-            if (j > 0) {
-                iorAbove   = getRefractiveIndex(ray.energy, coating.layers[j - 1].material, materials);
-                thetaAbove = calcRefractAngle(incidentAngle, vacuum_ior, iorAbove);
-            }
-
-            amplitude = parrattStep(amplitude, thetaAbove, thetaLayer, iorAbove, iorLayer, coating.layers[j].thickness, wavelength);
-
-            iorLayer   = iorAbove;
-            thetaLayer = thetaAbove;
+    auto amplitude = calcReflectAmplitude(theta, substrateTheta, ior, substrate_ior);
+    for (int j = numLayers - 1; j >= 0; --j) {
+        auto iorAbove   = vacuum_ior;
+        auto thetaAbove = incidentAngle;
+        if (j > 0) {
+            iorAbove   = getRefractiveIndex(ray.energy, coating.layers[j - 1].material, materials);
+            thetaAbove = calcRefractAngle(incidentAngle, vacuum_ior, iorAbove);
         }
 
-        const auto polmat  = calcPolaririzationMatrix(incident_vec, reflect_vec, col.normal, amplitude);
-        ray.electric_field = polmat * ray.electric_field;
-        ray.order          = 0;
+        amplitude = parrattStep(amplitude, thetaAbove, theta, iorAbove, ior, coating.layers[j].thickness, wavelength);
+
+        ior   = iorAbove;
+        theta = thetaAbove;
     }
+
+    // TODO: make this more robust
+    const auto isNormalIncidence = incident_vec == -col.normal;
+    const auto polmat            = isNormalIncidence ? calcReflectPolarizationMatrixAtNormalIncidence(amplitude)
+                                                     : calcPolaririzationMatrix(incident_vec, reflect_vec, col.normal, amplitude);
+
+    ray.electric_field = polmat * ray.electric_field;
+    ray.order          = 0;
 }
 
 // TODO: foil.coating and foil.substrateRoughness are not applied, only the substrate and its thickness.

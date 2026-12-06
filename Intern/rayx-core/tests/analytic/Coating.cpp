@@ -477,12 +477,73 @@ TEST_P(Analytic_Coating, ReversedLayerOrderFollowsParratt) {
 }
 
 /**
+ *  Normal incidence. Head on there is no plane of incidence: s and p are not distinguishable, r_p = -r_s for every
+ *  stack (Parratt at theta = 90 deg, where q_j = w_j = n_j for s and q_j = 1 / n_j for p), and every transverse field
+ *  comes back with |E|^2 = |r_s|^2 |E_in|^2 (see Polarization.cpp, `reflect`). So the reflected field must be finite
+ *  and its intensity Parratt's at 90 deg, for horizontal and vertical polarization alike, with the tolerances of
+ *  expectReflectivity.
+ *
+ *  Two geometries, since exactly head on is a degenerate direction for anything that builds the plane of incidence
+ *  from a cross product:
+ *  - nearly: the horizontal mirror below the source and a ray emitted at psi = 90 deg, whose direction is
+ *    (0, -1, cos(pi / 2)), a round-off away from the normal;
+ *  - exactly: a ray emitted straight ahead, (0, 0, 1) to the bit, onto a mirror 1 mm ahead that faces the source.
+ *  Stacks: the bare substrate, the single gold film and the 8 bilayer W / B4C multilayer of the tests above.
+ */
+TEST_P(Analytic_Coating, NormalIncidenceFollowsParratt) {
+    const auto device = GetParam();
+
+    glm::dmat4 facingSource(1.0);
+    facingSource[1] = glm::dvec4(0, 0, -1, 0);  // the surface normal points back at the source
+    facingSource[2] = glm::dvec4(0, 1, 0, 0);
+    facingSource[3] = glm::dvec4(0, 0, 1, 1);
+
+    struct Geometry {
+        const char* name;
+        glm::dmat4 mirror;
+        double psi;
+    };
+    const std::vector<Geometry> geometries = {{"nearly head on", horizontalAt({0, -1, 0}), PI / 2}, {"exactly head on", facingSource, 0.0}};
+
+    struct Case {
+        const char* name;
+        std::vector<Layer> layers;
+        double energy;
+    };
+    const std::vector<Case> cases = {
+        {"bare", {}, nearestTabulatedEnergy(refractiveIndices(SUBSTRATE), 8000.0)},
+        {"30 nm Au", {{materials::thin::Au, 30.0}}, nearestTabulatedEnergy(refractiveIndices(materials::thin::Au), 8000.0)},
+        {"8 bilayers W / B4C", bilayers(8, W12, B4C18), nearestTabulatedEnergy(refractiveIndices(materials::thin::W), 8000.0)},
+    };
+
+    for (const auto& geometry : geometries) {
+        for (const auto& c : cases) {
+            const auto stack = stackAt(c.layers, SUBSTRATE, c.energy);
+            for (const bool sPolarized : {true, false}) {
+                const auto source = productSource({0.0}, {geometry.psi}, {c.energy}, sPolarized ? horizontalPolarization() : verticalPolarization());
+                const auto mirror = surface(geometry.mirror, MirrorBehavior{SUBSTRATE, coatingOf(c.layers)});
+                const auto rays   = trace(Beamline{{source, mirror}}, device);
+                const auto hits   = eventsAt(rays, 1);
+                const std::string at = std::string(geometry.name) + ", " + c.name + ", " + (sPolarized ? "horizontal" : "vertical");
+                ASSERT_EQ(hits.size(), 1u) << at << ": the ray must reach the mirror";
+
+                const auto E = field(rays, hits[0]);
+                for (int k = 0; k < 3; ++k) ASSERT_TRUE(std::isfinite(E[k].real()) && std::isfinite(E[k].imag())) << at << ": field component " << k;
+
+                const auto want = expectReflectivity(stack, PI / 2, c.energy, true);
+                EXPECT_NEAR(intensity(E), want.R, want.tolerance) << at;
+            }
+        }
+    }
+}
+
+/**
  *  A realistic multilayer: 20 bilayers W / B4C (40 layers), the same checks against Parratt as for 8 bilayers.
  *
- *  This guards a known open bug: more than 16 layers may overflow a fixed size array in the kernel, undefined
- *  behaviour that may crash the process. So the trace and the comparison run in a death test child: a crash fails
- *  only this test, and the child prints its worst deviation to stderr, so a failure is diagnosable. The child exits
- *  with 0 only if every reflection matched.
+ *  A stack this deep is where a kernel that bounds the number of layers would overflow, undefined behaviour that may
+ *  crash the process. So the trace and the comparison run in a death test child: a crash fails only this test, and
+ *  the child prints its worst deviation to stderr, so a failure is diagnosable. The child exits with 0 only if every
+ *  reflection matched.
  */
 TEST_P(Analytic_Coating, TwentyBilayersFollowParratt) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");

@@ -108,7 +108,7 @@ inline cmat3 calcPolaririzationMatrix(const glm::dvec3 incidentVec, const glm::d
     // TODO: cross product is not numerically stable here, if indicentVec == reflectOrRefractVec
     // we dont need the lenght of the vector resulting from the cross product, but only the direciton.
     // this may could be done by calculation angles instead of a vector.
-    // fixing this removes the check in interceptReflect, that specializes for normal incidence
+    // fixing this removes the check in behaveMirror, that specializes for normal incidence
     glm::dvec3 s0;
     if (incidentVec == glm::dvec3(0.0, 0.0, 1.0)) {
         s0 = glm::dvec3(1.0, 0.0, 0.0);  // beliebig orthogonal zu (0,0,-1)
@@ -162,32 +162,6 @@ inline cmat3 calcReflectPolarizationMatrixAtNormalIncidence(const ComplexFresnel
     };
 }
 
-// Berechnet die komplexe Reflexionsamplitude für eine einzelne dünne Schicht (ohne Rauigkeit)
-ALPAKA_FN_ACC
-inline ComplexFresnelCoeffs computeSingleCoatingReflectance(const complex::Complex incidentAngle, const double wavelength, const double thickness,
-                                                            const complex::Complex iorI,  // n0: z. B. Vakuum
-                                                            const complex::Complex iorC,  // n1: Beschichtung
-                                                            const complex::Complex iorS   // n2: Substrat
-) {
-    // Winkel in der Beschichtung und im Substrat
-    const auto theta1 = calcRefractAngle(incidentAngle, iorI, iorC);
-    const auto theta2 = calcRefractAngle(theta1, iorC, iorS);
-
-    // Fresnel‑Reflexion an beiden Grenzflächen
-    auto r01 = calcReflectAmplitude(incidentAngle, theta1, iorI, iorC);
-    auto r12 = calcReflectAmplitude(theta1, theta2, iorC, iorS);
-
-    // Phasenverschiebung im Film
-    const auto delta = (2.0 * PI / wavelength) * iorC * complex::cos(theta1) * thickness;
-    const auto phase = complex::exp(complex::Complex(0.0, 2.0) * delta);
-
-    // Interferenzformel (Parratt für 1 Schicht)
-    const auto r_s = (r01.s + r12.s * phase) / (complex::Complex(1.0) + r01.s * r12.s * phase);
-    const auto r_p = (r01.p + r12.p * phase) / (complex::Complex(1.0) + r01.p * r12.p * phase);
-
-    return {r_s, r_p};
-}
-
 /**
  *  One step of Parratt's recursion for a stack of layers, taken from the bottom up.
  *
@@ -209,23 +183,6 @@ inline ComplexFresnelCoeffs parrattStep(const ComplexFresnelCoeffs below, const 
         .s = (top.s + below.s * phase) / (complex::Complex(1.0) + top.s * below.s * phase),
         .p = (top.p + below.p * phase) / (complex::Complex(1.0) + top.p * below.p * phase),
     };
-}
-
-ALPAKA_FN_ACC
-inline ElectricField interceptReflect(const ElectricField incidentElectricField, const glm::dvec3 incidentVec, const glm::dvec3 reflectVec,
-                                      const glm::dvec3 normalVec, const complex::Complex iorI, const complex::Complex iorT) {
-    const auto incidentAngle = complex::Complex(angleBetweenUnitVectors(incidentVec, -normalVec), 0);
-    const auto refractAngle  = calcRefractAngle(incidentAngle, iorI, iorT);
-
-    const auto reflectAmplitude = calcReflectAmplitude(incidentAngle, refractAngle, iorI, iorT);
-
-    // TODO: make this more robust
-    const auto isNormalIncidence         = incidentVec == -normalVec;
-    const auto reflectPolarizationMatrix = isNormalIncidence ? calcReflectPolarizationMatrixAtNormalIncidence(reflectAmplitude)
-                                                             : calcPolaririzationMatrix(incidentVec, reflectVec, normalVec, reflectAmplitude);
-
-    const auto reflectElectricField = reflectPolarizationMatrix * incidentElectricField;
-    return reflectElectricField;
 }
 
 ALPAKA_FN_ACC
