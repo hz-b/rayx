@@ -36,9 +36,6 @@ struct TraceKernelConstState {
     const int* surfaceElementObjectIds;
     int numSurfaceElements;
 
-    /// the source this batch was generated from. unused while tracing; ray generation needs it.
-    const model_core::Source* source;
-
     /// holds device pointers already
     model_core::MaterialTable materials;
 

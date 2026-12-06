@@ -65,7 +65,6 @@ class BatchTracer {
             .surfaceElementBehaviors  = alpaka::getPtrNative(core.surfaceElementBehaviors),
             .surfaceElementObjectIds  = alpaka::getPtrNative(core.surfaceElementObjectIds),
             .numSurfaceElements       = core.numSurfaceElements,
-            .source                   = batchIn.source,
             .materials                = core.materials,  // model_core::MaterialTable holds device pointers already
             .objectRecordMask         = alpaka::getPtrNative(core.objectRecordMask),
             .attrRecordMask           = core.attrRecordMask,
