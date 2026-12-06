@@ -188,34 +188,27 @@ inline ComplexFresnelCoeffs computeSingleCoatingReflectance(const complex::Compl
     return {r_s, r_p};
 }
 
+/**
+ *  One step of Parratt's recursion for a stack of layers, taken from the bottom up.
+ *
+ *  `below` is the reflection amplitude of everything under a layer, at the layer's lower interface. The step
+ *  returns the reflection amplitude at the layer's upper interface: the Fresnel reflection there, combined with
+ *  `below` delayed by the round trip through the layer. Angles are measured from the surface normal; `thetaAbove`
+ *  and `thetaLayer` are the angles in the medium above and in the layer, related by Snell's law.
+ */
 ALPAKA_FN_ACC
-inline ComplexFresnelCoeffs computeMultilayerReflectance(
-    const complex::Complex incidentAngle, const double wavelength, int numLayers,
-    const double* __restrict thicknesses,    // Längen: numLayers
-    const complex::Complex* __restrict iors  // Längen: numLayers + 2 (Vakuum + Schichten + Substrat)
-) {
-    constexpr int MAX_ANGLES = 18;  // unterstützt bis zu 16 Schichten
-    complex::Complex thetas[MAX_ANGLES];
+inline ComplexFresnelCoeffs parrattStep(const ComplexFresnelCoeffs below, const complex::Complex thetaAbove, const complex::Complex thetaLayer,
+                                        const complex::Complex iorAbove, const complex::Complex iorLayer, const double thickness,
+                                        const double wavelength) {
+    const auto delta = (2.0 * PI / wavelength) * iorLayer * complex::cos(thetaLayer) * thickness;
+    const auto phase = complex::exp(complex::Complex(0.0, 2.0) * delta);
 
-    // Einfallswinkel in den einzelnen Schichten
-    thetas[0] = incidentAngle;
-    for (int i = 1; i <= numLayers + 1; ++i) { thetas[i] = calcRefractAngle(thetas[i - 1], iors[i - 1], iors[i]); }
+    const auto top = calcReflectAmplitude(thetaAbove, thetaLayer, iorAbove, iorLayer);
 
-    // Startwert: Reflexion an Substratgrenze
-    ComplexFresnelCoeffs r = calcReflectAmplitude(thetas[numLayers], thetas[numLayers + 1], iors[numLayers], iors[numLayers + 1]);
-
-    // Parratt-Rekursion von unten nach oben
-    for (int j = numLayers - 1; j >= 0; --j) {
-        const auto delta = (2.0 * PI / wavelength) * iors[j + 1] * complex::cos(thetas[j + 1]) * thicknesses[j];
-        const auto phase = complex::exp(complex::Complex(0.0, 2.0) * delta);
-
-        const auto r_j = calcReflectAmplitude(thetas[j], thetas[j + 1], iors[j], iors[j + 1]);
-
-        r.s = (r_j.s + r.s * phase) / (complex::Complex(1.0) + r_j.s * r.s * phase);
-        r.p = (r_j.p + r.p * phase) / (complex::Complex(1.0) + r_j.p * r.p * phase);
-    }
-
-    return r;
+    return {
+        .s = (top.s + below.s * phase) / (complex::Complex(1.0) + top.s * below.s * phase),
+        .p = (top.p + below.p * phase) / (complex::Complex(1.0) + top.p * below.p * phase),
+    };
 }
 
 ALPAKA_FN_ACC

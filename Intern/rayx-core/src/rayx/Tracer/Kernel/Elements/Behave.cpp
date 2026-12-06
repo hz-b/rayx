@@ -194,23 +194,32 @@ void behaveMirror(Ray& __restrict ray, const model_core::MirrorBehavior& __restr
         const complex::Complex vacuum_ior    = getRefractiveIndex(ray.energy, vacuum_material, materials);
         const complex::Complex substrate_ior = getRefractiveIndex(ray.energy, mirror.substrate, materials);
 
-        const int n = coating.numLayers;
-        complex::Complex iors[1002];
-        double thicknesses[1000];
-
-        iors[0] = vacuum_ior;
-        for (int i = 0; i < n; ++i) {
-            iors[i + 1]    = getRefractiveIndex(ray.energy, coating.layers[i].material, materials);
-            thicknesses[i] = coating.layers[i].thickness;
-        }
-        iors[n + 1] = substrate_ior;
-
         const auto angle         = angleBetweenUnitVectors(-incident_vec, col.normal);
         const auto incidentAngle = complex::Complex(angle == 0.0 ? 1e-8 : angle, 0.0);
 
         const double wavelength = energyToWaveLength(ray.energy);
 
-        const auto amplitude = computeMultilayerReflectance(incidentAngle, wavelength, n, thicknesses, iors);
+        // walk the stack from the substrate up, keeping only the current layer. Snell's law gives the angle in any
+        // medium straight from the incident angle, so no layer needs the one below it.
+        const int last         = coating.numLayers - 1;
+        auto iorLayer          = getRefractiveIndex(ray.energy, coating.layers[last].material, materials);
+        auto thetaLayer        = calcRefractAngle(incidentAngle, vacuum_ior, iorLayer);
+        const auto thetaBottom = calcRefractAngle(incidentAngle, vacuum_ior, substrate_ior);
+
+        auto amplitude = calcReflectAmplitude(thetaLayer, thetaBottom, iorLayer, substrate_ior);
+        for (int j = last; j >= 0; --j) {
+            auto iorAbove   = vacuum_ior;
+            auto thetaAbove = incidentAngle;
+            if (j > 0) {
+                iorAbove   = getRefractiveIndex(ray.energy, coating.layers[j - 1].material, materials);
+                thetaAbove = calcRefractAngle(incidentAngle, vacuum_ior, iorAbove);
+            }
+
+            amplitude = parrattStep(amplitude, thetaAbove, thetaLayer, iorAbove, iorLayer, coating.layers[j].thickness, wavelength);
+
+            iorLayer   = iorAbove;
+            thetaLayer = thetaAbove;
+        }
 
         const auto polmat  = calcPolaririzationMatrix(incident_vec, reflect_vec, col.normal, amplitude);
         ray.electric_field = polmat * ray.electric_field;
