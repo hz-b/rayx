@@ -76,7 +76,9 @@ TEST_P(Analytic_Reflectivity, BareMirrorFollowsFresnel) {
                                    std::to_string(energy) + " eV";
             EXPECT_NEAR(direction(rays, i).y, std::sin(theta), 1e-12) << at << ": law of reflection";
             EXPECT_NEAR(got, want, 1e-6 * want + 1e-12) << at << ", n = " << n;
-            if (sPolarized) EXPECT_LT(std::norm(E[1]) + std::norm(E[2]), 1e-12 * (got + 1e-300)) << at << ": s must stay s";
+            if (sPolarized) {
+                EXPECT_LT(std::norm(E[1]) + std::norm(E[2]), 1e-12 * (got + 1e-300)) << at << ": s must stay s";
+            }
         }
     }
 }

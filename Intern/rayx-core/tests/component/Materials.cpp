@@ -68,7 +68,9 @@ TEST_P(Component_MaterialHighEnergy, MatchesThomsonClosedForm) {
     ASSERT_GE(t.energies.back(), 30000.0);
     const auto n = interpolate(t, 30000.0);
     EXPECT_NEAR(1.0 - n.real(), c.oneMinusN, 0.01 * c.oneMinusN);
-    if (c.k > 0) EXPECT_NEAR(n.imag(), c.k, 0.01 * c.k);
+    if (c.k > 0) {
+        EXPECT_NEAR(n.imag(), c.k, 0.01 * c.k);
+    }
 }
 
 INSTANTIATE_TEST_SUITE_P(, Component_MaterialHighEnergy,

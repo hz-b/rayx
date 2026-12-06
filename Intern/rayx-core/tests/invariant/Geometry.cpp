@@ -220,7 +220,9 @@ void checkArea(const Area& area, Inside inside, const DeviceType device) {
             // whether a ray that misses an element is still traced on is up to the sequential mode; if it is, it must
             // not have been deflected by the element it missed
             const int d = eventAt(rays, events, 2);
-            if (d >= 0) ASSERT_NEAR(glm::length(globalDirection(rays, transforms, d) - ray.direction), 0.0, DIR_TOL) << "path " << id;
+            if (d >= 0) {
+                ASSERT_NEAR(glm::length(globalDirection(rays, transforms, d) - ray.direction), 0.0, DIR_TOL) << "path " << id;
+            }
         }
     }
     EXPECT_GT(hitCount, NUM_RAYS / 20) << "the beam should partly hit the area";

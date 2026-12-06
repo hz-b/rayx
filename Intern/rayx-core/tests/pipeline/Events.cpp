@@ -279,7 +279,9 @@ TEST_P(Pipeline_Sequential, RayMissingAnElementEndsThere) {
         inside += shouldHit;
         EXPECT_EQ(hitSmall.count(path) == 1, shouldHit) << "path " << path << " starts at x = " << x;
         EXPECT_EQ(hitLarge.count(path) == 1, shouldHit) << "path " << path << " starts at x = " << x;
-        if (!shouldHit) EXPECT_EQ(paths.at(path).size(), 1u) << "a ray that misses records no event for the miss";
+        if (!shouldHit) {
+            EXPECT_EQ(paths.at(path).size(), 1u) << "a ray that misses records no event for the miss";
+        }
     }
     EXPECT_GT(inside, 0);
 }
