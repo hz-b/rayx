@@ -217,12 +217,13 @@ struct WeightedValuesDistribution {
 };
 
 /**
- *  numSamples values evenly spaced from start to end, both included: start + i (end - start) / (numSamples - 1),
- *  with i the index of the product source's dimension `dimension`. With numSamples == 1 the only value is start.
+ *  numSamples values evenly spaced from `from` to `to`, both included: the first value is exactly from, the last
+ *  exactly to, and value i between them is from + i (to - from) / (numSamples - 1) up to round-off, with i the index
+ *  of the product source's dimension `dimension`. With numSamples == 1 the only value is from.
  */
 struct LinSpaceDistribution {
-    double start;
-    double end;
+    double from;
+    double to;
     int numSamples;
     int dimension;
 };

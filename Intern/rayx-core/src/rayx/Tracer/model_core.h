@@ -123,10 +123,14 @@ struct ValuesDistribution {
     int size;  ///< the number of values
 };
 
-/// numSamples values evenly spaced from start to end, both included; the index as for ValuesDistribution, with numSamples as size
+/**
+ *  numSamples values evenly spaced: value i is from + i step, except the last (i == numSamples - 1), which is to; with
+ *  numSamples == 1 to equals from. The index as for ValuesDistribution, with numSamples as size.
+ */
 struct LinSpaceDistribution {
-    double start;
-    double end;
+    double from;
+    double step;
+    double to;
     int numSamples;
     int stride;
 };

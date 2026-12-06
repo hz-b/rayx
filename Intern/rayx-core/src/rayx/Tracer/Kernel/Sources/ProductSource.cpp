@@ -20,11 +20,11 @@ ALPAKA_FN_ACC double sampleDistribution(const model_core::ValuesDistribution& __
     return dist.values[valueIndex(sourceRayIndex, dist.stride, dist.size)];
 }
 
-/// value number i of numSamples values evenly spaced from start to end, both included
+/// value number i of numSamples values evenly spaced from `from` to `to`, both included
 ALPAKA_FN_ACC double sampleDistribution(const model_core::LinSpaceDistribution& __restrict dist, const int sourceRayIndex) {
-    if (dist.numSamples == 1) return dist.start;
     const auto i = valueIndex(sourceRayIndex, dist.stride, dist.numSamples);
-    return dist.start + i * (dist.end - dist.start) / (dist.numSamples - 1);
+    // from + i step can miss `to` by round-off, so the last value is taken as given
+    return i == dist.numSamples - 1 ? dist.to : dist.from + i * dist.step;
 }
 
 /// the value of `dist` for the ray `sourceRayIndex` of the source; a plain double is a fixed value

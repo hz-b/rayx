@@ -236,8 +236,8 @@ PointSource translatePointSource(ObjectReader& r, const glm::dmat4& parentTransf
  *  RAY-UI's count and order of rays.
  */
 LinSpaceDistribution grid(const double width, const int n, const int couplingId) {
-    if (n <= 1) return LinSpaceDistribution{.couplingId = couplingId, .start = 0.0, .end = 0.0, .numSamples = 1};
-    return LinSpaceDistribution{.couplingId = couplingId, .start = -width / 2, .end = width / 2, .numSamples = n};
+    if (n <= 1) return LinSpaceDistribution{.couplingId = couplingId, .from = 0.0, .to = 0.0, .numSamples = 1};
+    return LinSpaceDistribution{.couplingId = couplingId, .from = -width / 2, .to = width / 2, .numSamples = n};
 }
 
 ProductSource translateMatrixSource(ObjectReader& r, const glm::dmat4& parentTransform) {

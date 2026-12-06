@@ -396,7 +396,7 @@ model_ir::ProductDistribution toIr(const model_api::ProductDistribution& dist, c
                               return model_ir::ValuesDistribution{.values = d.values, .dimension = dimension};
                           },
                           [&](const model_api::LinSpaceDistribution& d) -> model_ir::ProductDistribution {
-                              return model_ir::LinSpaceDistribution{.start = d.start, .end = d.end, .numSamples = d.numSamples, .dimension = dimension};
+                              return model_ir::LinSpaceDistribution{.from = d.from, .to = d.to, .numSamples = d.numSamples, .dimension = dimension};
                           },
                       },
                       dist);

@@ -242,8 +242,12 @@ inline model_core::ProductDistribution toCore(Ctx& ctx, const model_ir::ProductD
                                   .values = uploadValues(ctx, d.values), .stride = strides[d.dimension], .size = static_cast<int>(d.values.size())};
                           },
                           [&](const model_ir::LinSpaceDistribution& d) -> model_core::ProductDistribution {
-                              return model_core::LinSpaceDistribution{
-                                  .start = d.start, .end = d.end, .numSamples = d.numSamples, .stride = strides[d.dimension]};
+                              const bool single = d.numSamples == 1;
+                              return model_core::LinSpaceDistribution{.from       = d.from,
+                                                                      .step       = single ? 0.0 : (d.to - d.from) / (d.numSamples - 1),
+                                                                      .to         = single ? d.from : d.to,
+                                                                      .numSamples = d.numSamples,
+                                                                      .stride     = strides[d.dimension]};
                           },
                       },
                       dist);
