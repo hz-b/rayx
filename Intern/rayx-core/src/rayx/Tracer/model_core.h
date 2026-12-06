@@ -234,7 +234,8 @@ struct TraceParams {
     int numSurfaceElements;
 
     Buf<Acc, Source> sources;
-    Buf<Acc, int> sourceObjectIds;
+    // host side: only read when cutting the trace into batches, see Pipeline/Batch.h
+    std::vector<int> sourceObjectIds;
     std::vector<int> sourceNumRays;
     int numSources;
 

@@ -413,7 +413,6 @@ inline model_core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devA
     auto d_surfaceElementBehaviors   = upload(ctx, ctx.h_surfaceElementBehaviors);
     auto d_surfaceElementObjectIds   = upload(ctx, ctx.h_surfaceElementObjectIds);
     auto d_sources                   = upload(ctx, ctx.h_sources);
-    auto d_sourceObjectIds           = upload(ctx, ctx.h_sourceObjectIds);
     auto d_materialOffsets           = upload(ctx, ctx.h_materialOffsets);
     auto d_materialEnergies          = upload(ctx, ctx.h_materialEnergies);
     auto d_materialRefractiveIndices = upload(ctx, ctx.h_materialRefractiveIndices);
@@ -448,7 +447,7 @@ inline model_core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devA
 
         // sources
         .sources         = std::move(d_sources),
-        .sourceObjectIds = std::move(d_sourceObjectIds),
+        .sourceObjectIds = std::move(ctx.h_sourceObjectIds),
         .sourceNumRays   = std::move(ctx.h_sourceNumRays),
         .numSources      = static_cast<int>(ctx.h_sources.size()),
 
