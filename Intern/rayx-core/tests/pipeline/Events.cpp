@@ -74,9 +74,9 @@ TEST_P(Pipeline_RayCounts, ProductSourceEmitsAllCombinations) {
 }
 
 /**
- *  Every combination of a product source's values is emitted exactly numRaysPerCombination times. The order of the
- *  combinations over path ids is not documented, so only the multiset is checked: origin x and energy are read
- *  directly, the vertical angle psi from the direction, dir_y = -sin psi.
+ *  Every combination of a product source's values is emitted exactly numRaysPerCombination times. The multiset is
+ *  checked here, the order of the combinations over path ids in pipeline/ProductSource.cpp: origin x and energy are
+ *  read directly, the vertical angle psi from the direction, dir_y = -sin psi.
  */
 TEST_P(Pipeline_RayCounts, ProductSourceEmitsEachCombinationNumRaysPerCombinationTimes) {
     const int perCombination = 3;
