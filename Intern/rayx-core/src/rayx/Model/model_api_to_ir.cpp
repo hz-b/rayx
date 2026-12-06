@@ -167,19 +167,39 @@ model_ir::Curvature toIr(Context&, const model_api::ParaboloidCurvature& curv) {
     a24 = -y0;
     a34 = -parameterP;
     a44 = std::pow(y0, 2) - 2 * parameterP * z0 - std::pow(parameterP, 2);
+
+    // So far the quadric is in the paraboloid's axis frame: x^2 + (y - y0)^2 = 2 P (z + z0) + P^2, through the origin,
+    // where its normal points along (0, y0, P), towards the focus. Every other surface is given in the mirror's
+    // tangent frame, with the normal at the origin along +y, so rotate about x by the angle that turns (0, y0, P) onto
+    // +y. In that frame the chief ray arrives along (0, -sin theta, cos theta), like on any other mirror.
+    const double normalLength = std::hypot(y0, parameterP);
+    const double cosAlpha     = y0 / normalLength;
+    const double sinAlpha     = parameterP / normalLength;
+
+    // the quadric as the symmetric matrix of X^T M X = 0 with X = (x, y, z, 1), and the rotation as X_axis = T X_tangent
+    const glm::dmat4 m(a11, 0, 0, 0,     //
+                       0, 1.0, 0, a24,   //
+                       0, 0, 0, a34,     //
+                       0, a24, a34, a44);
+    const glm::dmat4 t(1, 0, 0, 0,                //
+                       0, cosAlpha, sinAlpha, 0,   // the tangent frame's y, the normal, in axis coordinates
+                       0, -sinAlpha, cosAlpha, 0,  // its z
+                       0, 0, 0, 1);
+    const glm::dmat4 r = glm::transpose(t) * m * t;
+
     //---------------------------- Serialization -------------------------------
     return model_ir::QuadricCurvature{
         .icurv = 1,
-        .a11   = a11,
-        .a12   = 0,
-        .a13   = 0,
-        .a14   = 0,
-        .a22   = 1.0,
-        .a23   = 0,
-        .a24   = a24,
-        .a33   = 0,
-        .a34   = a34,
-        .a44   = a44,
+        .a11   = r[0][0],
+        .a12   = r[1][0],
+        .a13   = r[2][0],
+        .a14   = r[3][0],
+        .a22   = r[1][1],
+        .a23   = r[2][1],
+        .a24   = r[3][1],
+        .a33   = r[2][2],
+        .a34   = r[3][2],
+        .a44   = r[3][3],
     };
 }
 
