@@ -90,22 +90,17 @@ struct SurfaceElementGeometry {
 using UniformDistribution  = model_ir::UniformDistribution;
 using GaussianDistribution = model_ir::GaussianDistribution;
 
-/// points into one of TraceParams::distributionValues; every value is equally likely
-struct ValuesDistribution {
-    double* values;
-    int size;
-};
-
 /**
- *  points into one of TraceParams::distributionPrefixWeights and one of TraceParams::distributionValues, and when
- *  smooth into one of TraceParams::distributionWeights.
+ *  points into one of TraceParams::distributionValues, and when weighted into one of TraceParams::distributionPrefixWeights,
+ *  and when smooth into one of TraceParams::distributionWeights.
  *
+ *  Not weighted: prefixWeights is nullptr, and every value is equally likely.
  *  Not smooth: prefixWeights has one entry per value, the running sum of the weights.
  *  Smooth: the density is linear between neighbouring values, so prefixWeights has one entry per segment between two
  *  neighbours, the running sum of the segments' areas, and weights holds the density at each value.
  */
 struct WeightedValuesDistribution {
-    double* prefixWeights;
+    double* prefixWeights;  ///< nullptr when not weighted
     double* values;
     double* weights;  ///< only when smooth, nullptr otherwise
     double weightSum;
@@ -113,8 +108,30 @@ struct WeightedValuesDistribution {
     bool smooth;
 };
 
-using Distribution        = std::variant<double, UniformDistribution, GaussianDistribution, ValuesDistribution, WeightedValuesDistribution>;
-using ProductDistribution = std::variant<double, ValuesDistribution>;
+using Distribution = std::variant<double, UniformDistribution, GaussianDistribution, WeightedValuesDistribution>;
+
+/**
+ *  the values of a product source's distribution, one per index; points into one of TraceParams::distributionValues.
+ *
+ *  A ray's index within the source is a number whose digits are the dimensions' indices, the first dimension varying
+ *  fastest. This distribution's index is its dimension's digit, (sourceRayIndex / stride) % size, with stride the
+ *  product of the sizes of all earlier dimensions. Coupled distributions share their stride and size, and so their index.
+ */
+struct ValuesDistribution {
+    double* values;
+    int stride;
+    int size;  ///< the number of values
+};
+
+/// numSamples values evenly spaced from start to end, both included; the index as for ValuesDistribution, with numSamples as size
+struct LinSpaceDistribution {
+    double start;
+    double end;
+    int numSamples;
+    int stride;
+};
+
+using ProductDistribution = std::variant<double, ValuesDistribution, LinSpaceDistribution>;
 
 //////////////////////////////////////////////////////////////
 // sources
@@ -124,7 +141,7 @@ struct PointSource {
     double originShiftAlongDirection;
     std::array<Distribution, 3> rayOrigin;
     std::array<Distribution, 2> rayAngle;
-    Distribution photonEnergy;
+    Distribution rayEnergy;
     LocalElectricField polarization;
 };
 
@@ -132,13 +149,8 @@ struct ProductSource {
     double originShiftAlongDirection;
     std::array<ProductDistribution, 3> rayOrigin;
     std::array<ProductDistribution, 2> rayAngle;
-    ProductDistribution photonEnergy;
+    ProductDistribution rayEnergy;
     LocalElectricField polarization;
-    /**
-     *  the number of values of each distribution, in the order origin x, y, z, angle phi, psi, energy; 1 for a fixed
-     *  value. A ray's index within the source is split into one index per distribution by these, in this order.
-     */
-    std::array<int, 6> dims;
 };
 
 using UndulatorSigmaType = rayx::detail::model_ir::UndulatorSigmaType;
@@ -243,7 +255,7 @@ struct TraceParams {
 
     // additional resources for materials, coatings and distributions
     std::vector<Buf<Acc, CoatingLayer>> coatings;             // one per coating
-    std::vector<Buf<Acc, double>> distributionPrefixWeights;  // one per WeightedValuesDistribution
+    std::vector<Buf<Acc, double>> distributionPrefixWeights;  // one per weighted WeightedValuesDistribution
     std::vector<Buf<Acc, double>> distributionWeights;        // one per smooth WeightedValuesDistribution
     std::vector<Buf<Acc, double>> distributionValues;         // one per ValuesDistribution and WeightedValuesDistribution
     Buf<Acc, int32_t> materialOffsets;

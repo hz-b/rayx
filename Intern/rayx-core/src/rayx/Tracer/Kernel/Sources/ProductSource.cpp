@@ -1,6 +1,5 @@
 #include "rayx/Tracer/Kernel/Sources/ProductSource.h"
 
-#include <array>
 #include <glm.hpp>
 #include <utility>
 #include <variant>
@@ -14,44 +13,41 @@ namespace rayx::detail::kernel {
 
 namespace {
 
-/// the value with index `idx` of `dist`; a plain double is a fixed value and has only index 0
-ALPAKA_FN_ACC double sampleDistribution(const model_core::ProductDistribution& __restrict dist, const int idx) {
-    static_assert(std::variant_size_v<model_core::ProductDistribution> == 2, "sampleDistribution handles every ProductDistribution alternative");
+/// this distribution's value index: digit (sourceRayIndex / stride) % size of the ray's index within the source
+ALPAKA_FN_ACC int valueIndex(const int sourceRayIndex, const int stride, const int size) { return (sourceRayIndex / stride) % size; }
 
-    if (const auto* d = std::get_if<double>(&dist)) return *d;
-    if (const auto* d = std::get_if<model_core::ValuesDistribution>(&dist)) return d->values[idx];
-    RAYX_DETAIL_KERNEL_THROW("invalid distribution type!");
-    return 0.0;
+ALPAKA_FN_ACC double sampleDistribution(const model_core::ValuesDistribution& __restrict dist, const int sourceRayIndex) {
+    return dist.values[valueIndex(sourceRayIndex, dist.stride, dist.size)];
 }
 
-/**
- *  splits `sourceRayIndex` into one value index per distribution, as the digits of a number whose digit i counts up
- *  to dims[i]: the first distribution varies fastest. What remains after the last digit is the repetition of the
- *  combination, which needs no index. Done in one place, so that the order of the rays does not depend on the order
- *  the distributions are sampled in.
- */
-ALPAKA_FN_ACC std::array<int, 6> valueIndices(int sourceRayIndex, const std::array<int, 6>& __restrict dims) {
-    std::array<int, 6> indices;
-    for (int i = 0; i < 6; ++i) {
-        indices[i] = sourceRayIndex % dims[i];
-        sourceRayIndex /= dims[i];
-    }
-    return indices;
+/// value number i of numSamples values evenly spaced from start to end, both included
+ALPAKA_FN_ACC double sampleDistribution(const model_core::LinSpaceDistribution& __restrict dist, const int sourceRayIndex) {
+    if (dist.numSamples == 1) return dist.start;
+    const auto i = valueIndex(sourceRayIndex, dist.stride, dist.numSamples);
+    return dist.start + i * (dist.end - dist.start) / (dist.numSamples - 1);
+}
+
+/// the value of `dist` for the ray `sourceRayIndex` of the source; a plain double is a fixed value
+ALPAKA_FN_ACC double sampleDistribution(const model_core::ProductDistribution& __restrict dist, const int sourceRayIndex) {
+    static_assert(std::variant_size_v<model_core::ProductDistribution> == 3, "sampleDistribution handles every ProductDistribution alternative");
+
+    if (const auto* d = std::get_if<double>(&dist)) return *d;
+    if (const auto* d = std::get_if<model_core::ValuesDistribution>(&dist)) return sampleDistribution(*d, sourceRayIndex);
+    if (const auto* d = std::get_if<model_core::LinSpaceDistribution>(&dist)) return sampleDistribution(*d, sourceRayIndex);
+    RAYX_DETAIL_KERNEL_THROW("invalid distribution type!");
+    return 0.0;
 }
 
 }  // namespace
 
 ALPAKA_FN_ACC Ray genRay(const int rayPathIndex, const int sourceRayIndex, const int objectId, const model_core::ProductSource& __restrict source,
                          Rng& __restrict rng) {
-    const auto idx = valueIndices(sourceRayIndex, source.dims);
-
-    // NOTE: changing idx order breaks determinism of ray order
-    const auto pos_x   = sampleDistribution(source.rayOrigin[0], idx[0]);
-    const auto pos_y   = sampleDistribution(source.rayOrigin[1], idx[1]);
-    const auto pos_z   = sampleDistribution(source.rayOrigin[2], idx[2]);
-    const auto dir_phi = sampleDistribution(source.rayAngle[0], idx[3]);
-    const auto dir_psi = sampleDistribution(source.rayAngle[1], idx[4]);
-    const auto energy  = sampleDistribution(source.photonEnergy, idx[5]);
+    const auto pos_x   = sampleDistribution(source.rayOrigin[0], sourceRayIndex);
+    const auto pos_y   = sampleDistribution(source.rayOrigin[1], sourceRayIndex);
+    const auto pos_z   = sampleDistribution(source.rayOrigin[2], sourceRayIndex);
+    const auto dir_phi = sampleDistribution(source.rayAngle[0], sourceRayIndex);
+    const auto dir_psi = sampleDistribution(source.rayAngle[1], sourceRayIndex);
+    const auto energy  = sampleDistribution(source.rayEnergy, sourceRayIndex);
 
     const auto frame = frameFromAngles(dir_phi, dir_psi);
     const auto dir   = frame[2];

@@ -52,9 +52,9 @@ inline ProductSource productSource(const int numRaysPerCombination) {
     source.globalTransform           = glm::dmat4(1.0);
     source.numRaysPerCombination     = numRaysPerCombination;
     source.originShiftAlongDirection = 0.0;
-    source.rayOrigin                 = {ValuesDistribution{{-0.5, 0.0, 0.5}}, 0.0, 0.0};
-    source.rayAngle                  = {0.0, ValuesDistribution{{-1e-3, 1e-3}}};
-    source.rayEnergy                 = ValuesDistribution{{90.0, 110.0}};
+    source.rayOrigin                 = {ValuesDistribution{.couplingId = std::nullopt, .values = {-0.5, 0.0, 0.5}}, 0.0, 0.0};
+    source.rayAngle                  = {0.0, ValuesDistribution{.couplingId = std::nullopt, .values = {-1e-3, 1e-3}}};
+    source.rayEnergy                 = ValuesDistribution{.couplingId = std::nullopt, .values = {90.0, 110.0}};
     source.polarization              = horizontalPolarization();
     return source;
 }

@@ -125,8 +125,9 @@ inline ProductSource productSource(const std::vector<double>& phis, const std::v
     source.numRaysPerCombination     = 1;
     source.originShiftAlongDirection = 0.0;
     source.rayOrigin                 = {0.0, 0.0, 0.0};
-    source.rayAngle                  = {ValuesDistribution{phis}, ValuesDistribution{psis}};
-    source.rayEnergy                 = ValuesDistribution{energies};
+    source.rayAngle                  = {ValuesDistribution{.couplingId = std::nullopt, .values = phis},
+                                        ValuesDistribution{.couplingId = std::nullopt, .values = psis}};
+    source.rayEnergy                 = ValuesDistribution{.couplingId = std::nullopt, .values = energies};
     source.polarization              = polarization;
     return source;
 }

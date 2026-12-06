@@ -1,6 +1,10 @@
 /**
  *  @file
  *  @brief Lowered, intermediate representation of the model, used by both api and core.
+ *
+ *  since, this model is not meant to be mutated by a user, it is allowed to be:
+ *  - verbose
+ *  - redundant
  */
 
 #pragma once
@@ -197,23 +201,40 @@ struct GaussianDistribution {
     double standardDeviation;
 };
 
+struct WeightedValuesDistribution {
+    struct Weights {
+        std::vector<double> values;  // one weight per value of the distribution, so the same size
+        /**
+         *  false: only the values themselves are drawn, each with probability proportional to its weight.
+         *  true: the weights are samples of a density at the values, which is linear in between, and any value from the
+         *  first to the last can be drawn. The values must then be sorted ascending.
+         */
+        bool smooth;
+    };
+
+    std::vector<double> values;
+    std::optional<Weights> weights;  // nullopt: all values weigh the same
+};
+
+/**
+ *  numSamples values evenly spaced from start to end, both included: start + i (end - start) / (numSamples - 1),
+ *  with i the index of the product source's dimension `dimension`. With numSamples == 1 the only value is start.
+ */
+struct LinSpaceDistribution {
+    double start;
+    double end;
+    int numSamples;
+    int dimension;
+};
+
+/// the values in the order they are listed, indexed by the product source's dimension `dimension`
 struct ValuesDistribution {
     std::vector<double> values;
+    int dimension;
 };
 
-struct WeightedValuesDistribution {
-    std::vector<double> values;
-    std::vector<double> weights;  // one per value, so the same size as values
-    /**
-     *  false: only the values themselves are drawn, each with probability proportional to its weight.
-     *  true: the weights are samples of a density at the values, which is linear in between, and any value from the
-     *  first to the last can be drawn. The values must then be sorted ascending.
-     */
-    bool smooth;
-};
-
-using Distribution        = std::variant<double, UniformDistribution, GaussianDistribution, ValuesDistribution, WeightedValuesDistribution>;
-using ProductDistribution = std::variant<double, ValuesDistribution>;
+using Distribution        = std::variant<double, UniformDistribution, GaussianDistribution, WeightedValuesDistribution>;
+using ProductDistribution = std::variant<double, ValuesDistribution, LinSpaceDistribution>;
 
 //////////////////////////////////////////////////////////////
 // sources
@@ -230,6 +251,12 @@ struct PointSource {
     LocalElectricField polarization;
 };
 
+/**
+ *  A product source with its dimensions resolved, see model_api::ProductSource for their meaning: every distribution
+ *  that is not a fixed value names its dimension, and dimensionSizes holds the number of values of each dimension, in
+ *  the order the ray index is split over them, the first varying fastest. numRays is numRaysPerCombination times all
+ *  of dimensionSizes.
+ */
 struct ProductSource {
     glm::dmat4 globalTransform;
 
@@ -240,6 +267,7 @@ struct ProductSource {
     ProductDistribution rayEnergy;
     LocalElectricField polarization;
 
+    std::vector<int> dimensionSizes;
     int numRays;
 };
 

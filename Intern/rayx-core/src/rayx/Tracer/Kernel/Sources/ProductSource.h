@@ -16,7 +16,7 @@ namespace rayx::detail::kernel {
 /**
  *  the ray with index `rayPathIndex` of the whole trace and index `sourceRayIndex` within the product source `source`,
  *  emitted by the object `objectId`. `sourceRayIndex` picks the combination of values, see
- *  model_core::ProductSource::dims; the rays of a combination repeat it numRaysPerCombination times.
+ *  model_ir::ProductSource for the dimensions and the order of the rays.
  */
 ALPAKA_FN_ACC Ray genRay(int rayPathIndex, int sourceRayIndex, int objectId, const model_core::ProductSource& __restrict source,
                          Rng& __restrict rng);

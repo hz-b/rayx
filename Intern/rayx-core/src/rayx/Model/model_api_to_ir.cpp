@@ -388,15 +388,34 @@ model_ir::PointSource toIr(Context&, const model_api::PointSource& source) {
     };
 }
 
+/// a distribution of a product source, which steps along the source's dimension `dimension`
+model_ir::ProductDistribution toIr(const model_api::ProductDistribution& dist, const int dimension) {
+    return std::visit(overload{
+                          [](double d) -> model_ir::ProductDistribution { return d; },
+                          [&](const model_api::ValuesDistribution& d) -> model_ir::ProductDistribution {
+                              return model_ir::ValuesDistribution{.values = d.values, .dimension = dimension};
+                          },
+                          [&](const model_api::LinSpaceDistribution& d) -> model_ir::ProductDistribution {
+                              return model_ir::LinSpaceDistribution{.start = d.start, .end = d.end, .numSamples = d.numSamples, .dimension = dimension};
+                          },
+                      },
+                      dist);
+}
+
+/// resolves the couplings into dimensions, see model_api::ProductSource
 model_ir::ProductSource toIr(Context&, const model_api::ProductSource& source) {
+    const auto dims = detail::productDimensions(source);
+
     return model_ir::ProductSource{
         .globalTransform           = source.globalTransform,
         .numRaysPerCombination     = source.numRaysPerCombination,
         .originShiftAlongDirection = source.originShiftAlongDirection,
-        .rayOrigin                 = source.rayOrigin,
-        .rayAngle                  = source.rayAngle,
-        .rayEnergy                 = source.rayEnergy,
+        .rayOrigin                 = {toIr(source.rayOrigin[0], dims.dimensionOf[0]), toIr(source.rayOrigin[1], dims.dimensionOf[1]),
+                                      toIr(source.rayOrigin[2], dims.dimensionOf[2])},
+        .rayAngle                  = {toIr(source.rayAngle[0], dims.dimensionOf[3]), toIr(source.rayAngle[1], dims.dimensionOf[4])},
+        .rayEnergy                 = toIr(source.rayEnergy, dims.dimensionOf[5]),
         .polarization              = source.polarization,
+        .dimensionSizes            = dims.sizes,
         .numRays                   = source.numRays(),
     };
 }

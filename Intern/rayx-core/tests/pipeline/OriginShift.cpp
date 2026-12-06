@@ -74,7 +74,8 @@ TEST_P(Pipeline_OriginShift, ProductSourceStartMovesAlongDirection) {
     const double shift                = -20.0;
     auto source                       = productSource(1);
     source.rayOrigin                  = {0.0, 0.0, 0.0};
-    source.rayAngle                   = {ValuesDistribution{{-0.1, 0.0, 0.1}}, ValuesDistribution{{-0.05, 0.05}}};
+    source.rayAngle                   = {ValuesDistribution{.couplingId = std::nullopt, .values = {-0.1, 0.0, 0.1}},
+                                         ValuesDistribution{.couplingId = std::nullopt, .values = {-0.05, 0.05}}};
     source.originShiftAlongDirection  = shift;
     const auto rays = trace(Beamline{{source, detector(screenAt({0, 0, 1000}))}}, GetParam());
     const auto at0  = eventsAt(rays, 0);

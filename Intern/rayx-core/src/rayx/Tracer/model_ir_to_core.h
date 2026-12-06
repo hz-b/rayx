@@ -159,64 +159,69 @@ inline model_core::Behavior toCore(Ctx& ctx, const model_ir::Behavior& behavior)
 // source building blocks
 //////////////////////////////////////////////////////////////
 
-template <typename R, typename Ctx>
-inline R toCore(Ctx& ctx, const model_ir::ValuesDistribution& dist) {
-    // copied straight from the ir, which stays alive until alpaka::wait(q)
-    auto d_values = upload(ctx, dist.values);
-
-    auto result = model_core::ValuesDistribution{
-        .values = alpaka::getPtrNative(d_values),
-        .size   = static_cast<int>(dist.values.size()),
-    };
+/// the values of a distribution on the device; copied straight from the ir, which stays alive until alpaka::wait(q)
+template <typename Ctx>
+inline double* uploadValues(Ctx& ctx, const std::vector<double>& values) {
+    auto d_values      = upload(ctx, values);
+    auto* const result = alpaka::getPtrNative(d_values);
     ctx.d_distributionValues.push_back(std::move(d_values));
     return result;
 }
 
-template <typename R, typename Ctx>
-inline R toCore(Ctx& ctx, const model_ir::WeightedValuesDistribution& dist) {
+/// values without weights are equally likely, which model_core::WeightedValuesDistribution marks with no prefix weights
+template <typename Ctx>
+inline model_core::Distribution toCore(Ctx& ctx, const model_ir::WeightedValuesDistribution& dist) {
     const auto size = dist.values.size();
+    if (!dist.weights) {
+        return model_core::WeightedValuesDistribution{
+            .prefixWeights = nullptr,
+            .values        = uploadValues(ctx, dist.values),
+            .weights       = nullptr,
+            .weightSum     = 0.0,
+            .size          = static_cast<int>(size),
+            .smooth        = false,
+        };
+    }
 
-    if (dist.weights.size() != size)
-        throw InvalidInputError() << "WeightedValuesDistribution: " << dist.weights.size() << " weights for " << size
+    const auto& weights = dist.weights->values;
+    const auto smooth   = dist.weights->smooth;
+    if (weights.size() != size)
+        throw InvalidInputError() << "WeightedValuesDistribution: " << weights.size() << " weights for " << size
                                   << " values, they must have the same size";
-    if (dist.smooth && !std::is_sorted(dist.values.begin(), dist.values.end()))
+    if (smooth && !std::is_sorted(dist.values.begin(), dist.values.end()))
         throw InvalidInputError() << "WeightedValuesDistribution: a smooth distribution needs its values sorted ascending";
 
     // the masses to draw from: one per value, or one per segment between two neighbouring values when smooth
     // TODO: this algorithm can actually run on device
     std::vector<double> prefixWeights;
-    if (!dist.smooth) {
+    if (!smooth) {
         prefixWeights.resize(size);
-        std::inclusive_scan(dist.weights.begin(), dist.weights.end(), prefixWeights.begin());
+        std::inclusive_scan(weights.begin(), weights.end(), prefixWeights.begin());
     } else if (size >= 2) {
         prefixWeights.resize(size - 1);
-        for (size_t i = 0; i + 1 < size; ++i)
-            prefixWeights[i] = (dist.weights[i] + dist.weights[i + 1]) / 2.0 * (dist.values[i + 1] - dist.values[i]);
+        for (size_t i = 0; i + 1 < size; ++i) prefixWeights[i] = (weights[i] + weights[i + 1]) / 2.0 * (dist.values[i + 1] - dist.values[i]);
         std::inclusive_scan(prefixWeights.begin(), prefixWeights.end(), prefixWeights.begin());
     }
 
     // keep the computed data alive until the async copy has finished
     const auto& h_prefixWeights = ctx.h_prefixWeights.emplace_back(std::move(prefixWeights));
-
-    // the values and weights are copied straight from the ir, which stays alive until alpaka::wait(q)
-    auto d_prefixWeights = upload(ctx, h_prefixWeights);
-    auto d_values        = upload(ctx, dist.values);
+    auto d_prefixWeights        = upload(ctx, h_prefixWeights);
 
     auto result = model_core::WeightedValuesDistribution{
         .prefixWeights = alpaka::getPtrNative(d_prefixWeights),
-        .values        = alpaka::getPtrNative(d_values),
+        .values        = uploadValues(ctx, dist.values),
         .weights       = nullptr,
         .weightSum     = h_prefixWeights.empty() ? 0.0 : h_prefixWeights.back(),
         .size          = static_cast<int>(size),
-        .smooth        = dist.smooth,
+        .smooth        = smooth,
     };
-    if (dist.smooth) {
-        auto d_weights = upload(ctx, dist.weights);
+    if (smooth) {
+        // copied straight from the ir, which stays alive until alpaka::wait(q)
+        auto d_weights = upload(ctx, weights);
         result.weights = alpaka::getPtrNative(d_weights);
         ctx.d_distributionWeights.push_back(std::move(d_weights));
     }
     ctx.d_distributionPrefixWeights.push_back(std::move(d_prefixWeights));
-    ctx.d_distributionValues.push_back(std::move(d_values));
     return result;
 }
 
@@ -227,21 +232,26 @@ inline model_core::Distribution toCore(Ctx& ctx, const model_ir::Distribution& d
             if constexpr (variant_contains_v<T, model_core::Distribution>)
                 return d;
             else
-                return toCore<model_core::Distribution>(ctx, d);
+                return toCore(ctx, d);
         },
         dist);
 }
 
+/// a distribution of a product source; `strides` holds the stride of each of the source's dimensions
 template <typename Ctx>
-inline model_core::ProductDistribution toCore(Ctx& ctx, const model_ir::ProductDistribution& dist) {
-    return std::visit(
-        [&]<typename T>(const T& d) -> model_core::ProductDistribution {
-            if constexpr (variant_contains_v<T, model_core::ProductDistribution>)
-                return d;
-            else
-                return toCore<model_core::ProductDistribution>(ctx, d);
-        },
-        dist);
+inline model_core::ProductDistribution toCore(Ctx& ctx, const model_ir::ProductDistribution& dist, const std::vector<int>& strides) {
+    return std::visit(overload{
+                          [](double d) -> model_core::ProductDistribution { return d; },
+                          [&](const model_ir::ValuesDistribution& d) -> model_core::ProductDistribution {
+                              return model_core::ValuesDistribution{
+                                  .values = uploadValues(ctx, d.values), .stride = strides[d.dimension], .size = static_cast<int>(d.values.size())};
+                          },
+                          [&](const model_ir::LinSpaceDistribution& d) -> model_core::ProductDistribution {
+                              return model_core::LinSpaceDistribution{
+                                  .start = d.start, .end = d.end, .numSamples = d.numSamples, .stride = strides[d.dimension]};
+                          },
+                      },
+                      dist);
 }
 
 //////////////////////////////////////////////////////////////
@@ -263,42 +273,36 @@ inline model_core::Source toCore(Ctx& ctx, const model_ir::PointSource& source) 
                 toCore(ctx, source.rayAngle[0]),
                 toCore(ctx, source.rayAngle[1]),
             },
-        .photonEnergy = toCore(ctx, source.rayEnergy),
+        .rayEnergy    = toCore(ctx, source.rayEnergy),
         .polarization = source.polarization,
     };
 }
 
 template <typename Ctx>
 inline model_core::Source toCore(Ctx& ctx, const model_ir::ProductSource& source) {
-    const auto numValues = [](const model_ir::ProductDistribution& dist) -> int {
-        if (const auto* d = std::get_if<model_ir::ValuesDistribution>(&dist)) return static_cast<int>(d->values.size());
-        return 1;  // a fixed value
-    };
+    // the stride of a dimension: the product of the sizes of all dimensions before it, the first varying fastest
+    std::vector<int> strides(source.dimensionSizes.size());
+    int stride = 1;
+    for (size_t i = 0; i < strides.size(); ++i) {
+        strides[i] = stride;
+        stride *= source.dimensionSizes[i];
+    }
 
     return model_core::ProductSource{
         .originShiftAlongDirection = source.originShiftAlongDirection,
         .rayOrigin =
             {
-                toCore(ctx, source.rayOrigin[0]),
-                toCore(ctx, source.rayOrigin[1]),
-                toCore(ctx, source.rayOrigin[2]),
+                toCore(ctx, source.rayOrigin[0], strides),
+                toCore(ctx, source.rayOrigin[1], strides),
+                toCore(ctx, source.rayOrigin[2], strides),
             },
         .rayAngle =
             {
-                toCore(ctx, source.rayAngle[0]),
-                toCore(ctx, source.rayAngle[1]),
+                toCore(ctx, source.rayAngle[0], strides),
+                toCore(ctx, source.rayAngle[1], strides),
             },
-        .photonEnergy = toCore(ctx, source.rayEnergy),
+        .rayEnergy    = toCore(ctx, source.rayEnergy, strides),
         .polarization = source.polarization,
-        .dims =
-            {
-                numValues(source.rayOrigin[0]),
-                numValues(source.rayOrigin[1]),
-                numValues(source.rayOrigin[2]),
-                numValues(source.rayAngle[0]),
-                numValues(source.rayAngle[1]),
-                numValues(source.rayEnergy),
-            },
     };
 }
 
@@ -370,10 +374,13 @@ inline void collect(Ctx& ctx, const model_ir::BakedMaterialSet& bakedMaterialSet
 
 // TODO: the 8 + 2 * numObjects is kinda obscured here. put it at a cozy place
 inline int toMaxEvents(const rayx::TraceMode& traceMode, size_t numObjects) {
-    if (std::holds_alternative<rayx::TraceModeSequential>(traceMode)) return static_cast<int>(numObjects);
-    if (const auto* nonSeq = std::get_if<rayx::TraceModeNonSequential>(&traceMode))
-        return nonSeq->maxEvents ? *nonSeq->maxEvents : static_cast<int>(8 + 2 * numObjects);
-    throw InternalError() << "unknown TraceMode variant: index " << traceMode.index();
+    return std::visit(overload{
+                          [&](const rayx::TraceModeSequential&) { return static_cast<int>(numObjects); },
+                          [&](const rayx::TraceModeNonSequential& nonSeq) {
+                              return nonSeq.maxEvents ? *nonSeq.maxEvents : static_cast<int>(8 + 2 * numObjects);
+                          },
+                      },
+                      traceMode);
 }
 
 template <typename Acc, typename Queue, typename DevHost, typename DevAcc>
@@ -429,7 +436,11 @@ inline model_core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devA
     return model_core::TraceParams<Acc>{
         // meta data
         .seed           = traceParams.seed,
-        .sequential     = std::holds_alternative<rayx::TraceModeSequential>(traceParams.traceMode),
+        .sequential     = std::visit(overload{
+                                     [](const rayx::TraceModeSequential&) { return true; },
+                                     [](const rayx::TraceModeNonSequential&) { return false; },
+                                 },
+                                 traceParams.traceMode),
         .maxEvents      = toMaxEvents(traceParams.traceMode, numObjects),
         .attrRecordMask = traceParams.attrRecordMask,
         .maxBatchSize   = traceParams.maxBatchSize.value_or(DEFAULT_MAX_BATCH_SIZE),

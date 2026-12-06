@@ -19,47 +19,12 @@
 #include <variant>
 #include <vector>
 
+#include "rayx/BuildConfig.h"
 #include "rayx/Material/Material.h"
 
 // TODO: decide wether we want to ship ir to the user or not. right now we do ship it
 // if we dont want to, then we have to define common enums in common.h and use no aliases here
 #include "rayx/Model/model_ir.h"
-
-namespace rayx::detail {
-
-inline bool isFixed(const model_ir::Distribution& dist) {
-    return std::visit(overload{
-                          [](double) { return true; },
-                          [](const model_ir::UniformDistribution& d) { return d.width == 0; },
-                          [](const model_ir::GaussianDistribution& d) { return d.standardDeviation == 0; },
-                          [](const model_ir::ValuesDistribution& d) {
-                              return std::all_of(d.values.begin(), d.values.end(), [&](double v) { return v == d.values.front(); });
-                          },
-                          [](const model_ir::WeightedValuesDistribution& d) {
-                              return std::all_of(d.values.begin(), d.values.end(), [&](double v) { return v == d.values.front(); });
-                          },
-                      },
-                      dist);
-}
-
-inline bool isFixed(const model_ir::ProductDistribution& dist) {
-    return std::visit(overload{
-                          [](double) { return true; },
-                          [](const model_ir::ValuesDistribution& d) {
-                              return std::all_of(d.values.begin(), d.values.end(), [&](double v) { return v == d.values.front(); });
-                          },
-                      },
-                      dist);
-}
-
-template <typename D>
-inline bool isCoherent(const std::array<D, 3>& origin, const std::array<D, 2>& angle, const D& energy) {
-    const bool transverseOriginFixed = isFixed(origin[0]) && isFixed(origin[1]);
-    const bool angleFixed            = isFixed(angle[0]) && isFixed(angle[1]);
-    return (transverseOriginFixed || angleFixed) && isFixed(origin[2]) && isFixed(energy);
-}
-
-}  // namespace rayx::detail
 
 namespace rayx::model_api {
 
@@ -181,10 +146,36 @@ struct SurfaceElement {
 
 using UniformDistribution        = rayx::detail::model_ir::UniformDistribution;
 using GaussianDistribution       = rayx::detail::model_ir::GaussianDistribution;
-using ValuesDistribution         = rayx::detail::model_ir::ValuesDistribution;
 using WeightedValuesDistribution = rayx::detail::model_ir::WeightedValuesDistribution;
 using Distribution               = rayx::detail::model_ir::Distribution;
-using ProductDistribution        = rayx::detail::model_ir::ProductDistribution;
+
+/**
+ *  numSamples values evenly spaced from start to end, both included: start + i (end - start) / (numSamples - 1).
+ *  With numSamples == 1 the only value is start. end may be below start, which runs the values backwards.
+ *  numSamples must be at least 1.
+ *
+ *  couplingId: distributions of one ProductSource with the same couplingId step through their values together, with
+ *  the same index, and must have the same number of values. nullopt: this distribution is a dimension of its own.
+ */
+struct LinSpaceDistribution {
+    std::optional<int> couplingId;
+    double start;
+    double end;
+    int numSamples;
+};
+
+/**
+ *  the values in the order they are listed, one per sample; at least one.
+ *
+ *  couplingId: as for LinSpaceDistribution.
+ */
+struct ValuesDistribution {
+    std::optional<int> couplingId;
+    std::vector<double> values;
+};
+
+using ProductDistribution = std::variant<double, ValuesDistribution, LinSpaceDistribution>;
+
 
 //////////////////////////////////////////////////////////////
 // sources
@@ -210,14 +201,34 @@ struct PointSource {
     Distribution rayEnergy;
     LocalElectricField polarization;
 
-    bool isCoherent() const { return rayx::detail::isCoherent(rayOrigin, rayAngle, rayEnergy); }
+    RAYX_API bool isCoherent() const;
 };
 
 /**
- *  product sampled source.
- *  rays are generated for each combination of values from the specified distributions.
- *  the number of rays per combination is specified by numRaysPerCombination.
+ *  product sampled source: one ray per combination of its distributions' values, repeated numRaysPerCombination times.
  *  can create coherent plane or spherical waves.
+ *
+ *  Dimensions: a fixed value (a double) is none. Every other distribution is one dimension, except that distributions
+ *  sharing a couplingId form a single dimension together, stepping through their values with the same index. The
+ *  dimensions are ordered as the distributions are listed -- origin x, y, z, angle phi, psi, energy -- and a coupled
+ *  group takes the place of its first member.
+ *
+ *  Order of the rays: a ray's index within the source is split over the dimensions in that order, the first varying
+ *  fastest; what remains after the last dimension is the repetition, which varies slowest.
+ *
+ *  Example: RAY-UI's matrix source, x stepping with phi and y with psi, here also scanning the energy, which gives
+ *  100 * 100 * 3 rays, x and phi varying fastest:
+ *
+ *      ProductSource{
+ *          .numRaysPerCombination = 1,
+ *          .rayOrigin    = {LinSpaceDistribution{.couplingId = 0, .start = -1.0, .end = 1.0, .numSamples = 100},
+ *                           LinSpaceDistribution{.couplingId = 1, .start = -1.0, .end = 1.0, .numSamples = 100},
+ *                           0.0},
+ *          .rayAngle     = {LinSpaceDistribution{.couplingId = 0, .start = -0.01, .end = 0.01, .numSamples = 100},
+ *                           LinSpaceDistribution{.couplingId = 1, .start = -0.005, .end = 0.005, .numSamples = 100}},
+ *          .rayEnergy    = ValuesDistribution{.couplingId = std::nullopt, .values = {8000.0, 9000.0, 10000.0}},
+ *          ...
+ *      }
  */
 struct ProductSource {
     glm::dmat4 globalTransform;
@@ -234,23 +245,11 @@ struct ProductSource {
     ProductDistribution rayEnergy;
     LocalElectricField polarization;
 
-    int numRays() const {
-        auto count = [](const ProductDistribution& dist) -> int {
-            return std::visit(rayx::detail::overload{
-                                  [&](const double&) { return 1; },
-                                  [&](const ValuesDistribution& d) { return static_cast<int>(d.values.size()); },
-                              },
-                              dist);
-        };
+    /// numRaysPerCombination times the number of values of every couple.
+    /// throws InvalidInputError if coupled distributions differ in their number of values
+    RAYX_API int numRays() const;
 
-        int n = numRaysPerCombination;
-        for (const auto& dist : rayOrigin) n *= count(dist);
-        for (const auto& dist : rayAngle) n *= count(dist);
-        n *= count(rayEnergy);
-        return n;
-    }
-
-    bool isCoherent() const { return rayx::detail::isCoherent(rayOrigin, rayAngle, rayEnergy); }
+    RAYX_API bool isCoherent() const;
 };
 
 using UndulatorSigmaType    = rayx::detail::model_ir::UndulatorSigmaType;
@@ -309,3 +308,20 @@ struct Beamline {
 };
 
 }  // namespace rayx::model_api
+
+namespace rayx::detail {
+
+/// the dimensions of a product source, see model_api::ProductSource
+struct ProductDimensions {
+    /// the dimension of each distribution, in the order origin x, y, z, angle phi, psi, energy. A fixed value has a
+    /// dimension of size 1, which changes neither the order nor the number of rays
+    std::array<int, 6> dimensionOf;
+    /// the number of values of each dimension, in their order
+    std::vector<int> sizes;
+};
+
+/// the dimensions of `source`'s distributions, see model_api::ProductSource. Does not validate: coupled distributions are
+/// assumed to have the same number of values
+ProductDimensions productDimensions(const model_api::ProductSource& source);
+
+}  // namespace rayx::detail

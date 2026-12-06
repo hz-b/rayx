@@ -38,16 +38,19 @@ ALPAKA_FN_ACC double sampleDistribution(const model_core::GaussianDistribution& 
     return rng.nextDoubleNormal(dist.mean, dist.standardDeviation);
 }
 
-ALPAKA_FN_ACC double sampleDistribution(const model_core::ValuesDistribution& __restrict dist, Rng& __restrict rng) {
+/// one of the values, each equally likely
+ALPAKA_FN_ACC double sampleEqualValues(const model_core::WeightedValuesDistribution& __restrict dist, Rng& __restrict rng) {
     return dist.values[rng.nextInt32(0, dist.size - 1)];
 }
 
-ALPAKA_FN_ACC double sampleDistribution(const model_core::WeightedValuesDistribution& __restrict dist, Rng& __restrict rng) {
-    if (!dist.smooth) {
-        const auto idx = binary_search(rng.nextDouble() * dist.weightSum, dist.prefixWeights, dist.size);
-        return dist.values[idx];
-    }
+/// one of the values, each with probability proportional to its weight
+ALPAKA_FN_ACC double sampleWeightedValues(const model_core::WeightedValuesDistribution& __restrict dist, Rng& __restrict rng) {
+    const auto idx = binary_search(rng.nextDouble() * dist.weightSum, dist.prefixWeights, dist.size);
+    return dist.values[idx];
+}
 
+/// any value from the first to the last, after the density that is linear between the weighted values
+ALPAKA_FN_ACC double sampleSmoothValues(const model_core::WeightedValuesDistribution& __restrict dist, Rng& __restrict rng) {
     // a single value has no segment to spread over
     if (dist.size < 2) return dist.values[0];
 
@@ -64,14 +67,19 @@ ALPAKA_FN_ACC double sampleDistribution(const model_core::WeightedValuesDistribu
     return dist.values[idx] + s * (dist.values[idx + 1] - dist.values[idx]);
 }
 
+ALPAKA_FN_ACC double sampleDistribution(const model_core::WeightedValuesDistribution& __restrict dist, Rng& __restrict rng) {
+    if (!dist.prefixWeights) return sampleEqualValues(dist, rng);
+    if (!dist.smooth) return sampleWeightedValues(dist, rng);
+    return sampleSmoothValues(dist, rng);
+}
+
 /// one sample of `dist`; a plain double is a fixed value and draws no random number
 ALPAKA_FN_ACC double sampleDistribution(const model_core::Distribution& __restrict dist, Rng& __restrict rng) {
-    static_assert(std::variant_size_v<model_core::Distribution> == 5, "sampleDistribution handles every Distribution alternative");
+    static_assert(std::variant_size_v<model_core::Distribution> == 4, "sampleDistribution handles every Distribution alternative");
 
     if (const auto* d = std::get_if<double>(&dist)) return *d;
     if (const auto* d = std::get_if<model_core::UniformDistribution>(&dist)) return sampleDistribution(*d, rng);
     if (const auto* d = std::get_if<model_core::GaussianDistribution>(&dist)) return sampleDistribution(*d, rng);
-    if (const auto* d = std::get_if<model_core::ValuesDistribution>(&dist)) return sampleDistribution(*d, rng);
     if (const auto* d = std::get_if<model_core::WeightedValuesDistribution>(&dist)) return sampleDistribution(*d, rng);
     RAYX_DETAIL_KERNEL_THROW("invalid distribution type!");
     return 0.0;
@@ -86,7 +94,7 @@ ALPAKA_FN_ACC Ray genRay(const int rayPathIndex, const int objectId, const model
     const auto pos_z   = sampleDistribution(source.rayOrigin[2], rng);
     const auto dir_phi = sampleDistribution(source.rayAngle[0], rng);
     const auto dir_psi = sampleDistribution(source.rayAngle[1], rng);
-    const auto energy  = sampleDistribution(source.photonEnergy, rng);
+    const auto energy  = sampleDistribution(source.rayEnergy, rng);
 
     const auto frame   = frameFromAngles(dir_phi, dir_psi);
     const auto dir     = frame[2];

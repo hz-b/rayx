@@ -110,7 +110,7 @@ TEST_P(Pipeline_Determinism, DifferentSeedsDifferentRays) {
  */
 TEST_P(Pipeline_Determinism, SeedIrrelevantWithoutRandomness) {
     auto source      = pointSource(50);
-    source.rayOrigin = {ValuesDistribution{{0.0}}, 0.0, 0.0};  // a one-value distribution is fixed, too
+    source.rayOrigin = {WeightedValuesDistribution{.values = {0.0}, .weights = std::nullopt}, 0.0, 0.0};  // a one-value distribution is fixed, too
     const auto beamline = Beamline{{source, detector(screenAt({0, 0, 100})), detector(screenAt({0, 0, 300}))}};
     const auto a        = trace(beamline, GetParam(), {.seed = 1});
     const auto b        = trace(beamline, GetParam(), {.seed = 987654321});

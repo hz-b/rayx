@@ -47,21 +47,25 @@ Beamline withEnergy(const Distribution& energy) {
     return Beamline{{source, detector(screenAt({0, 0, 100}))}};
 }
 
+WeightedValuesDistribution weighted(std::vector<double> values, std::vector<double> weights, const bool smooth) {
+    return WeightedValuesDistribution{.values = std::move(values), .weights = WeightedValuesDistribution::Weights{.values = std::move(weights), .smooth = smooth}};
+}
+
 Beamline simple() { return Beamline{{pointSource(10), detector(screenAt({0, 0, 100}))}}; }
 
 std::vector<InvalidCase> invalidCases() {
     return {
         // documented in model_ir.h: one weight per value
-        {"WeightedValuesSizeMismatch", [] { return withEnergy(WeightedValuesDistribution{{90, 100, 110}, {1, 1}, false}); }, {}},
-        {"SmoothWeightedValuesSizeMismatch", [] { return withEnergy(WeightedValuesDistribution{{90, 100, 110}, {1, 1, 1, 1}, true}); }, {}},
+        {"WeightedValuesSizeMismatch", [] { return withEnergy(weighted({90, 100, 110}, {1, 1}, false)); }, {}},
+        {"SmoothWeightedValuesSizeMismatch", [] { return withEnergy(weighted({90, 100, 110}, {1, 1, 1, 1}, true)); }, {}},
         // documented in model_ir.h: a smooth distribution's values must be sorted ascending
-        {"SmoothWeightedValuesUnsorted", [] { return withEnergy(WeightedValuesDistribution{{100, 90, 110}, {1, 1, 1}, true}); }, {}},
+        {"SmoothWeightedValuesUnsorted", [] { return withEnergy(weighted({100, 90, 110}, {1, 1, 1}, true)); }, {}},
         // assumed: weights are probabilities up to a factor, so a negative one, or all zero, or no values, are invalid
-        {"WeightedValuesNegativeWeight", [] { return withEnergy(WeightedValuesDistribution{{90, 100}, {1, -1}, false}); }, {}},
-        {"WeightedValuesAllWeightsZero", [] { return withEnergy(WeightedValuesDistribution{{90, 100}, {0, 0}, false}); }, {}},
-        {"WeightedValuesEmpty", [] { return withEnergy(WeightedValuesDistribution{{}, {}, false}); }, {}},
+        {"WeightedValuesNegativeWeight", [] { return withEnergy(weighted({90, 100}, {1, -1}, false)); }, {}},
+        {"WeightedValuesAllWeightsZero", [] { return withEnergy(weighted({90, 100}, {0, 0}, false)); }, {}},
+        {"WeightedValuesEmpty", [] { return withEnergy(weighted({}, {}, false)); }, {}},
         // assumed: a values distribution without values has nothing to draw
-        {"ValuesEmpty", [] { return withEnergy(ValuesDistribution{{}}); }, {}},
+        {"ValuesEmpty", [] { return withEnergy(WeightedValuesDistribution{.values = {}, .weights = std::nullopt}); }, {}},
         // assumed: a standard deviation and a width are not negative
         {"GaussianNegativeStandardDeviation", [] { return withEnergy(GaussianDistribution{100, -1}); }, {}},
         {"UniformNegativeWidth", [] { return withEnergy(UniformDistribution{100, -1}); }, {}},
