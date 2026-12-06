@@ -82,7 +82,7 @@ bool isBetterDevice(const Device& a, const Device& b) {
 }
 
 // Reports whole groups rather than single backends, because the absence of a single backend is
-// expected: of the two cpu backends, only one is ever part of a build.
+// expected: a build without OpenMP has only the serial cpu backend.
 void warnAboutMissingGroup(DeviceType group, const char* label, const std::vector<Device>& devices, DeviceType fetchMask) {
     if (!rayx::containsAnyOf(fetchMask, group)) return;
 
