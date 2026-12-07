@@ -143,6 +143,15 @@ inline model_core::Behavior toCore(Ctx& ctx, const model_ir::FoilBehavior& behav
 }
 
 template <typename Ctx>
+inline model_core::Behavior toCore(Ctx&, const model_ir::SlitBehavior& behavior) {
+    return model_core::SlitBehavior{
+        .slitArea     = behavior.slitArea,
+        .beamstopArea = behavior.beamstopArea.value_or(model_ir::DiffractiveArea{}),
+        .hasBeamstop  = behavior.beamstopArea.has_value(),
+    };
+}
+
+template <typename Ctx>
 inline model_core::Behavior toCore(Ctx& ctx, const model_ir::Behavior& behavior) {
     return std::visit(
         [&]<typename T>(const T& b) -> model_core::Behavior {

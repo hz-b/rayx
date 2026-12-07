@@ -70,7 +70,7 @@ void behaveSlit(Ray& __restrict ray, const model_core::SlitBehavior& __restrict 
     // slit lies in x-y plane instead of x-z plane as other elements
     const auto& openingArea = slit.slitArea;
     bool withinOpening      = inArea(toArea(openingArea), ray.position.x, ray.position.z);
-    bool withinBeamstop     = slit.beamstopArea && inArea(toArea(*slit.beamstopArea), ray.position.x, ray.position.z);
+    bool withinBeamstop     = slit.hasBeamstop && inArea(toArea(slit.beamstopArea), ray.position.x, ray.position.z);
 
     if (!withinOpening || withinBeamstop) {
         terminateRay(ray.event_type, EventType::Absorbed);

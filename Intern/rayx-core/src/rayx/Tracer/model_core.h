@@ -52,7 +52,12 @@ struct Coating {
 
 using DetectorBehavior = model_ir::DetectorBehavior;
 using ApertureBehavior = model_ir::ApertureBehavior;
-using SlitBehavior     = model_ir::SlitBehavior;
+
+struct SlitBehavior {
+    DiffractiveArea slitArea;
+    DiffractiveArea beamstopArea;
+    bool hasBeamstop;
+};
 
 struct FoilBehavior {
     double substrateThickness;
