@@ -81,10 +81,10 @@ inline SurfaceElement detector(const glm::dmat4& transform, Area area = Unlimite
 struct TraceOptions {
     uint64_t seed = 1;
     bool sequential = true;
-    std::optional<int> maxBatchSize;
-    std::optional<int> maxEvents;          ///< non-sequential only
+    std::optional<int> maxBatchSize{};
+    std::optional<int> maxEvents{};          ///< non-sequential only
     RayAttrMask attrRecordMask = RayAttrMask::All;
-    std::vector<bool> objectRecordMask;  ///< empty: record every object
+    std::vector<bool> objectRecordMask{};  ///< empty: record every object
 };
 
 /// traces `beamline` on a device of type `device`

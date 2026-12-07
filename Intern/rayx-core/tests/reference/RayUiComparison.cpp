@@ -307,9 +307,10 @@ TEST_P(Reference_RayUi, MatchesTheRayUiExportRayByRay) {
                                     << " Ray-UI rays have no rayx ray emitted like them, RN: " << listOf(notEmitted);
     EXPECT_TRUE(lostInRayx.empty()) << lostInRayx.size() << " rays reach " << expected.objectName << " in Ray-UI but not in rayx, RN: "
                                     << listOf(lostInRayx);
-    if (!c.rayUiDropsRays)
+    if (!c.rayUiDropsRays) {
         EXPECT_TRUE(extraInRayx.empty()) << extraInRayx.size() << " rays reach " << expected.objectName
                                          << " in rayx but not in Ray-UI, rayx path ids: " << listOf(extraInRayx);
+    }
 
     EXPECT_LE(position.deviation, 1.0) << "worst position, relative to its allowance, of " << compared << " rays at RN " << position.rn << ": "
                                        << position.detail;
@@ -317,8 +318,9 @@ TEST_P(Reference_RayUi, MatchesTheRayUiExportRayByRay) {
     EXPECT_LE(direction.deviation, directionTolerance) << "worst direction of " << compared << " rays at RN " << direction.rn << ": "
                                                         << direction.detail;
     EXPECT_LE(energy.deviation, ENERGY_TOLERANCE) << "worst energy at RN " << energy.rn << ": " << energy.detail;
-    if (c.intensityTolerance)
+    if (c.intensityTolerance) {
         EXPECT_LE(intensity.deviation, *c.intensityTolerance) << "worst intensity at RN " << intensity.rn << ": " << intensity.detail;
+    }
 }
 
 INSTANTIATE_TEST_SUITE_P(, Reference_RayUi, testing::Combine(testing::ValuesIn(cases()), testing::ValuesIn(backends())),

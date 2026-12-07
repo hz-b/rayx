@@ -42,33 +42,33 @@ struct Context {
     alpaka::Dev<Acc> devAcc;
 
     // objects
-    std::vector<model_core::Transform> h_transforms;  // one per object
-    std::unique_ptr<bool[]> h_objectRecordMask;       // std::vector<bool> is a bitset, the copy needs real bools
+    std::vector<model_core::Transform> h_transforms{};  // one per object
+    std::unique_ptr<bool[]> h_objectRecordMask{};       // std::vector<bool> is a bitset, the copy needs real bools
 
     // elements
-    std::vector<model_core::SurfaceElementGeometry> h_surfaceElementGeometries;
-    std::vector<model_core::Behavior> h_surfaceElementBehaviors;
-    std::vector<int> h_surfaceElementObjectIds;
+    std::vector<model_core::SurfaceElementGeometry> h_surfaceElementGeometries{};
+    std::vector<model_core::Behavior> h_surfaceElementBehaviors{};
+    std::vector<int> h_surfaceElementObjectIds{};
 
     // sources
-    std::vector<model_core::Source> h_sources;
-    std::vector<int> h_sourceNumRays;
-    std::vector<int> h_sourceObjectIds;
+    std::vector<model_core::Source> h_sources{};
+    std::vector<int> h_sourceNumRays{};
+    std::vector<int> h_sourceObjectIds{};
 
     // materials, all entries of the baked material set concatenated
-    std::vector<int32_t> h_materialOffsets;
-    std::vector<double> h_materialEnergies;
-    std::vector<std::complex<double>> h_materialRefractiveIndices;
+    std::vector<int32_t> h_materialOffsets{};
+    std::vector<double> h_materialEnergies{};
+    std::vector<std::complex<double>> h_materialRefractiveIndices{};
 
     // the prefix weights of the WeightedValuesDistributions. they are computed here, so they need storage of their own.
     // moving the inner vectors (when the outer one grows) keeps their data pointers valid.
-    std::vector<std::vector<double>> h_prefixWeights;
+    std::vector<std::vector<double>> h_prefixWeights{};
 
     // device buffers that are referenced by pointer from within the core model, instead of being a field of model_core::TraceParams
-    std::vector<model_core::Buf<Acc, model_core::CoatingLayer>> d_coatings;  // one per coating
-    std::vector<model_core::Buf<Acc, double>> d_distributionPrefixWeights;   // one per WeightedValuesDistribution
-    std::vector<model_core::Buf<Acc, double>> d_distributionWeights;         // one per smooth WeightedValuesDistribution
-    std::vector<model_core::Buf<Acc, double>> d_distributionValues;          // one per ValuesDistribution and WeightedValuesDistribution
+    std::vector<model_core::Buf<Acc, model_core::CoatingLayer>> d_coatings{};  // one per coating
+    std::vector<model_core::Buf<Acc, double>> d_distributionPrefixWeights{};   // one per WeightedValuesDistribution
+    std::vector<model_core::Buf<Acc, double>> d_distributionWeights{};         // one per smooth WeightedValuesDistribution
+    std::vector<model_core::Buf<Acc, double>> d_distributionValues{};          // one per ValuesDistribution and WeightedValuesDistribution
 
     /**
      *  the async copies read from the host buffers above, so the queue must be done with them before they die.

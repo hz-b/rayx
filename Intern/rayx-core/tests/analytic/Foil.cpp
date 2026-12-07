@@ -298,7 +298,9 @@ void compareWithAiry(const FoilBehavior& foil, const FoilStack& stack, const Dev
             const auto want  = expectTransmission(stack, theta, energy, sPolarized);
             const double got = intensity(*E);
             EXPECT_NEAR(got, want.T, want.tolerance) << at.str();
-            if (sPolarized) EXPECT_LE(std::norm((*E)[1]) + std::norm((*E)[2]), 1e-12 * (got + 1e-300)) << at.str() << ": s must stay s";
+            if (sPolarized) {
+                EXPECT_LE(std::norm((*E)[1]) + std::norm((*E)[2]), 1e-12 * (got + 1e-300)) << at.str() << ": s must stay s";
+            }
             const double ratio = std::abs(got - want.T) / want.tolerance;
             if (ratio > worst) worst = ratio, worstAt = at.str() + ": got " + std::to_string(got) + ", Airy " + std::to_string(want.T);
         }
