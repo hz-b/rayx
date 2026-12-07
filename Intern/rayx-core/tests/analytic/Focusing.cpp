@@ -98,8 +98,9 @@ TEST_P(Analytic_Focusing, SphereFocusesMeridionallyAtHalfRSinTheta) {
     const double R = 2000, theta = 0.1, h = 0.1, D = 1000;
     const double fm = R * std::sin(theta) / 2;
 
-    auto source      = pointSource(2000);
-    source.rayOrigin = {0.0, UniformDistribution{0.0, 2 * h}, 0.0};
+    auto source = pointSource(2000);
+    // element by element: GCC 16 crashes (ICE in build_vec_init) on a braced list that uses a local constant
+    source.rayOrigin[1] = UniformDistribution{0.0, 2 * h};
 
     const glm::dvec3 mirrorPos(0, 0, D);
     const auto mirror = goldMirror(mirrorAt(mirrorPos, theta), SphereCurvature{R}, RectArea{40, 40});
@@ -128,8 +129,9 @@ TEST_P(Analytic_Focusing, SphereFocusesSagittallyAtRHalfOverSinTheta) {
     const double R = 2000, theta = 0.1, h = 0.1, D = 1000;
     const double fs = R / (2 * std::sin(theta));
 
-    auto source      = pointSource(2000);
-    source.rayOrigin = {UniformDistribution{0.0, 2 * h}, 0.0, 0.0};
+    auto source = pointSource(2000);
+    // element by element: GCC 16 crashes (ICE in build_vec_init) on a braced list that uses a local constant
+    source.rayOrigin[0] = UniformDistribution{0.0, 2 * h};
 
     const glm::dvec3 mirrorPos(0, 0, D);
     const auto mirror = goldMirror(mirrorAt(mirrorPos, theta), SphereCurvature{R}, RectArea{40, 40});
@@ -204,8 +206,10 @@ TEST_P(Analytic_Focusing, ParaboloidCollimatesItsFocus) {
 TEST_P(Analytic_Focusing, ToroidImagesPointToPoint) {
     const double p = 1000, theta = 0.05, sigma = 5e-4;
 
-    auto source     = pointSource(2000);
-    source.rayAngle = {UniformDistribution{0.0, 2 * sigma}, UniformDistribution{0.0, 2 * sigma}};
+    auto source = pointSource(2000);
+    // element by element: GCC 16 crashes (ICE in build_vec_init) on a braced list that uses a local constant
+    source.rayAngle[0] = UniformDistribution{0.0, 2 * sigma};
+    source.rayAngle[1] = UniformDistribution{0.0, 2 * sigma};
 
     const ToroidCurvature toroid{.longRadius = p / std::sin(theta), .shortRadius = p * std::sin(theta), .toroidType = ToroidType::Concave};
     const glm::dvec3 mirrorPos(0, 0, p);
