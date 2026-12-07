@@ -260,7 +260,9 @@ void behaveFoil(Ray& __restrict ray, const model_core::FoilBehavior& __restrict 
 
         const auto topR = calcReflectAmplitude(thetaAbove, theta, iorAbove, ior);
         const auto topT = calcRefractAmplitude(thetaAbove, theta, iorAbove, ior);
-        amplitudes      = transmitStep(amplitudes, topR, topT, layerPhase(theta, ior, thickness, wavelength));
+        // keep the temporary: assigning to `amplitudes` directly, GCC computes the new t from the new r (miscompile, GCC 13 to 16)
+        const auto next = transmitStep(amplitudes, topR, topT, layerPhase(theta, ior, thickness, wavelength));
+        amplitudes      = next;
 
         if (j > 0) thickness = coating.layers[j - 1].thickness;
         ior   = iorAbove;
