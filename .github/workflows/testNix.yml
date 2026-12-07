@@ -18,8 +18,20 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        target: [rayx, rayx-cuda, rayx-tests, rayx-ui, rayx-docker, rayx-cuda-docker]
+        target: [rayx, rayx-cuda, rayx-tests, rayx-tests-cuda, rayx-ui, rayx-docker, rayx-cuda-docker]
+        compiler: [gcc14, gcc15, gcc16, clang21, clang22, clang23]
+        exclude: # nvcc is only used with gcc
+          - { target: rayx-cuda, compiler: clang21 }
+          - { target: rayx-cuda, compiler: clang22 }
+          - { target: rayx-cuda, compiler: clang23 }
+          - { target: rayx-tests-cuda, compiler: clang21 }
+          - { target: rayx-tests-cuda, compiler: clang22 }
+          - { target: rayx-tests-cuda, compiler: clang23 }
+          - { target: rayx-cuda-docker, compiler: clang21 }
+          - { target: rayx-cuda-docker, compiler: clang22 }
+          - { target: rayx-cuda-docker, compiler: clang23 }
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -34,17 +46,17 @@ jobs:
 
       - name: build
         run: |
-          nix build .#${{ matrix.target }}
+          nix build -L .#${{ matrix.target }}-${{ matrix.compiler }}
 
       - name: run rayx (cli)
         if: matrix.target == 'rayx' || matrix.target == 'rayx-cuda'
         run: |
-          nix run .#${{ matrix.target }} -- -V ${{ env.rml }}
+          nix run .#${{ matrix.target }}-${{ matrix.compiler }} -- -V ${{ env.rml }}
 
       - name: print test results
-        if: matrix.target == 'rayx-tests'
+        if: matrix.target == 'rayx-tests' || matrix.target == 'rayx-tests-cuda'
         run: |
-          cat ./result/rayx-core-tst.log
+          cat ./result/rayx-core-tests.log
 
       - name: tag docker images
         if: matrix.target == 'rayx-docker' || matrix.target == 'rayx-cuda-docker'
