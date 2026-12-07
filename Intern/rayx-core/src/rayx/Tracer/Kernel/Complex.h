@@ -137,38 +137,41 @@ ALPAKA_FN_ACC inline Complex cos(const Complex z) {
 }
 
 /**
- *  asin, acos and atan use the logarithmic identities. The host pass does not -- it goes through
- *  the standard library -- so the GPU is the less accurate of the two here.
+ *  asin and acos use the logarithmic identities, atan computes its real and imaginary parts directly.
+ *  The host pass does neither -- it goes through the standard library -- so the GPU is the less
+ *  accurate of the two here.
  *
- *  Measured against std::complex, these agree to ~1e-16 across the range the Fresnel code actually
- *  uses: refractive indices near 1 with small imaginary parts, and Snell arguments around and just
- *  above 1 (the total-reflection branch). Three regimes do NOT agree, all unreachable from the
- *  physics:
+ *  tests/component/Complex.cpp checks them against std::complex to 1e-14 * max(1, |result|), at
+ *  selected points including the range the Fresnel code actually uses: refractive indices near 1 with
+ *  small imaginary parts, and Snell arguments around and just above 1 (the total-reflection branch).
+ *  Two regimes of asin and acos do NOT agree, both unreachable from the physics:
  *
- *  - |z| above ~1e150: `z * z` overflows, so the result is NaN. std rescales. A refractive index
- *    or Snell argument never gets near this.
- *  - |z| below ~1e-150: `1.0 - z * z` rounds to exactly 1 and the imaginary part is lost inside
- *    `log`, so asin(z) comes back real instead of ~z. Needs a log1p formulation. Grazing incidence
- *    in this code means milliradians, not 1e-300.
- *  - z == +-i exactly: a pole of atan. We give NaN, std gives infinity.
+ *  - |z| above ~1e150: the product under the square root overflows, so the result is NaN. std
+ *    rescales. A refractive index or Snell argument never gets near this.
+ *  - |z| below ~1e-150: `(1.0 - z) * (1.0 + z)` rounds to exactly 1 and the imaginary part is lost
+ *    inside `log`, so asin(z) comes back real instead of ~z. Needs a log1p formulation. Grazing
+ *    incidence in this code means milliradians, not 1e-300.
  *
  *  TODO: if a GPU/CPU comparison ever disagrees beyond tolerance, port the Hull/Tang/Thompson
  *  algorithm from FreeBSD msun (BSD-2-Clause) rather than patching the identities.
  */
 ALPAKA_FN_ACC inline Complex asin(const Complex z) {
     const auto i = Complex{0.0, 1.0};
-    // `1.0 - z * z`, not `Complex{1.0, 0.0} - z * z`: the branch of sqrt is selected by the SIGN OF
+    // factored, because `1.0 - z * z` loses precision to cancellation near z = +-1.
+    // `1.0 - z`, not `Complex{1.0, 0.0} - z`: the branch of sqrt is selected by the SIGN OF
     // ZERO of the imaginary part, and real-minus-complex negates it (`{lhs - re, -im}`) while
     // complex-minus-complex computes `0.0 - 0.0` = +0. Getting this wrong conjugates the result for
     // real arguments above 1 -- which is exactly the total-reflection branch of Snell's law.
-    return -i * log(i * z + sqrt(1.0 - z * z));
+    return -i * log(i * z + sqrt((1.0 - z) * (1.0 + z)));
 }
 
 ALPAKA_FN_ACC inline Complex acos(const Complex z) { return Complex{0.5 * PI, 0.0} - asin(z); }
 
 ALPAKA_FN_ACC inline Complex atan(const Complex z) {
-    const auto i = Complex{0.0, 1.0};
-    return (i / 2.0) * log((i + z) / (i - z));
+    const auto x = z.real();
+    const auto y = z.imag();
+    // the sign of a zero real part picks the side of the branch cut: atan2 keeps it, a complex division does not
+    return Complex{0.5 * ::atan2(2.0 * x, (1.0 - x) * (1.0 + x) - y * y), 0.25 * ::log1p(4.0 * y / (x * x + (y - 1.0) * (y - 1.0)))};
 }
 
 #else

@@ -10,7 +10,6 @@
 
 #include <alpaka/alpaka.hpp>
 #include <array>
-#include <complex>
 #include <cstdint>
 #include <type_traits>
 #include <variant>
@@ -18,6 +17,7 @@
 
 #include "rayx/Model/model_ir.h"
 #include "rayx/Rays.h"
+#include "rayx/Tracer/Kernel/Complex.h"
 
 namespace rayx::detail::model_core {
 
@@ -205,7 +205,7 @@ using Source = std::variant<PointSource, ProductSource, SimpleUndulatorSource, D
 struct MaterialTable {
     const int32_t* offsets;  // numMaterials + 1 entries
     const double* energies;
-    const std::complex<double>* refractiveIndices;  // same size as energies
+    const rayx::detail::complex::Complex* refractiveIndices;  // same size as energies
     int numMaterials;
 };
 
@@ -226,7 +226,7 @@ static_assert(std::is_trivially_copyable_v<Behavior>);
 static_assert(std::is_trivially_copyable_v<Source>);
 static_assert(std::is_trivially_copyable_v<CoatingLayer>);
 static_assert(std::is_trivially_copyable_v<MaterialTable>);
-static_assert(std::is_trivially_copyable_v<std::complex<double>>);
+static_assert(std::is_trivially_copyable_v<rayx::detail::complex::Complex>);
 
 template <typename Acc, typename T>
 using Buf = alpaka::Buf<Acc, T, alpaka::DimInt<1>, int32_t>;
@@ -263,7 +263,7 @@ struct TraceParams {
     std::vector<Buf<Acc, double>> distributionValues;         // one per ValuesDistribution and WeightedValuesDistribution
     Buf<Acc, int32_t> materialOffsets;
     Buf<Acc, double> materialEnergies;
-    Buf<Acc, std::complex<double>> materialRefractiveIndices;
+    Buf<Acc, rayx::detail::complex::Complex> materialRefractiveIndices;
 };
 
 }  // namespace rayx::detail::model_core

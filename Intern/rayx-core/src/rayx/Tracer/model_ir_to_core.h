@@ -58,7 +58,7 @@ struct Context {
     // materials, all entries of the baked material set concatenated
     std::vector<int32_t> h_materialOffsets{};
     std::vector<double> h_materialEnergies{};
-    std::vector<std::complex<double>> h_materialRefractiveIndices{};
+    std::vector<rayx::detail::complex::Complex> h_materialRefractiveIndices{};
 
     // the prefix weights of the WeightedValuesDistributions. they are computed here, so they need storage of their own.
     // moving the inner vectors (when the outer one grows) keeps their data pointers valid.
@@ -430,9 +430,9 @@ inline model_core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devA
         // meta data
         .seed           = traceParams.seed,
         .sequential     = std::visit(overload{
-                                     [](const rayx::TraceModeSequential&) { return true; },
-                                     [](const rayx::TraceModeNonSequential&) { return false; },
-                                 },
+                                         [](const rayx::TraceModeSequential&) { return true; },
+                                         [](const rayx::TraceModeNonSequential&) { return false; },
+                                     },
                                      traceParams.traceMode),
         .maxEvents      = toMaxEvents(traceParams.traceMode, numObjects),
         .attrRecordMask = traceParams.attrRecordMask,

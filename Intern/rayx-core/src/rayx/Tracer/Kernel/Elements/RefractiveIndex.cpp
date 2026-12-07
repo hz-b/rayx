@@ -3,17 +3,17 @@
 namespace rayx::detail {
 
 ALPAKA_FN_ACC
-std::complex<double> getRefractiveIndex(const double energy, const int material, const model_core::MaterialTable& materials) {
-    if (material < 0) return std::complex<double>(1.0, 0.0);  // vacuum
+complex::Complex getRefractiveIndex(const double energy, const int material, const model_core::MaterialTable& materials) {
+    if (material < 0) return complex::Complex(1.0, 0.0);  // vacuum
 
     // TODO: an out-of-range material index is a broken beamline. report it once we decide how a
     // kernel reports a broken beamline.
-    if (material >= materials.numMaterials) return std::complex<double>(1.0, 0.0);
+    if (material >= materials.numMaterials) return complex::Complex(1.0, 0.0);
 
     const auto first = materials.offsets[material];
     const auto last  = materials.offsets[material + 1];  // exclusive
     // TODO: an empty range means the material was never baked. same question as above.
-    if (first >= last) return std::complex<double>(1.0, 0.0);
+    if (first >= last) return complex::Complex(1.0, 0.0);
 
     auto low  = static_cast<int>(first);
     auto high = static_cast<int>(last) - 1;

@@ -21,8 +21,8 @@ namespace {
 /**
  *  Arguments: generic points in every quadrant, points on the real axis with a signed zero imaginary part (on and
  *  off the branch cuts), and the region the Fresnel code lives in -- refractive indices just below 1 with tiny
- *  absorption, Snell arguments around and just above 1. No |z| near 1e150 or 1e-150 and no +-i, which Complex.h
- *  documents as out of scope.
+ *  absorption, Snell arguments around and just above 1. No |z| near 1e150 or 1e-150, which Complex.h documents as
+ *  out of scope, and no +-i, the poles of atan.
  */
 constexpr int N_ARGS             = 22;
 constexpr double ARGS[N_ARGS][2] = {
@@ -74,9 +74,8 @@ EvalAll makeEvalAll() {
 }
 
 /**
- *  the tolerance: std::complex is accurate to an ulp or so; Complex.h documents its device bodies as agreeing to
- *  ~1e-16 in the range used. 1e-14 of max(1, |expected|) is ~50 ulp, generous for rounding and still far below any
- *  real error such as a wrong branch (O(1)) or a lost imaginary part.
+ *  the tolerance: std::complex is accurate to an ulp or so. 1e-14 of max(1, |expected|) is ~50 ulp, generous for
+ *  rounding and still far below any real error such as a wrong branch (O(1)) or a lost imaginary part.
  */
 void expectClose(const double* got, const StdComplex want, const char* fn, const StdComplex z) {
     const double tol = 1e-14 * std::max(1.0, std::abs(want));
