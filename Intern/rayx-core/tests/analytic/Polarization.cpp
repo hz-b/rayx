@@ -47,17 +47,13 @@ CVec toGlobalField(const glm::dmat4& m, const ElectricField& e) {
 cplx along(const CVec& e, const glm::dvec3 v) { return e[0] * v.x + e[1] * v.y + e[2] * v.z; }
 
 /// a v + b w for real vectors v, w
-CVec combine(const cplx a, const glm::dvec3 v, const cplx b, const glm::dvec3 w) {
-    return {a * v.x + b * w.x, a * v.y + b * w.y, a * v.z + b * w.z};
-}
+CVec combine(const cplx a, const glm::dvec3 v, const cplx b, const glm::dvec3 w) { return {a * v.x + b * w.x, a * v.y + b * w.y, a * v.z + b * w.z}; }
 
 CVec scaled(const cplx a, const CVec& e) { return {a * e[0], a * e[1], a * e[2]}; }
 
 double norm(const CVec& e) { return std::sqrt(std::norm(e[0]) + std::norm(e[1]) + std::norm(e[2])); }
 
-double distance(const CVec& a, const CVec& b) {
-    return std::sqrt(std::norm(a[0] - b[0]) + std::norm(a[1] - b[1]) + std::norm(a[2] - b[2]));
-}
+double distance(const CVec& a, const CVec& b) { return std::sqrt(std::norm(a[0] - b[0]) + std::norm(a[1] - b[1]) + std::norm(a[2] - b[2])); }
 
 /**
  *  the helicity of a field travelling along the unit vector k: h = k . Im(E* x E). For E = a e1 + b e2 with
@@ -119,9 +115,9 @@ struct Reflection {
  *  add a few eps more (8 eps).
  */
 double fieldRoundoff(const cplx n, const double theta) {
-    const double s  = std::sin(theta);
-    const cplx w    = normalWaveNumber(n, theta);
-    const double c  = std::max(std::cos(theta), 1e-3);
+    const double s = std::sin(theta);
+    const cplx w   = normalWaveNumber(n, theta);
+    const double c = std::max(std::cos(theta), 1e-3);
     return 32 * EPS / std::min(std::norm(w), s * s) + 16 * EPS / c + 8 * EPS;
 }
 
@@ -157,11 +153,11 @@ Reflection reflect(const CVec& E, const glm::dvec3 kIn, const glm::dvec3 normal,
  */
 struct Hit {
     double energy;
-    glm::dvec3 kIn;        ///< recorded at the detector
-    glm::dvec3 kOut;       ///< recorded at the mirror
-    glm::dvec3 normal;     ///< the mirror's local +y, global
-    CVec incident;         ///< recorded at the detector
-    CVec reflected;        ///< recorded at the mirror
+    glm::dvec3 kIn;     ///< recorded at the detector
+    glm::dvec3 kOut;    ///< recorded at the mirror
+    glm::dvec3 normal;  ///< the mirror's local +y, global
+    CVec incident;      ///< recorded at the detector
+    CVec reflected;     ///< recorded at the mirror
     double pathMirror, pathDetector;
 };
 
@@ -195,7 +191,6 @@ std::vector<Hit> traceHits(const ProductSource& source, const glm::dmat4& transf
     }
     return hits;
 }
-
 
 /// the wave number 2 pi / lambda in 1/mm of a photon of `energy` eV
 double waveNumber(const double energy) { return 2 * PI * energy / HC_EV_MM_EXACT; }
@@ -236,16 +231,16 @@ Reflection expectFresnelField(const Hit& h, const cplx n, const std::string& lab
     const double d = distance(h.reflected, r.field);
     if (d > tol) {
         const cplx c = [&] {
-            cplx num = 0;
+            cplx num   = 0;
             double den = 0;
             for (int j = 0; j < 3; ++j) num += std::conj(r.field[j]) * h.reflected[j], den += std::norm(r.field[j]);
             return den > 0 ? num / den : cplx(0);
         }();
-        ADD_FAILURE() << at << "\n  incident  " << str(h.incident) << "\n  recorded  " << str(h.reflected) << "\n  expected  "
-                      << str(r.field) << "\n  |recorded - expected| = " << d << " > " << tol << "; best factor recorded/expected "
-                      << c << " (|c| " << std::abs(c) << ", arg " << std::arg(c) / DEG << " deg), residual after it "
-                      << distance(h.reflected, scaled(c, r.field)) << "\n  recorded s, p: " << along(h.reflected, r.s) << ", "
-                      << along(h.reflected, r.pOut) << "; expected " << along(r.field, r.s) << ", " << along(r.field, r.pOut);
+        ADD_FAILURE() << at << "\n  incident  " << str(h.incident) << "\n  recorded  " << str(h.reflected) << "\n  expected  " << str(r.field)
+                      << "\n  |recorded - expected| = " << d << " > " << tol << "; best factor recorded/expected " << c << " (|c| " << std::abs(c)
+                      << ", arg " << std::arg(c) / DEG << " deg), residual after it " << distance(h.reflected, scaled(c, r.field))
+                      << "\n  recorded s, p: " << along(h.reflected, r.s) << ", " << along(h.reflected, r.pOut) << "; expected "
+                      << along(r.field, r.s) << ", " << along(r.field, r.pOut);
     }
     return r;
 }
@@ -293,8 +288,7 @@ struct MaterialCase {
  */
 TEST(Analytic_PolarizationReference, ReflectionFormulaLimits) {
     const glm::dvec3 normal(0, 1, 0);
-    const std::vector<CVec> fields = {
-        {cplx(1, 0), 0, 0}, {0, cplx(0.3, 0.1), cplx(0.2, -0.7)}, {cplx(0.6, 0.2), cplx(-0.1, 0.4), cplx(0.3, 0.5)}};
+    const std::vector<CVec> fields = {{cplx(1, 0), 0, 0}, {0, cplx(0.3, 0.1), cplx(0.2, -0.7)}, {cplx(0.6, 0.2), cplx(-0.1, 0.4), cplx(0.3, 0.5)}};
     for (const double theta : {0.2 * DEG, 2 * DEG, 30 * DEG, 70 * DEG}) {
         for (const double azimuth : {0.0, 0.7, 2.0}) {
             const glm::dvec3 kIn(std::cos(theta) * std::sin(azimuth), -std::sin(theta), std::cos(theta) * std::cos(azimuth));
@@ -312,8 +306,8 @@ TEST(Analytic_PolarizationReference, ReflectionFormulaLimits) {
                 const auto vac = reflect(E, kIn, normal, 1.0);
                 EXPECT_NEAR(norm(vac.field), 0.0, vac.roundoff * norm(E)) << "vacuum, theta " << theta;
 
-                const cplx n = cplx(1 - 3e-3, 2e-4);
-                const auto r = reflect(E, kIn, normal, n);
+                const cplx n      = cplx(1 - 3e-3, 2e-4);
+                const auto r      = reflect(E, kIn, normal, n);
                 const double want = std::norm(r.rs) * std::norm(along(E, r.s)) + std::norm(r.rp) * std::norm(along(E, r.pIn));
                 EXPECT_NEAR(norm(r.field) * norm(r.field), want, 1e-14);
                 EXPECT_NEAR(std::abs(along(r.field, r.kOut)), 0.0, 1e-14);
@@ -376,14 +370,14 @@ TEST_P(Analytic_Polarization, SAndPKeepAmplitudeAndPhase) {
     const auto table                  = refractiveIndices(materialCase.material);
     const auto energies               = tabulated(materialCase.material, {100.0, 300.0, 1000.0, 3000.0, 8000.0});
     for (const bool sPolarized : {true, false}) {
-        const auto hits = traceHits(downwards(GRAZING, energies, sPolarized ? horizontalPolarization() : verticalPolarization()),
-                                    horizontalMirror, materialCase.material, device);
+        const auto hits = traceHits(downwards(GRAZING, energies, sPolarized ? horizontalPolarization() : verticalPolarization()), horizontalMirror,
+                                    materialCase.material, device);
         ASSERT_EQ(hits.size(), GRAZING.size() * energies.size()) << "every ray reaches the mirror";
         for (const auto& h : hits) {
             const auto r = expectFresnelField(h, refractiveIndexAt(table, h.energy), sPolarized ? "s" : "p");
             // the input is pure: the other mode carries nothing in, so (by round-off) nothing out
-            EXPECT_NEAR(std::abs(along(h.incident, sPolarized ? r.pIn : r.s)), 0.0, 8 * EPS) << "the source field is pure "
-                                                                                              << (sPolarized ? "s" : "p");
+            EXPECT_NEAR(std::abs(along(h.incident, sPolarized ? r.pIn : r.s)), 0.0, 8 * EPS)
+                << "the source field is pure " << (sPolarized ? "s" : "p");
         }
     }
 }
@@ -405,13 +399,13 @@ TEST_P(Analytic_Polarization, DiagonalBecomesTheFresnelEllipse) {
     const auto hits                   = traceHits(downwards(GRAZING, energies, diagonal), horizontalMirror, materialCase.material, device);
     ASSERT_EQ(hits.size(), GRAZING.size() * energies.size());
     for (const auto& h : hits) {
-        const cplx n = refractiveIndexAt(table, h.energy);
-        const auto r = expectFresnelField(h, n, "45 deg linear");
+        const cplx n   = refractiveIndexAt(table, h.energy);
+        const auto r   = expectFresnelField(h, n, "45 deg linear");
         const cplx sIn = along(h.incident, r.s), pIn = along(h.incident, r.pIn);
         const cplx sOut = along(h.reflected, r.s), pOut = along(h.reflected, r.pOut);
-        const cplx rho  = (pOut / sOut) / (pIn / sIn);
-        const cplx want = r.rp / r.rs;
-        const double t  = fieldTolerance(h, r);
+        const cplx rho   = (pOut / sOut) / (pIn / sIn);
+        const cplx want  = r.rp / r.rs;
+        const double t   = fieldTolerance(h, r);
         const double rel = t * (1 / std::abs(sOut) + 1 / std::abs(pOut) + 1 / std::abs(sIn) + 1 / std::abs(pIn));
         const auto at    = describe(h, r, n);
         EXPECT_NEAR(std::remainder(std::arg(rho) - std::arg(want), 2 * PI), 0.0, rel) << at << ": retardance arg(r_p / r_s)";
@@ -475,7 +469,7 @@ TEST_P(Analytic_Polarization, CircularHandednessFollowsFresnel) {
     grazing.push_back(80 * DEG);
     for (const double handed : {1.0, -1.0}) {
         const LocalElectricField circular = {cplx(INV_SQRT2, 0), cplx(0, handed * INV_SQRT2)};
-        const auto hits = traceHits(downwards(grazing, energies, circular), horizontalMirror, materialCase.material, device);
+        const auto hits                   = traceHits(downwards(grazing, energies, circular), horizontalMirror, materialCase.material, device);
         ASSERT_EQ(hits.size(), grazing.size() * energies.size());
         int preserved = 0, reversed = 0;
         for (const auto& h : hits) {
@@ -539,12 +533,12 @@ TEST_P(Analytic_PolarizationPhase, IncidentPhaseFollowsTheDocumentedConvention) 
     ASSERT_EQ(hits.size(), energies.size());
     const glm::dmat4 screen = screenAt({0, 0, 0.1});
     for (const int i : hits) {
-        const int e        = emitted.at(rays.pathId[i]);
-        const CVec E0      = toGlobalField(glm::dmat4(1.0), field(rays, e));
-        const CVec E1      = toGlobalField(screen, field(rays, i));
-        const double kdl   = waveNumber(rays.energy[i]) * (rays.opticalPathLength[i] - rays.opticalPathLength[e]);
-        const double tol   = kdl * (1e-12 + 16 * EPS) + 1e-14;
-        const cplx c       = [&] {
+        const int e      = emitted.at(rays.pathId[i]);
+        const CVec E0    = toGlobalField(glm::dmat4(1.0), field(rays, e));
+        const CVec E1    = toGlobalField(screen, field(rays, i));
+        const double kdl = waveNumber(rays.energy[i]) * (rays.opticalPathLength[i] - rays.opticalPathLength[e]);
+        const double tol = kdl * (1e-12 + 16 * EPS) + 1e-14;
+        const cplx c     = [&] {
             cplx num = 0;
             for (int j = 0; j < 3; ++j) num += std::conj(E0[j]) * E1[j];
             return num / (norm(E0) * norm(E0));

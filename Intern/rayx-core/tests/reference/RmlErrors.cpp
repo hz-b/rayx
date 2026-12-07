@@ -81,9 +81,7 @@ TEST(Reference_RmlErrors, UnsupportedObjectIsSkipped) {
     Beamline beamline;
     try {
         beamline = importRml(writeTemporary("unsupported.rml", text));
-    } catch (const std::exception& e) {
-        FAIL() << "an unsupported object must be skipped, but the import threw: " << e.what();
-    }
+    } catch (const std::exception& e) { FAIL() << "an unsupported object must be skipped, but the import threw: " << e.what(); }
     ASSERT_EQ(beamline.objects.size(), 2u);
     EXPECT_TRUE(isSource(beamline.objects[0]));
     const auto* imagePlane = std::get_if<SurfaceElement>(&beamline.objects[1]);
@@ -91,5 +89,6 @@ TEST(Reference_RmlErrors, UnsupportedObjectIsSkipped) {
     EXPECT_TRUE(std::holds_alternative<DetectorBehavior>(imagePlane->behavior));
     const auto expected = screenAt({0, 0, 1000});
     for (int col = 0; col < 4; ++col)
-        for (int row = 0; row < 3; ++row) EXPECT_NEAR(imagePlane->globalTransform[col][row], expected[col][row], 1e-9) << "column " << col << " row " << row;
+        for (int row = 0; row < 3; ++row)
+            EXPECT_NEAR(imagePlane->globalTransform[col][row], expected[col][row], 1e-9) << "column " << col << " row " << row;
 }

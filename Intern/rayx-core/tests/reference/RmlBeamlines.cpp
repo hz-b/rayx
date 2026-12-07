@@ -59,8 +59,8 @@ bool hasBehavior(const Object& o) {
 /**
  *  allBeamlineObjects.rml: six sources (Point, Circle, Dipole, Matrix, Pixel, Simple Undulator) and twelve elements
  *  (Cone, Cylinder, Ellipsoid, Paraboloid, Plane Mirror, Toroid, Slit, Plane Grating, Spherical Grating, Sphere,
- *  Reflection Zoneplate, ImagePlane), in that file order. rayx has no Circle or Pixel source, and Rml.h says unsupported objects are skipped: 4 sources, then the 12
- *  elements, 16 objects. Checked per position: the kind of source (Point -> PointSource, Dipole -> DipoleSource, Matrix
+ *  Reflection Zoneplate, ImagePlane), in that file order. rayx has no Circle or Pixel source, and Rml.h says unsupported objects are skipped: 4
+ * sources, then the 12 elements, 16 objects. Checked per position: the kind of source (Point -> PointSource, Dipole -> DipoleSource, Matrix
  *  -> PointSource or ProductSource, as Reference_RmlImport.SourcesComeFirst allows, Simple Undulator ->
  *  SimpleUndulatorSource) and of behavior (mirrors MirrorBehavior, slit SlitBehavior, gratings GratingBehavior, zone
  *  plate RzpBehavior, image plane DetectorBehavior).
@@ -84,15 +84,14 @@ TEST(Reference_RmlBeamlines, AllObjectsImportExceptUnsupportedSources) {
 }
 
 /**
- *  NoSource.rml: a plane mirror and an image plane, no source. Rml.h makes no source an error, so: it imports, with the two elements in file order (mirror, then detector).
+ *  NoSource.rml: a plane mirror and an image plane, no source. Rml.h makes no source an error, so: it imports, with the two elements in file order
+ * (mirror, then detector).
  */
 TEST(Reference_RmlBeamlines, BeamlineWithoutSourceImportsItsElements) {
     Beamline beamline;
     try {
         beamline = importOrThrow("NoSource.rml");
-    } catch (const std::exception& e) {
-        FAIL() << "importRml threw: " << e.what();
-    }
+    } catch (const std::exception& e) { FAIL() << "importRml threw: " << e.what(); }
     ASSERT_EQ(beamline.objects.size(), 2u);
     EXPECT_TRUE(hasBehavior<MirrorBehavior>(beamline.objects[0])) << "Plane Mirror";
     EXPECT_TRUE(hasBehavior<DetectorBehavior>(beamline.objects[1])) << "ImagePlane";
@@ -114,10 +113,12 @@ TEST(Reference_RmlBeamlines, SourcesComeFirstInAHandWrittenFile) {
     const double s = std::sqrt(0.5);
     ASSERT_TRUE(isSurfaceElement(beamline.objects[1]));
     ASSERT_TRUE(isSurfaceElement(beamline.objects[2]));
-    EXPECT_LE(transformDiff(std::get<SurfaceElement>(beamline.objects[1]).globalTransform, frame({0, 0, 1000}, {s, 0, s}, {-s, 0, s}, {0, -1, 0})), 1e-12)
+    EXPECT_LE(transformDiff(std::get<SurfaceElement>(beamline.objects[1]).globalTransform, frame({0, 0, 1000}, {s, 0, s}, {-s, 0, s}, {0, -1, 0})),
+              1e-12)
         << "object 1 is not the plane mirror";
     EXPECT_TRUE(hasBehavior<DetectorBehavior>(beamline.objects[2])) << "object 2 is not the image plane";
-    EXPECT_LE(transformDiff(std::get<SurfaceElement>(beamline.objects[2]).globalTransform, frame({1000, 0, 1000}, {0, 0, 1}, {1, 0, 0}, {0, 1, 0})), 1e-12)
+    EXPECT_LE(transformDiff(std::get<SurfaceElement>(beamline.objects[2]).globalTransform, frame({1000, 0, 1000}, {0, 0, 1}, {1, 0, 0}, {0, 1, 0})),
+              1e-12)
         << "object 2 is not placed as the image plane";
 }
 

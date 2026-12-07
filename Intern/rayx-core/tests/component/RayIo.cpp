@@ -46,8 +46,18 @@ class TempDir {
  *  pi), and the extremes of the type (the largest, the smallest normal and a subnormal), a negative zero.
  */
 const std::vector<double> HARD_DOUBLES = {
-    0.1 + 0.2, 1.0 / 3.0, -2.0 / 3.0, 3.141592653589793, 1e-300, -1.7976931348623157e308, std::numeric_limits<double>::min(),
-    std::numeric_limits<double>::denorm_min(), -0.0, 0.0, 123456789.12345678, 6.02214076e23,
+    0.1 + 0.2,
+    1.0 / 3.0,
+    -2.0 / 3.0,
+    3.141592653589793,
+    1e-300,
+    -1.7976931348623157e308,
+    std::numeric_limits<double>::min(),
+    std::numeric_limits<double>::denorm_min(),
+    -0.0,
+    0.0,
+    123456789.12345678,
+    6.02214076e23,
 };
 
 double hard(const int i, const int salt) { return HARD_DOUBLES[(i * 7 + salt) % HARD_DOUBLES.size()] * ((i + salt) % 2 ? 1 : -1); }
@@ -90,14 +100,13 @@ bool same(const T a, const T b) {
 void expectSameRays(const Rays& got, const Rays& want) {
     EXPECT_EQ(got.attrMask(), want.attrMask());
     ASSERT_EQ(got.size(), want.size());
-#define X(snake, upper_snake, camel, pascal, type)                                                              \
-    ASSERT_EQ(got.camel.size(), want.camel.size()) << #snake;                                                   \
-    for (size_t i = 0; i < want.camel.size(); ++i) {                                                            \
-        if (!same(got.camel[i], want.camel[i])) {                                                               \
-            ADD_FAILURE() << #snake << "[" << i << "]: wrote " << std::setprecision(17) << want.camel[i] << ", read " \
-                          << got.camel[i];                                                                      \
-            break;                                                                                              \
-        }                                                                                                       \
+#define X(snake, upper_snake, camel, pascal, type)                                                                                     \
+    ASSERT_EQ(got.camel.size(), want.camel.size()) << #snake;                                                                          \
+    for (size_t i = 0; i < want.camel.size(); ++i) {                                                                                   \
+        if (!same(got.camel[i], want.camel[i])) {                                                                                      \
+            ADD_FAILURE() << #snake << "[" << i << "]: wrote " << std::setprecision(17) << want.camel[i] << ", read " << got.camel[i]; \
+            break;                                                                                                                     \
+        }                                                                                                                              \
     }
     RAYX_RAY_ATTRS(X)
 #undef X
@@ -168,11 +177,8 @@ TEST(Component_RayIoCsv, MalformedFileThrows) {
         std::string text;
     };
     const std::vector<Bad> bad = {
-        {"unknown column", "not_an_attribute\n1\n"},
-        {"too few fields", header + "\n1.0\n"},
-        {"too many fields", header + "\n1.0,100.0,7\n"},
-        {"not a number", header + "\nabc,100.0\n"},
-        {"number with junk", header + "\n1.0x,100.0\n"},
+        {"unknown column", "not_an_attribute\n1\n"}, {"too few fields", header + "\n1.0\n"},          {"too many fields", header + "\n1.0,100.0,7\n"},
+        {"not a number", header + "\nabc,100.0\n"},  {"number with junk", header + "\n1.0x,100.0\n"},
     };
     for (const auto& b : bad) {
         const auto p = dir / "bad.csv";
@@ -189,7 +195,7 @@ TEST(Component_RayIoCsv, MalformedFileThrows) {
 /** A round trip through hdf5 is the identity for every attribute, and the object names come back too. */
 TEST(Component_RayIoH5, RoundTripAllAttributes) {
     TempDir dir;
-    const auto rays                     = makeAllAttributes(40);
+    const auto rays                      = makeAllAttributes(40);
     const std::vector<std::string> names = {"source", "mirror", "screen"};
     rayx::writeH5(dir / "all.h5", names, rays);
     Rays back;

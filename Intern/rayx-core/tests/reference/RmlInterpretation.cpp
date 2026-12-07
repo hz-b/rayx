@@ -244,7 +244,8 @@ void expectTransform(const glm::dmat4& actual, const glm::dmat4& expected, const
 
 enum class BehaviorCheck { Full, KindOnly };
 
-void expectElement(const Object& object, const SurfaceElement& expected, const std::string& at, const BehaviorCheck behaviorCheck = BehaviorCheck::Full) {
+void expectElement(const Object& object, const SurfaceElement& expected, const std::string& at,
+                   const BehaviorCheck behaviorCheck = BehaviorCheck::Full) {
     const auto* element = std::get_if<SurfaceElement>(&object);
     ASSERT_NE(element, nullptr) << at << " is not a surface element";
     expectTransform(element->globalTransform, expected.globalTransform, at + ".globalTransform");
@@ -291,9 +292,7 @@ glm::dmat4 rayUiFrame(const glm::dvec3 position, const glm::dvec3 x, const glm::
 }
 
 /// Ray-UI's world* frame of an image plane, slit or foil, turned to rayx's: columns (X, -Z, Y)
-glm::dmat4 beamFrame(const glm::dvec3 position, const glm::dvec3 x, const glm::dvec3 y, const glm::dvec3 z) {
-    return rayUiFrame(position, x, -z, y);
-}
+glm::dmat4 beamFrame(const glm::dvec3 position, const glm::dvec3 x, const glm::dvec3 y, const glm::dvec3 z) { return rayUiFrame(position, x, -z, y); }
 
 SurfaceElement element(const glm::dmat4& transform, Area area, Curvature curvature, Behavior behavior) {
     return surface(transform, std::move(behavior), std::move(curvature), std::move(area));
@@ -342,9 +341,7 @@ LoggedImport importText(const std::string& text, const std::string& name) {
     LoggedImport result;
     try {
         result.beamline = importRml(path);
-    } catch (const std::exception& e) {
-        ADD_FAILURE() << "importRml(" << name << ") threw: " << e.what();
-    }
+    } catch (const std::exception& e) { ADD_FAILURE() << "importRml(" << name << ") threw: " << e.what(); }
     setLogVerboseEnabled(verbose);
     setLogStream(&std::cout);
     result.log = log.str();
@@ -370,10 +367,10 @@ const std::string CONE_LAYERS = R"(      <layer material="Au" thickness="10" rou
 /// two Au layers told apart by their thickness, with the given roughness attributes
 std::string distinctLayers(const std::string& roughness0, const std::string& roughness1) {
     return R"(      <layer material="Au" thickness="11" roughness=")" + roughness0 + R"(">layer0</layer>
-      <layer material="Au" thickness="12" roughness=")" + roughness1 + R"(">layer1</layer>
+      <layer material="Au" thickness="12" roughness=")" +
+           roughness1 + R"(">layer1</layer>
 )";
 }
-
 
 /**
  *  s in rayx's grating equation, in the grating's frame: out_z - in_z = s m N lambda. Read off one ray on a flat
@@ -390,7 +387,6 @@ int rayxOrderSign() {
 
 /// rayx's order for Ray-UI's order m: Ray-UI's order +1 lowers z by N lambda (file comment), so -m s
 int rayxOrder(const int rayUiOrder) { return -rayUiOrder * rayxOrderSign(); }
-
 
 /// a coating parameter as RAY-UI writes it
 std::string coatingParam(const std::string& id, const std::string& value) {
@@ -426,7 +422,9 @@ const Material NI = {"Ni", 8.9};
 
 /// a single coating (surfaceCoating 1) of 7 nm Au, its parameters under `suffix`, with the given roughness
 std::string singleCoating(const std::string& suffix, const std::string& roughness) {
-    return R"(    <param id="surfaceCoating" comment="One Coating" enabled="T">1</param>)" "\n" + layerParams(suffix, "Au", "19.3", "7", roughness);
+    return R"(    <param id="surfaceCoating" comment="One Coating" enabled="T">1</param>)"
+           "\n" +
+           layerParams(suffix, "Au", "19.3", "7", roughness);
 }
 
 /**
@@ -434,8 +432,9 @@ std::string singleCoating(const std::string& suffix, const std::string& roughnes
  *  under a top layer of Au 5 nm if `top`, else under an empty one; the roughnesses as given
  */
 std::string multipleCoatings(const bool top, const std::string& rTop, const std::string& r1, const std::string& r2) {
-    return R"(    <param id="surfaceCoating" comment="Multilayer Coating" enabled="T">2</param>)" "\n" + coatingParam("numberLayer", "3") +
-           layerParams("Coating1", "Au", "19.3", "6", r1) + layerParams("Coating2", "Ni", "8.9", "7", r2) +
+    return R"(    <param id="surfaceCoating" comment="Multilayer Coating" enabled="T">2</param>)"
+           "\n" +
+           coatingParam("numberLayer", "3") + layerParams("Coating1", "Au", "19.3", "6", r1) + layerParams("Coating2", "Ni", "8.9", "7", r2) +
            layerParams("TopLayer", top ? "Au" : "", top ? "19.3" : "0", top ? "5" : "0", rTop);
 }
 
@@ -466,9 +465,7 @@ std::string withoutRoughnessSkips(const std::string& log) {
     Beamline var;                                                                                    \
     try {                                                                                            \
         var = importRml(input(file));                                                                \
-    } catch (const std::exception& e) {                                                              \
-        FAIL() << "importRml(" << file << ") threw: " << e.what();                                   \
-    }                                                                                                \
+    } catch (const std::exception& e) { FAIL() << "importRml(" << file << ") threw: " << e.what(); } \
     ASSERT_EQ(var.objects.size(), static_cast<size_t>(objectCount)) << file << ": every object is supported";
 
 /// a 40 degree plane mirror 10 m behind a matrix source, rectangle 50 x 200 mm, 100% reflectivity
@@ -493,21 +490,23 @@ TEST(Reference_RmlImport, AzimuthalAngle) {
     expectElement(beamline.objects[2], imagePlane(translate(position) * deflected * rotX(-PI / 2)), "image plane");
 
     // the same from the world* values Ray-UI wrote into the file
-    expectTransform(std::get<SurfaceElement>(beamline.objects[2]).globalTransform,
-                    beamFrame({-44.642586970855817, 339.09411358656831, 10939.692620785909}, {0.99897253794230401, 0.0078043491504134225, 0.044642586970855817},
-                              {0.0078043491504134225, 0.94072008284360431, -0.33909411358656832},
-                              {-0.044642586970855817, 0.33909411358656832, 0.93969262078590832}),
-                    "image plane from the file's world*");
+    expectTransform(
+        std::get<SurfaceElement>(beamline.objects[2]).globalTransform,
+        beamFrame({-44.642586970855817, 339.09411358656831, 10939.692620785909}, {0.99897253794230401, 0.0078043491504134225, 0.044642586970855817},
+                  {0.0078043491504134225, 0.94072008284360431, -0.33909411358656832},
+                  {-0.044642586970855817, 0.33909411358656832, 0.93969262078590832}),
+        "image plane from the file's world*");
 }
 
 /// misalignment is part of Ray-UI's world* frame of the misaligned element; the next element does not move
 TEST(Reference_RmlImport, Misalignment) {
     IMPORT_OR_RETURN(beamline, "PlaneMirrorMis.rml", 3);
-    expectTransform(std::get<SurfaceElement>(beamline.objects[1]).globalTransform,
-                    rayUiFrame({1.0000064779767543, 2.4905666298342277, 10002.607118122825}, {0.99999350001304166, 0.0026071167947650411, -0.0024905569026448617},
-                               {-0.0029979940106710521, 0.98497648268928562, -0.17266250484964957},
-                               {0.0020029886616849358, 0.17266884922029721, 0.98497789647552969}),
-                    "misaligned mirror");
+    expectTransform(
+        std::get<SurfaceElement>(beamline.objects[1]).globalTransform,
+        rayUiFrame({1.0000064779767543, 2.4905666298342277, 10002.607118122825}, {0.99999350001304166, 0.0026071167947650411, -0.0024905569026448617},
+                   {-0.0029979940106710521, 0.98497648268928562, -0.17266250484964957},
+                   {0.0020029886616849358, 0.17266884922029721, 0.98497789647552969}),
+        "misaligned mirror");
     expectElement(beamline.objects[2], imagePlane(screenAt({0, 1000 * std::sin(20 * DEG), 10000 + 1000 * std::cos(20 * DEG)}, 20 * DEG)),
                   "image plane");
 }
@@ -541,8 +540,8 @@ TEST(Reference_RmlImport, MirrorCurvatures) {
         // no toroid type in the file; Ray-UI's toroid focusses, so concave
         IMPORT_OR_RETURN(beamline, "toroid.rml", 3);
         expectElement(beamline.objects[1],
-                      element(mirrorAt({0, 0, 10000}, 10 * DEG), RectArea{50, 200}, ToroidCurvature{10470.4917875, 315.723959394, ToroidType::Concave},
-                              anyMirror()),
+                      element(mirrorAt({0, 0, 10000}, 10 * DEG), RectArea{50, 200},
+                              ToroidCurvature{10470.4917875, 315.723959394, ToroidType::Concave}, anyMirror()),
                       "toroid", BehaviorCheck::KindOnly);
     }
     {
@@ -583,8 +582,8 @@ TEST(Reference_RmlImport, MultilayerCoating) {
         .substrate = AU,
         .coating   = {CoatingLayer{AU, 10}, CoatingLayer{AU, 10}},
     };
-    expectElement(beamline.objects[1], element(mirrorAt({0, 0, 10000}, 10 * DEG), RectArea{50, 200}, ConeCurvature{10 * DEG, 10000, 1000, 200}, behavior),
-                  "cone");
+    expectElement(beamline.objects[1],
+                  element(mirrorAt({0, 0, 10000}, 10 * DEG), RectArea{50, 200}, ConeCurvature{10 * DEG, 10000, 1000, 200}, behavior), "cone");
 }
 
 /// a spherical grating in constant deviation mount: grazing 90 - alpha, the beam deflected back by 170 degrees
@@ -613,27 +612,29 @@ TEST(Reference_RmlImport, ToroidalGrating) {
 /// a misaligned plane grating with azimuth and line spacing variation: VLS parameters as written, frames from world*
 TEST(Reference_RmlImport, VlsGrating) {
     IMPORT_OR_RETURN(beamline, "PlaneGratingDevAzMisVLS.rml", 3);
-    expectElement(beamline.objects[1],
-                  element(rayUiFrame({0.5772134967352602, 3.2769754135006730, 9998.2887850168663135}, {0.9916617741925442, 0.1288287774507256, -0.0031735950980916},
-                                     {-0.0152872870418442, 0.0931499491750595, -0.9955347235649715},
-                                     {-0.1279579011245318, 0.9872822458999427, 0.0943426863650240}),
-                          RectArea{50, 200}, FlatCurvature{},
-                          GratingBehavior{.orderOfDiffraction = rayxOrder(1), .lineDensity = 1000, .vls = {0.45, 0.3, 0.5, 0.2, 0.4, 0.35}}),
-                  "grating");
-    expectElement(beamline.objects[2],
-                  imagePlane(beamFrame({-22.6656354168154408, 172.1625934348047053, 9015.1922469877918047}, {0.9661846579205290, 0.2568530236733497, 0.0226656354168154},
-                                       {0.2568530236733498, -0.9509924109327369, -0.1721625934348047},
-                                       {-0.0226656354168154, 0.1721625934348047, -0.9848077530122080})),
-                  "image plane");
+    expectElement(
+        beamline.objects[1],
+        element(
+            rayUiFrame({0.5772134967352602, 3.2769754135006730, 9998.2887850168663135}, {0.9916617741925442, 0.1288287774507256, -0.0031735950980916},
+                       {-0.0152872870418442, 0.0931499491750595, -0.9955347235649715}, {-0.1279579011245318, 0.9872822458999427, 0.0943426863650240}),
+            RectArea{50, 200}, FlatCurvature{},
+            GratingBehavior{.orderOfDiffraction = rayxOrder(1), .lineDensity = 1000, .vls = {0.45, 0.3, 0.5, 0.2, 0.4, 0.35}}),
+        "grating");
+    expectElement(
+        beamline.objects[2],
+        imagePlane(beamFrame(
+            {-22.6656354168154408, 172.1625934348047053, 9015.1922469877918047}, {0.9661846579205290, 0.2568530236733497, 0.0226656354168154},
+            {0.2568530236733498, -0.9509924109327369, -0.1721625934348047}, {-0.0226656354168154, 0.1721625934348047, -0.9848077530122080})),
+        "image plane");
 }
 
 /// a 50 nm Au foil at normal incidence, 40 x 60 mm
 TEST(Reference_RmlImport, Foil) {
     IMPORT_OR_RETURN(beamline, "Foil.rml", 2);
-    expectElement(beamline.objects[1],
-                  element(screenAt({0, 0, 10000}), RectArea{40, 60}, FlatCurvature{},
-                          FoilBehavior{.substrate = AU, .substrateThickness = 50, .coating = {}}),
-                  "foil");
+    expectElement(
+        beamline.objects[1],
+        element(screenAt({0, 0, 10000}), RectArea{40, 60}, FlatCurvature{}, FoilBehavior{.substrate = AU, .substrateThickness = 50, .coating = {}}),
+        "foil");
 }
 
 /**
@@ -710,7 +711,7 @@ TEST(Reference_RmlImport, RayUiMultipleCoatings) {
  *  a skipped roughness (0 there, absent here).
  */
 TEST(Reference_RmlImport, CoatingLayerListOrder) {
-    const auto text = readInput("MultilayerCone.rml");
+    const auto text                    = readInput("MultilayerCone.rml");
     const std::string withoutRoughness = R"(      <layer material="Au" thickness="11">layer0</layer>
       <layer material="Au" thickness="12">layer1</layer>
 )";
@@ -722,7 +723,8 @@ TEST(Reference_RmlImport, CoatingLayerListOrder) {
         };
         Coating want = {CoatingLayer{AU, 11}, CoatingLayer{AU, 12}};
         if (count == 3) want.push_back(CoatingLayer{AU, 11});
-        for (const auto& [form, layers] : {std::pair{"roughness 0", distinctLayers("0", "0")}, std::pair{"no roughness attribute", withoutRoughness}}) {
+        for (const auto& [form, layers] :
+             {std::pair{"roughness 0", distinctLayers("0", "0")}, std::pair{"no roughness attribute", withoutRoughness}}) {
             SCOPED_TRACE(form);
             const auto import = importText(withLayers(layers), "rayx-reference-order.rml");
             const auto cone   = behaviorAt<MirrorBehavior>(import.beamline, 1);
@@ -752,20 +754,32 @@ TEST(Reference_RmlImport, NonzeroRoughnessIsSkipped) {
         size_t object;
         std::vector<std::string> named;  ///< one skip line expected per entry, naming it
     };
-    const auto ellipsoid  = readInput("Ellipsoid.rml");
-    const auto foil       = readInput("Foil.rml");
-    const auto cone       = readInput("MultilayerCone.rml");
-    const auto substrate  = std::string(R"(<param id="roughnessSubstrate" enabled="T">)");
+    const auto ellipsoid          = readInput("Ellipsoid.rml");
+    const auto foil               = readInput("Foil.rml");
+    const auto cone               = readInput("MultilayerCone.rml");
+    const auto substrate          = std::string(R"(<param id="roughnessSubstrate" enabled="T">)");
     const std::vector<Case> cases = {
         {"mirror substrate", ellipsoid, replaceOnce(ellipsoid, substrate + "0<", substrate + "0.7<"), 1, {"roughnessSubstrate"}},
         {"foil substrate", foil, replaceOnce(foil, substrate + "0<", substrate + "0.6<"), 1, {"roughnessSubstrate"}},
-        {"single coating", ellipsoidWithCoating(singleCoating("Coating1", "0")), ellipsoidWithCoating(singleCoating("Coating1", "0.3")), 1,
+        {"single coating",
+         ellipsoidWithCoating(singleCoating("Coating1", "0")),
+         ellipsoidWithCoating(singleCoating("Coating1", "0.3")),
+         1,
          {"roughnessCoating1"}},
-        {"single coating, hand-written", ellipsoidWithCoating(singleCoating("Coating", "0")), ellipsoidWithCoating(singleCoating("Coating", "0.3")), 1,
+        {"single coating, hand-written",
+         ellipsoidWithCoating(singleCoating("Coating", "0")),
+         ellipsoidWithCoating(singleCoating("Coating", "0.3")),
+         1,
          {"roughnessCoating"}},
-        {"multiple coatings", ellipsoidWithCoating(multipleCoatings(true, "0", "0", "0")), ellipsoidWithCoating(multipleCoatings(true, "0.2", "0.3", "0.4")),
-         1, {"roughnessTopLayer", "roughnessCoating1", "roughnessCoating2"}},
-        {"<layer> list", replaceOnce(cone, CONE_LAYERS, distinctLayers("0", "0")), replaceOnce(cone, CONE_LAYERS, distinctLayers("0.3", "0.4")), 1,
+        {"multiple coatings",
+         ellipsoidWithCoating(multipleCoatings(true, "0", "0", "0")),
+         ellipsoidWithCoating(multipleCoatings(true, "0.2", "0.3", "0.4")),
+         1,
+         {"roughnessTopLayer", "roughnessCoating1", "roughnessCoating2"}},
+        {"<layer> list",
+         replaceOnce(cone, CONE_LAYERS, distinctLayers("0", "0")),
+         replaceOnce(cone, CONE_LAYERS, distinctLayers("0.3", "0.4")),
+         1,
          {"<layer>", "<layer>"}},
     };
     for (const auto& c : cases) {
@@ -796,8 +810,8 @@ TEST(Reference_RmlImport, NonzeroRoughnessIsSkipped) {
 
         ASSERT_EQ(rough.beamline.objects.size(), plain.beamline.objects.size());
         ASSERT_TRUE(isSurfaceElement(rough.beamline.objects[c.object]) && isSurfaceElement(plain.beamline.objects[c.object]));
-        expectSame(std::get<SurfaceElement>(rough.beamline.objects[c.object]).behavior, std::get<SurfaceElement>(plain.beamline.objects[c.object]).behavior,
-                   "behavior: a skipped roughness does not reach the model");
+        expectSame(std::get<SurfaceElement>(rough.beamline.objects[c.object]).behavior,
+                   std::get<SurfaceElement>(plain.beamline.objects[c.object]).behavior, "behavior: a skipped roughness does not reach the model");
     }
 }
 
@@ -807,9 +821,10 @@ TEST(Reference_RmlImport, Slit) {
     const auto objects = rmlObjects(input("slit1_seeded.rml"));
     const int slit     = importedIndex(objects, "Slit");
     ASSERT_GE(slit, 0);
-    expectElement(beamline.objects[slit],
-                  element(screenAt({0, 0, 10000}), RectArea{8, 8}, FlatCurvature{}, SlitBehavior{.slitArea = RectArea{3, 3}, .beamstopArea = std::nullopt}),
-                  "slit");
+    expectElement(
+        beamline.objects[slit],
+        element(screenAt({0, 0, 10000}), RectArea{8, 8}, FlatCurvature{}, SlitBehavior{.slitArea = RectArea{3, 3}, .beamstopArea = std::nullopt}),
+        "slit");
 }
 
 /// an image plane in a group: group frame times the object's own frame
@@ -866,9 +881,7 @@ TEST(Reference_RmlImport, SourcesComeFirst) {
     Beamline beamline;
     try {
         beamline = importRml(path);
-    } catch (const std::exception& e) {
-        FAIL() << "importRml threw: " << e.what();
-    }
+    } catch (const std::exception& e) { FAIL() << "importRml threw: " << e.what(); }
     ASSERT_EQ(beamline.objects.size(), 3u);
     EXPECT_TRUE(std::holds_alternative<PointSource>(beamline.objects[0]) || std::holds_alternative<ProductSource>(beamline.objects[0]));
     ASSERT_TRUE(isSurfaceElement(beamline.objects[1]));
@@ -938,7 +951,7 @@ TEST(Reference_RmlImport, MatrixSourceEmits) {
         }
         ASSERT_FALSE(beamline.objects.empty());
         const auto rays = trace(Beamline{{beamline.objects[0]}}, backends().front());
-        const int n = static_cast<int>(std::floor(std::sqrt(static_cast<double>(params.numberRays)) + 1e-9));
+        const int n     = static_cast<int>(std::floor(std::sqrt(static_cast<double>(params.numberRays)) + 1e-9));
         EXPECT_EQ(rays.size(), n * n) << "one emission event per ray";
 
         std::vector<bool> used(rays.size(), false);
@@ -948,8 +961,8 @@ TEST(Reference_RmlImport, MatrixSourceEmits) {
             for (int i = 0; i < rays.size() && found < 0; ++i)
                 if (!used[i] && maxAbsDiff(position(rays, i), e.origin) <= 1e-12 && maxAbsDiff(direction(rays, i), e.direction) <= 1e-12) found = i;
             if (found < 0) {
-                ADD_FAILURE() << "no emitted ray like Ray-UI's ray " << rn << ": origin " << e.origin.x << ", " << e.origin.y << ", direction " << e.direction.x
-                              << ", " << e.direction.y << ", " << e.direction.z;
+                ADD_FAILURE() << "no emitted ray like Ray-UI's ray " << rn << ": origin " << e.origin.x << ", " << e.origin.y << ", direction "
+                              << e.direction.x << ", " << e.direction.y << ", " << e.direction.z;
                 continue;
             }
             used[found] = true;

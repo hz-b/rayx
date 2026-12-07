@@ -167,8 +167,8 @@ struct CellLocation {
 };
 
 [[noreturn]] void throwBadCell(const CellLocation& at, const std::string& cell, const std::string_view expected) {
-    throw InvalidInputError() << "csv " << at.filepath << ", line " << at.line << ", column '" << at.column << "': expected " << expected
-                              << ", got '" << cell << "'";
+    throw InvalidInputError() << "csv " << at.filepath << ", line " << at.line << ", column '" << at.column << "': expected " << expected << ", got '"
+                              << cell << "'";
 }
 
 /// parses the whole of `cell` (surrounding whitespace aside) with std::from_chars, which ignores the locale
@@ -252,14 +252,14 @@ std::vector<RayAttrMask> readCsvHeader(const std::string& line) {
 std::vector<std::string> cellNames(const std::vector<RayAttrMask>& attrs) {
     auto names = std::vector<std::string>();
     for (const auto attr : attrs) {
-#define X(snake, upper_snake, camel, pascal, type)                \
-    if (attr == RayAttrMask::pascal) {                            \
+#define X(snake, upper_snake, camel, pascal, type)                  \
+    if (attr == RayAttrMask::pascal) {                              \
         if constexpr (std::is_same_v<type, std::complex<double>>) { \
-            names.push_back(#snake " (real)");                    \
-            names.push_back(#snake " (imag)");                    \
-        } else {                                                  \
-            names.push_back(#snake);                              \
-        }                                                         \
+            names.push_back(#snake " (real)");                      \
+            names.push_back(#snake " (imag)");                      \
+        } else {                                                    \
+            names.push_back(#snake);                                \
+        }                                                           \
     }
         RAYX_RAY_ATTRS(X)
 #undef X
@@ -279,7 +279,7 @@ void readCsvBodyLine(Rays& rays, const std::vector<RayAttrMask>& attrs, const st
         throw InvalidInputError() << "csv " << filepath << ", line " << lineNumber << ": expected " << names.size() << " cells as in the header, got "
                                   << cells.size();
 
-    size_t i = 0;
+    size_t i  = 0;
     auto next = [&]<typename T>() {
         const auto& cell = cells[i];
         const auto at    = CellLocation{filepath, lineNumber, names[i]};

@@ -2,8 +2,8 @@
 
 #include <glm.hpp>
 
-#include "rayx/Tracer/Kernel/Elements/Approx.h"
 #include "rayx/Tracer/Kernel/Constants.h"
+#include "rayx/Tracer/Kernel/Elements/Approx.h"
 #include "rayx/Tracer/Kernel/Rng.h"
 
 namespace rayx::detail::kernel {

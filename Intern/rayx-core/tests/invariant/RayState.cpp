@@ -27,7 +27,7 @@ Beamline mixedBeamline(const int numRays) {
     const glm::dvec3 p2 = p1 + 500.0 * beamDirection(e1);
     const glm::dvec3 p3 = p2 + 500.0 * beamDirection(e1);
     const glm::dvec3 p4 = p3 + 500.0 * beamDirection(e1);
-    const double g4 = 0.3;
+    const double g4     = 0.3;
     const glm::dvec3 p5 = p4 + 1000.0 * beamDirection(e1 + 2 * g4);
 
     Beamline b;
@@ -173,13 +173,13 @@ TEST_P(Invariant_PassiveElements, PhotonEnergyIsConserved) {
  *  by rotations). Tolerance 1e-12 relative: round-off.
  */
 TEST_P(Invariant_PassiveElements, IntensityNeverIncreases) {
-    const auto rays = trace(mixedBeamline(NUM_RAYS), GetParam());
+    const auto rays  = trace(mixedBeamline(NUM_RAYS), GetParam());
     int strictlyLess = 0;
     for (const auto& [id, events] : groupPaths(rays))
         for (size_t k = 1; k < events.size(); ++k) {
             const double before = intensity(field(rays, events[k - 1])), after = intensity(field(rays, events[k]));
-            ASSERT_LE(after, before * (1 + 1e-12)) << "path " << id << " at object " << rays.objectId[events[k]] << " ("
-                                                    << rays.eventType[events[k]] << ")";
+            ASSERT_LE(after, before * (1 + 1e-12)) << "path " << id << " at object " << rays.objectId[events[k]] << " (" << rays.eventType[events[k]]
+                                                   << ")";
             if (rays.objectId[events[k]] == 1 && (after < before || rays.eventType[events[k]] == EventType::Absorbed)) ++strictlyLess;
         }
     // either as an attenuated field or as rays absorbed with probability 1 - R

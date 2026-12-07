@@ -43,7 +43,7 @@ struct RotateAt {
         const auto unchanged = kernel::rotateFieldWithDirection(field, from, from);
         const auto opposite  = kernel::rotateFieldWithDirection(field, from, -from);
 
-        const auto dot = [](const kernel::ElectricField e, const glm::dvec3 d) { return e.x * d.x + e.y * d.y + e.z * d.z; };
+        const auto dot  = [](const kernel::ElectricField e, const glm::dvec3 d) { return e.x * d.x + e.y * d.y + e.z * d.z; };
         const auto diff = unchanged - field;
 
         RotationResult r;
@@ -66,8 +66,8 @@ class Component_FieldRotation : public testing::TestWithParam<rayx::DeviceType> 
  *  Tolerances: a few ulp of unit quantities.
  */
 TEST_P(Component_FieldRotation, IsARotationOntoTheNewDirection) {
-    const int n      = 200;
-    const auto res   = runOnDevice<RotationResult>(GetParam(), RotateAt{}, n);
+    const int n    = 200;
+    const auto res = runOnDevice<RotationResult>(GetParam(), RotateAt{}, n);
     for (int i = 0; i < n; ++i) {
         EXPECT_NEAR(res[i].intensityAfter, res[i].intensityBefore, 1e-14) << "at " << i;
         EXPECT_LT(res[i].alongTo, 1e-14) << "at " << i;

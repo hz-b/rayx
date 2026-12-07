@@ -12,8 +12,8 @@
 #include <string_view>
 #include <vector>
 
-#include "rayx/Io/Locate.h"
 #include "rayx/Io/Error.h"
+#include "rayx/Io/Locate.h"
 #include "rayx/Io/Logging.h"
 #include "rayx/Material/ScatteringFactorDatabase.h"
 

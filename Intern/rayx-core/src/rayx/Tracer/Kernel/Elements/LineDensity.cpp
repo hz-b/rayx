@@ -44,7 +44,7 @@ given direction on the grating
 */
 ALPAKA_FN_ACC
 void RZPLineDensity(const glm::dvec3& __restrict position, const glm::dvec3& __restrict normal, const model_core::RzpBehavior& __restrict b,
-                             double& __restrict DX, double& __restrict DZ) {
+                    double& __restrict DX, double& __restrict DZ) {
     int IMAGE_TYPE = b.imageType;
     int RZP_TYPE   = b.rzpType;
     double risag   = b.designSagittalEntranceArmLength;

@@ -1,3 +1,5 @@
+#include "rayx/Tracer/Kernel/ElectricField.h"
+
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -6,7 +8,6 @@
 #include <complex>
 #include <vector>
 
-#include "rayx/Tracer/Kernel/ElectricField.h"
 #include "support/Backends.h"
 #include "support/DeviceRun.h"
 
@@ -26,14 +27,14 @@ struct FrameCase {
     double theta, phi, roll;  ///< forward = spherical(theta, phi); up rotated about forward by roll
 };
 
-constexpr int N_FRAMES                 = 6;
+constexpr int N_FRAMES               = 6;
 constexpr FrameCase FRAMES[N_FRAMES] = {
     // along +z with up = +y (at theta = 0 the unrolled up is -x, d/dphi is +y, so a roll of pi/2 gives +y)
     {{1, 0}, {0, 0}, 0, 0, 1.5707963267948966},  // horizontal
     {{0, 0}, {1, 0}, 0, 0, 1.5707963267948966},  // vertical
-    {{0.6, 0.2}, {-0.3, 0.7}, 0.4, 1.1, 0.3}, // elliptical, oblique
+    {{0.6, 0.2}, {-0.3, 0.7}, 0.4, 1.1, 0.3},    // elliptical, oblique
     {{0.0, 1.0}, {1.0, 0.0}, 1.2, -2.0, -1.0},
-    {{2.5, -1.0}, {0.1, 0.4}, 2.9, 0.5, 2.0}, // nearly backwards
+    {{2.5, -1.0}, {0.1, 0.4}, 2.9, 0.5, 2.0},  // nearly backwards
     {{1e-3, 0}, {0, 3e-3}, 1.5707963267948966, 0.0, 0.0},
 };
 
@@ -44,7 +45,7 @@ struct Frame {
 /** forward = (sin t cos p, sin t sin p, cos t); up = the unit tangent along -theta, then rolled about forward */
 Frame makeFrame(const FrameCase& c) {
     const double st = std::sin(c.theta), ct = std::cos(c.theta), sp = std::sin(c.phi), cp = std::cos(c.phi);
-    const double f[3] = {st * cp, st * sp, ct};
+    const double f[3]  = {st * cp, st * sp, ct};
     const double u0[3] = {-ct * cp, -ct * sp, st};  // d/dtheta, negated: points "up" for theta < pi/2
     const double r0[3] = {-sp, cp, 0};              // d/dphi, unit, perpendicular to both
     Frame fr;
@@ -102,16 +103,16 @@ double norm2(const C a, const C b) { return std::norm(a) + std::norm(b); }
 
 // ---- stokes ----
 
-constexpr int N_STOKES                    = 9;
+constexpr int N_STOKES               = 9;
 constexpr double STOKES[N_STOKES][4] = {
-    {1, 1, 0, 0},     // horizontal
-    {1, -1, 0, 0},    // vertical
-    {2, 0, 2, 0},     // +45 deg
-    {2, 0, -2, 0},    // -45 deg
-    {1, 0, 0, 1},     // circular
-    {1, 0, 0, -1},    // circular, other hand
-    {3, 1, 2, 2},     // elliptical, fully polarized: 1 + 4 + 4 = 9
-    {5, -3, 0, 4},    // elliptical, fully polarized: 9 + 16 = 25
+    {1, 1, 0, 0},   // horizontal
+    {1, -1, 0, 0},  // vertical
+    {2, 0, 2, 0},   // +45 deg
+    {2, 0, -2, 0},  // -45 deg
+    {1, 0, 0, 1},   // circular
+    {1, 0, 0, -1},  // circular, other hand
+    {3, 1, 2, 2},   // elliptical, fully polarized: 1 + 4 + 4 = 9
+    {5, -3, 0, 4},  // elliptical, fully polarized: 9 + 16 = 25
     {0.5, 0.3, 0, 0.4},
 };
 
@@ -165,10 +166,10 @@ class Component_ElectricFieldOnDevice : public testing::TestWithParam<rayx::Devi
 TEST_P(Component_ElectricFieldOnDevice, LocalToGlobalIsARotationIntoTheTransversePlane) {
     const auto res = runOnDevice<GlobalResult>(GetParam(), makeToGlobal(), N_FRAMES);
     for (int i = 0; i < N_FRAMES; ++i) {
-        const auto& c  = FRAMES[i];
-        const auto fr  = makeFrame(c);
-        const auto& r  = res[i];
-        const double I = norm2(C{c.ex[0], c.ex[1]}, C{c.ey[0], c.ey[1]});
+        const auto& c    = FRAMES[i];
+        const auto fr    = makeFrame(c);
+        const auto& r    = res[i];
+        const double I   = norm2(C{c.ex[0], c.ex[1]}, C{c.ey[0], c.ey[1]});
         const double tol = 1e-14 * std::max(1.0, I);
 
         EXPECT_NEAR(r.localIntensity, I, tol) << "case " << i;

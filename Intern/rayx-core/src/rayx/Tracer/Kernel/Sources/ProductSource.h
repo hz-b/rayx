@@ -18,7 +18,6 @@ namespace rayx::detail::kernel {
  *  emitted by the object `objectId`. `sourceRayIndex` picks the combination of values, see
  *  model_ir::ProductSource for the dimensions and the order of the rays.
  */
-ALPAKA_FN_ACC Ray genRay(int rayPathIndex, int sourceRayIndex, int objectId, const model_core::ProductSource& __restrict source,
-                         Rng& __restrict rng);
+ALPAKA_FN_ACC Ray genRay(int rayPathIndex, int sourceRayIndex, int objectId, const model_core::ProductSource& __restrict source, Rng& __restrict rng);
 
 }  // namespace rayx::detail::kernel

@@ -2,11 +2,11 @@
 
 #include <memory>
 
-#include "rayx/Tracer/Backends.h"
 #include "rayx/Io/Error.h"
 #include "rayx/Io/Logging.h"
-#include "rayx/Tracer/TracerImpl.h"
 #include "rayx/Model/model_api_to_ir.h"
+#include "rayx/Tracer/Backends.h"
+#include "rayx/Tracer/TracerImpl.h"
 
 namespace {
 

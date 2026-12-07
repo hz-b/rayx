@@ -14,8 +14,8 @@
 #include <utility>
 
 #include "rayx/Io/Error.h"
-#include "rayx/Tracer/Kernel/Rng.h"
 #include "rayx/Tracer/Kernel/RecordEvent.h"
+#include "rayx/Tracer/Kernel/Rng.h"
 #include "rayx/Tracer/Kernel/Sources/Source.h"
 #include "rayx/Tracer/Pipeline/Batch.h"
 #include "rayx/Tracer/Pipeline/Device.h"

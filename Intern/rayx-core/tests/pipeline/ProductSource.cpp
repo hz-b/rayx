@@ -173,9 +173,8 @@ std::string orderMismatches(const Rays& rays, const Layout& layout) {
         if (!ok && ++mismatches <= 5) {
             os << "path_id " << p << ": expected";
             for (int k = 0; k < 6; ++k) os << " " << SLOT_NAMES[k] << " " << e.values[k];
-            os << " (direction " << expDir[0] << ", " << expDir[1] << ", " << expDir[2] << ")\n    recorded position " << pos[0] << ", "
-               << pos[1] << ", " << pos[2] << ", direction " << dir[0] << ", " << dir[1] << ", " << dir[2] << ", energy " << rays.energy[i]
-               << "\n";
+            os << " (direction " << expDir[0] << ", " << expDir[1] << ", " << expDir[2] << ")\n    recorded position " << pos[0] << ", " << pos[1]
+               << ", " << pos[2] << ", direction " << dir[0] << ", " << dir[1] << ", " << dir[2] << ", energy " << rays.energy[i] << "\n";
         }
     }
     for (int p = 0; p < n; ++p)
@@ -195,9 +194,10 @@ std::string orderMismatches(const Rays& rays, const Layout& layout) {
 std::pair<ProductSource, Layout> matrixSource(const int perCombination) {
     const std::vector<double> ys{-0.2, 0.0, 0.2}, psis{-5e-3, 0.0, 5e-3}, zs{0.0, 1.0}, energies{8000.0, 9000.0};
     auto source      = productSourceAt(perCombination);
-    source.rayOrigin = {LinSpaceDistribution{.couplingId = 5, .from = -1.0, .to = 1.0, .numSamples = 4}, ValuesDistribution{.couplingId = 2, .values = ys},
-                        ValuesDistribution{.couplingId = std::nullopt, .values = zs}};
-    source.rayAngle  = {LinSpaceDistribution{.couplingId = 5, .from = -0.01, .to = 0.01, .numSamples = 4}, ValuesDistribution{.couplingId = 2, .values = psis}};
+    source.rayOrigin = {LinSpaceDistribution{.couplingId = 5, .from = -1.0, .to = 1.0, .numSamples = 4},
+                        ValuesDistribution{.couplingId = 2, .values = ys}, ValuesDistribution{.couplingId = std::nullopt, .values = zs}};
+    source.rayAngle  = {LinSpaceDistribution{.couplingId = 5, .from = -0.01, .to = 0.01, .numSamples = 4},
+                        ValuesDistribution{.couplingId = 2, .values = psis}};
     source.rayEnergy = ValuesDistribution{.couplingId = std::nullopt, .values = energies};
 
     Layout layout;
@@ -303,9 +303,10 @@ TEST_P(Pipeline_ProductSource, RepetitionVariesSlowest) {
     }
     for (const int i : emission) ASSERT_NE(i, -1);
 
-    using Row     = std::tuple<double, double, double, double, double, double, double>;
+    using Row      = std::tuple<double, double, double, double, double, double, double>;
     const auto row = [&](const int i) {
-        return Row{rays.positionX[i], rays.positionY[i], rays.positionZ[i], rays.directionX[i], rays.directionY[i], rays.directionZ[i], rays.energy[i]};
+        return Row{rays.positionX[i],  rays.positionY[i],  rays.positionZ[i], rays.directionX[i],
+                   rays.directionY[i], rays.directionZ[i], rays.energy[i]};
     };
     std::set<Row> first;
     for (int k = 0; k < C; ++k) {

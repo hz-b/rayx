@@ -1,3 +1,5 @@
+#include "rayx/Tracer/Kernel/Complex.h"
+
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -7,7 +9,6 @@
 #include <stdexcept>
 #include <vector>
 
-#include "rayx/Tracer/Kernel/Complex.h"
 #include "support/Backends.h"
 #include "support/DeviceRun.h"
 
@@ -23,12 +24,11 @@ namespace {
  *  absorption, Snell arguments around and just above 1. No |z| near 1e150 or 1e-150 and no +-i, which Complex.h
  *  documents as out of scope.
  */
-constexpr int N_ARGS = 22;
+constexpr int N_ARGS             = 22;
 constexpr double ARGS[N_ARGS][2] = {
-    {0.5, 0.3},     {-1.2, 0.7},       {-0.3, -2.2},     {3.5, 1.0},           {10.0, -5.0},       {1e-3, 2e-3},
-    {0.0, 1.5},     {-0.7, 0.0},       {2.0, 0.0},       {2.0, -0.0},          {-4.0, 0.0},        {-4.0, -0.0},
-    {0.0, 2.0},     {-0.0, 2.0},       {0.999, 1e-7},    {1.0000001, 1e-9},    {1.02, -0.003},     {0.9999998, 2.3e-8},
-    {1.0, 0.0},     {0.0, -0.4},       {-2.5, -1e-12},   {7.0, 3.0},
+    {0.5, 0.3},     {-1.2, 0.7},         {-0.3, -2.2}, {3.5, 1.0},   {10.0, -5.0},   {1e-3, 2e-3}, {0.0, 1.5},    {-0.7, 0.0},
+    {2.0, 0.0},     {2.0, -0.0},         {-4.0, 0.0},  {-4.0, -0.0}, {0.0, 2.0},     {-0.0, 2.0},  {0.999, 1e-7}, {1.0000001, 1e-9},
+    {1.02, -0.003}, {0.9999998, 2.3e-8}, {1.0, 0.0},   {0.0, -0.4},  {-2.5, -1e-12}, {7.0, 3.0},
 };
 
 /** every function of Complex.h at one argument; plain doubles so that it copies back from any device */
@@ -115,12 +115,11 @@ TEST_P(Component_ComplexOnDevice, MatchesStdComplex) {
  *  the transmitted wave's direction of decay depends on this sign. acos, sqrt, log and atan must be consistent.
  */
 TEST_P(Component_ComplexOnDevice, BranchCutsFollowSignedZero) {
-    const auto res = runOnDevice<Results>(GetParam(), makeEvalAll(), N_ARGS);
+    const auto res   = runOnDevice<Results>(GetParam(), makeEvalAll(), N_ARGS);
     const double ach = 1.3169578969248166, pi = std::numbers::pi;
     const auto at = [&](const double re, const double im) -> const Results& {
         for (int i = 0; i < N_ARGS; ++i)
-            if (ARGS[i][0] == re && ARGS[i][1] == im && std::signbit(ARGS[i][1]) == std::signbit(im) &&
-                std::signbit(ARGS[i][0]) == std::signbit(re))
+            if (ARGS[i][0] == re && ARGS[i][1] == im && std::signbit(ARGS[i][1]) == std::signbit(im) && std::signbit(ARGS[i][0]) == std::signbit(re))
                 return res[i];
         throw std::logic_error("argument not in ARGS");
     };

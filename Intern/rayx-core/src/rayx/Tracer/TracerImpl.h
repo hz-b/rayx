@@ -89,7 +89,7 @@ class TracerImpl : public ITracerImpl {
         if (dense.numEvents == 0) return;
 
 #define X(snake, upper_snake, camel, pascal, type)                                                    \
-    if (containsAnyOf(core.attrRecordMask, RayAttrMask::pascal)) {                                              \
+    if (containsAnyOf(core.attrRecordMask, RayAttrMask::pascal)) {                                    \
         const auto offset = events.camel.size();                                                      \
         events.camel.resize(offset + dense.numEvents);                                                \
         alpaka::memcpy(q, alpaka::createView(devHost, events.camel.data() + offset, dense.numEvents), \

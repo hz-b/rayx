@@ -85,13 +85,13 @@ struct ReferenceCase {
      *  first rays of its matrix source when numberRays is not a square, and the importer emits the square only
      */
     std::function<std::optional<Emission>(int)> emission;
-    RayUiFrame frame;                       ///< the frame of the exported object
+    RayUiFrame frame;  ///< the frame of the exported object
     /**
      *  Ray-UI's crystal drops rays at random by their reflectivity (crystal.csv and crystalRayUI.csv, two exports of the
      *  same file, keep rays 3,4,5 and 3,4 of 9). rayx keeps them and lowers their intensity, so here every Ray-UI ray
      *  must be in rayx, not the other way round.
      */
-    bool rayUiDropsRays = false;
+    bool rayUiDropsRays                      = false;
     std::optional<double> intensityTolerance = std::nullopt;  ///< compare |E|^2 with S0
     /// an understood deviation from Ray-UI, see RAYUI_DEVIATIONS.md; replaces the position and direction tolerances
     std::optional<KnownDeviation> knownDeviation = std::nullopt;
@@ -224,9 +224,7 @@ TEST_P(Reference_RayUi, MatchesTheRayUiExportRayByRay) {
     Beamline beamline;
     try {
         beamline = importRml(rml);
-    } catch (const std::exception& e) {
-        FAIL() << "importRml(" << c.rml << ") threw: " << e.what();
-    }
+    } catch (const std::exception& e) { FAIL() << "importRml(" << c.rml << ") threw: " << e.what(); }
 
     const auto expected = readRayUiExport(input(c.csv));
     ASSERT_FALSE(expected.rows.empty());
@@ -240,9 +238,9 @@ TEST_P(Reference_RayUi, MatchesTheRayUiExportRayByRay) {
 
     // per ray: its emission and its event at the exported object
     struct Path {
-        int emitted = -1;
+        int emitted  = -1;
         int atExport = -1;
-        bool paired = false;
+        bool paired  = false;
     };
     std::map<int, Path> paths;
     for (int i = 0; i < rays.size(); ++i) {
@@ -264,7 +262,8 @@ TEST_P(Reference_RayUi, MatchesTheRayUiExportRayByRay) {
         for (auto& [id, path] : paths) {
             if (path.paired || path.emitted < 0) continue;
             const int i = path.emitted;
-            if (maxAbsDiff(test::position(rays, i), e.origin) <= EMISSION_MATCH && maxAbsDiff(test::direction(rays, i), e.direction) <= EMISSION_MATCH &&
+            if (maxAbsDiff(test::position(rays, i), e.origin) <= EMISSION_MATCH &&
+                maxAbsDiff(test::direction(rays, i), e.direction) <= EMISSION_MATCH &&
                 std::abs(rays.energy[i] - e.energy) <= EMISSION_MATCH * e.energy) {
                 match = &path;
                 break;
@@ -305,8 +304,8 @@ TEST_P(Reference_RayUi, MatchesTheRayUiExportRayByRay) {
 
     EXPECT_TRUE(notEmitted.empty()) << notEmitted.size() << " of " << expected.rows.size()
                                     << " Ray-UI rays have no rayx ray emitted like them, RN: " << listOf(notEmitted);
-    EXPECT_TRUE(lostInRayx.empty()) << lostInRayx.size() << " rays reach " << expected.objectName << " in Ray-UI but not in rayx, RN: "
-                                    << listOf(lostInRayx);
+    EXPECT_TRUE(lostInRayx.empty()) << lostInRayx.size() << " rays reach " << expected.objectName
+                                    << " in Ray-UI but not in rayx, RN: " << listOf(lostInRayx);
     if (!c.rayUiDropsRays) {
         EXPECT_TRUE(extraInRayx.empty()) << extraInRayx.size() << " rays reach " << expected.objectName
                                          << " in rayx but not in Ray-UI, rayx path ids: " << listOf(extraInRayx);
@@ -315,8 +314,8 @@ TEST_P(Reference_RayUi, MatchesTheRayUiExportRayByRay) {
     EXPECT_LE(position.deviation, 1.0) << "worst position, relative to its allowance, of " << compared << " rays at RN " << position.rn << ": "
                                        << position.detail;
     const double directionTolerance = c.knownDeviation ? c.knownDeviation->direction : DIRECTION_TOLERANCE;
-    EXPECT_LE(direction.deviation, directionTolerance) << "worst direction of " << compared << " rays at RN " << direction.rn << ": "
-                                                        << direction.detail;
+    EXPECT_LE(direction.deviation, directionTolerance)
+        << "worst direction of " << compared << " rays at RN " << direction.rn << ": " << direction.detail;
     EXPECT_LE(energy.deviation, ENERGY_TOLERANCE) << "worst energy at RN " << energy.rn << ": " << energy.detail;
     if (c.intensityTolerance) {
         EXPECT_LE(intensity.deviation, *c.intensityTolerance) << "worst intensity at RN " << intensity.rn << ": " << intensity.detail;

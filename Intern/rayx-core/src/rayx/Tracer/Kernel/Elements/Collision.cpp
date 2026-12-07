@@ -10,7 +10,6 @@
 #include "rayx/Tracer/Kernel/Throw.h"
 #include "rayx/Tracer/Kernel/Utils.h"
 
-
 namespace {
 constexpr double COLLISION_EPSILON = 1e-6;
 }  // unnamed namespace
@@ -193,30 +192,27 @@ OptCollisionPoint getCubicCollision(const glm::dvec3& __restrict rayPosition, co
             func = func + pow(float(((x1 - xx) * an - al * z1)), 2.0) * cu.a33;
             func = func - ((x1 - xx) * an - al * z1) * (2 * cu.a34 + cu.b13 * pow(float(xx), 2.0) * al + cu.a44 * pow(float(al), 2.0));
             func = (func -
-                    (2 * ((x1 - xx) * an - al * z1) * cu.a13 - (cu.a11 * xx + 2 * cu.a14) * al + 2 * ((x1 - xx) * am - al * y1) * cu.a12) *
-                        al * xx) *
+                    (2 * ((x1 - xx) * an - al * z1) * cu.a13 - (cu.a11 * xx + 2 * cu.a14) * al + 2 * ((x1 - xx) * am - al * y1) * cu.a12) * al * xx) *
                    al;
-            func = (func - (pow(float(((x1 - xx) * am - al * y1)), 2.0) * cu.b23 +
-                            ((x1 - xx) * am - al * y1) * ((x1 - xx) * an - al * z1) * cu.b32 - ((x1 - xx) * an - al * z1) * al * cu.b31 * xx) *
+            func = (func - (pow(float(((x1 - xx) * am - al * y1)), 2.0) * cu.b23 + ((x1 - xx) * am - al * y1) * ((x1 - xx) * an - al * z1) * cu.b32 -
+                            ((x1 - xx) * an - al * z1) * al * cu.b31 * xx) *
                                ((x1 - xx) * an - al * z1) / pow(float(al), 3));
 
             double dfunc = (2 * ((x1 - xx) * an - al * z1) * cu.a23 - (2 * cu.a24 + cu.b12 * pow(float(xx), 2)) * al +
                             ((x1 - xx) * am - al * y1) * (cu.a22 + cu.b21 * xx)) *
                            am;
             dfunc = dfunc - (2 * (cu.a12 * am + cu.a13 * an) + cu.a11 * al) * al * xx;
+            dfunc = dfunc + (2 * ((x1 - xx) * an - al * z1) * cu.a13 - (cu.a11 * xx + 2 * cu.a14) * al + 2 * ((x1 - xx) * am - al * y1) * cu.a12);
+            dfunc = dfunc * al + ((cu.a22 + cu.b21 * xx) * am + 2 * (cu.a23 * an + al * cu.b12 * xx) - ((x1 - xx) * am - al * y1) * cu.b21) *
+                                     ((x1 - xx) * am - al * y1);
             dfunc =
-                dfunc + (2 * ((x1 - xx) * an - al * z1) * cu.a13 - (cu.a11 * xx + 2 * cu.a14) * al + 2 * ((x1 - xx) * am - al * y1) * cu.a12);
-            dfunc =
-                dfunc * al + ((cu.a22 + cu.b21 * xx) * am + 2 * (cu.a23 * an + al * cu.b12 * xx) - ((x1 - xx) * am - al * y1) * cu.b21) *
-                                 ((x1 - xx) * am - al * y1);
-            dfunc = (dfunc + 2 * ((x1 - xx) * an - al * z1) * (cu.a33 * an + al * cu.b13 * xx) -
-                     (2 * cu.a34 + cu.b13 * pow(float(xx), 2)) * al * an) *
-                    al;
+                (dfunc + 2 * ((x1 - xx) * an - al * z1) * (cu.a33 * an + al * cu.b13 * xx) - (2 * cu.a34 + cu.b13 * pow(float(xx), 2)) * al * an) *
+                al;
             dfunc = (dfunc - ((((x1 - xx) * an - al * z1) * (al * cu.b31 + am * cu.b32) - al * an * cu.b31 * xx +
                                ((x1 - xx) * am - al * y1) * (2 * am * cu.b23 + an * cu.b32)) *
                                   ((x1 - xx) * an - al * z1) +
-                              (pow(float(((x1 - xx) * am - al * y1)), 2) * cu.b23 +
-                               ((x1 - xx) * am - al * y1) * ((x1 - xx) * an - al * z1) * cu.b32 - ((x1 - xx) * an - al * z1) * al * cu.b31 * xx) *
+                              (pow(float(((x1 - xx) * am - al * y1)), 2) * cu.b23 + ((x1 - xx) * am - al * y1) * ((x1 - xx) * an - al * z1) * cu.b32 -
+                               ((x1 - xx) * an - al * z1) * al * cu.b31 * xx) *
                                   an));
             dfunc = dfunc / pow(float(al), 3);
 
@@ -245,36 +241,35 @@ OptCollisionPoint getCubicCollision(const glm::dvec3& __restrict rayPosition, co
             y1 = yy;
             z1 = z - anm * (y - yy);
 
-            double func = (2 * (((y1 - yy) * an - am * z1) * cu.a13 - (cu.a12 * yy + cu.a14) * am) +
-                           ((y1 - yy) * al - am * x1) * (cu.a11 + cu.b12 * yy)) *
-                          ((y1 - yy) * al - am * x1);
+            double func =
+                (2 * (((y1 - yy) * an - am * z1) * cu.a13 - (cu.a12 * yy + cu.a14) * am) + ((y1 - yy) * al - am * x1) * (cu.a11 + cu.b12 * yy)) *
+                ((y1 - yy) * al - am * x1);
             func = func + (((y1 - yy) * an - am * z1) * cu.a33 - 2 * (cu.a23 * yy + cu.a34) * am) * ((y1 - yy) * an - am * z1) +
                    (2 * cu.a24 * yy + cu.a44 + cu.a22 * pow(float(yy), 2) * pow(float(am), 2));
-            func = func * am +
-                   ((((y1 - yy) * an - am * z1) * cu.b32 - am * cu.b23 * yy) * am * yy - pow(float((y1 - yy) * al - am * x1), 2) * cu.b13) *
-                       ((y1 - yy) * an - am * z1);
-            func = func - (pow(float(((y1 - yy) * an - am * z1)), 2) * cu.b31 + pow(float(am), 2) * cu.b21 * pow(float(yy), 2)) *
-                              ((y1 - yy) * al - am * x1);
+            func =
+                func * am + ((((y1 - yy) * an - am * z1) * cu.b32 - am * cu.b23 * yy) * am * yy - pow(float((y1 - yy) * al - am * x1), 2) * cu.b13) *
+                                ((y1 - yy) * an - am * z1);
+            func = func -
+                   (pow(float(((y1 - yy) * an - am * z1)), 2) * cu.b31 + pow(float(am), 2) * cu.b21 * pow(float(yy), 2)) * ((y1 - yy) * al - am * x1);
             func = func / pow(float(am), 3);
 
             double dfunc = (pow(float((y1 - yy) * an - am * z1), 2) * cu.b31 + pow(float(am), 2) * cu.b21 * pow(float(yy), 2) * al +
                             2 * (((y1 - yy) * an - am * z1) * an * cu.b31 - pow(float(am), 2)) * cu.b21 * yy) *
                            ((y1 - yy) * al - am * x1);
             dfunc =
-                dfunc -
-                ((((y1 - yy) * an - am * z1) * cu.b32 - am * cu.b23 * yy) * am * yy - pow(float((y1 - yy) * al - am * x1), 2) * cu.b13) * an;
+                dfunc - ((((y1 - yy) * an - am * z1) * cu.b32 - am * cu.b23 * yy) * am * yy - pow(float((y1 - yy) * al - am * x1), 2) * cu.b13) * an;
             dfunc = dfunc + (2 * ((y1 - yy) * al - am * x1) * al * cu.b13 - (am * cu.b23 + an * cu.b32) * am * yy +
                              (((y1 - yy) * an - am * z1) * cu.b32 - am * cu.b23 * yy) * am) *
                                 ((y1 - yy) * an - am * z1);
-            dfunc = dfunc - (((cu.a11 + cu.b12 * yy) * al + 2 * (cu.a12 * am + cu.a13 * an) - ((y1 - yy) * al - am * x1) * cu.b12) *
-                                 ((y1 - yy) * al - am * x1) -
-                             2 * (cu.a22 * pow(float(am), 2) * yy + cu.a23 * pow(float(am), 2) * z1 - cu.a23 * am * an * y1 +
-                                  2 * cu.a23 * am * an * yy + cu.a24 * pow(float(am), 2) + cu.a33 * am * an * z1 -
-                                  cu.a33 * pow(float(an), 2) * y1 + cu.a33 * pow(float(an), 2) * yy + cu.a34 * am * an) +
-                             (2 * (((y1 - yy) * an - am * z1) * cu.a13 - (cu.a12 * yy + cu.a14) * am) +
-                              ((y1 - yy) * al - am * x1) * (cu.a11 + cu.b12 * yy)) *
-                                 al) *
-                                am;
+            dfunc =
+                dfunc -
+                (((cu.a11 + cu.b12 * yy) * al + 2 * (cu.a12 * am + cu.a13 * an) - ((y1 - yy) * al - am * x1) * cu.b12) * ((y1 - yy) * al - am * x1) -
+                 2 * (cu.a22 * pow(float(am), 2) * yy + cu.a23 * pow(float(am), 2) * z1 - cu.a23 * am * an * y1 + 2 * cu.a23 * am * an * yy +
+                      cu.a24 * pow(float(am), 2) + cu.a33 * am * an * z1 - cu.a33 * pow(float(an), 2) * y1 + cu.a33 * pow(float(an), 2) * yy +
+                      cu.a34 * am * an) +
+                 (2 * (((y1 - yy) * an - am * z1) * cu.a13 - (cu.a12 * yy + cu.a14) * am) + ((y1 - yy) * al - am * x1) * (cu.a11 + cu.b12 * yy)) *
+                     al) *
+                    am;
             dfunc = dfunc / pow(float(am), 3);
 
             if (glm::abs(dfunc) < 0.001) { dfunc = 0.001; }
@@ -316,9 +311,8 @@ OptCollisionPoint getCubicCollision(const glm::dvec3& __restrict rayPosition, co
             double dfunc = (((z1 - zz) * am - an * y1) * cu.a22 - 2 * (cu.a23 * zz + cu.a24) * an) * am +
                            (2 * (cu.a12 * am + cu.a13 * an) + cu.a11 * al) * ((z1 - zz) * al - an * x1);
             dfunc = dfunc + ((z1 - zz) * am - an * y1) * (cu.a22 * am + 2 * cu.a23 * an) - 2 * (cu.a33 * zz + cu.a34) * pow(float(an), 2);
-            dfunc = (dfunc +
-                     (2 * (((z1 - zz) * am - an * y1) * cu.a12 - (cu.a13 * zz + cu.a14) * an) + ((z1 - zz) * al - an * x1) * cu.a11) * al) *
-                    an;
+            dfunc =
+                (dfunc + (2 * (((z1 - zz) * am - an * y1) * cu.a12 - (cu.a13 * zz + cu.a14) * an) + ((z1 - zz) * al - an * x1) * cu.a11) * al) * an;
             dfunc = dfunc - (2 *
                                  (((z1 - zz) * am - an * y1) * am * cu.b21 - pow(float(an), 2) * cu.b31 * zz +
                                   (((z1 - zz) * am - an * y1) * cu.b12 - an * cu.b13 * zz) * al) *
@@ -358,8 +352,7 @@ OptCollisionPoint getCubicCollision(const glm::dvec3& __restrict rayPosition, co
     double fz = 2 * cu.a34 + 2 * cu.a13 * x + 2 * cu.a23 * y + 2 * cu.a33 * z;
 
     const auto hitpoint = glm::dvec3(x, y * glm::cos(-cu.psi) - z * glm::sin(-cu.psi), z * glm::cos(-cu.psi) + y * glm::sin(-cu.psi));
-    const auto normal =
-        normalize(glm::dvec3(fx, fy * glm::cos(-cu.psi) - fz * glm::sin(-cu.psi), fz * glm::cos(-cu.psi) + fy * glm::sin(-cu.psi)));
+    const auto normal   = normalize(glm::dvec3(fx, fy * glm::cos(-cu.psi) - fz * glm::sin(-cu.psi), fz * glm::cos(-cu.psi) + fy * glm::sin(-cu.psi)));
 
     return CollisionPoint{
         .hitpoint = hitpoint,

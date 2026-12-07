@@ -61,8 +61,12 @@ glm::dvec3 applySlopeError(glm::dvec3 normal, const model_core::SlopeError& __re
         const double z_rad = deg2rad(random_values[1] / 3600.0);
 
         switch (orientation) {
-            case SlopeErrorOrientation::Cartesian: normal = normalCartesian(normal, x_rad, z_rad); break;
-            case SlopeErrorOrientation::Cylindrical: normal = normalCylindrical(normal, x_rad, z_rad); break;
+            case SlopeErrorOrientation::Cartesian:
+                normal = normalCartesian(normal, x_rad, z_rad);
+                break;
+            case SlopeErrorOrientation::Cylindrical:
+                normal = normalCylindrical(normal, x_rad, z_rad);
+                break;
         }
     }
 

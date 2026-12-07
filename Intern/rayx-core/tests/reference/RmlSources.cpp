@@ -28,8 +28,8 @@
  *    points (WeightedValuesDistribution with smooth weights, model_ir.h), not a histogram of bins [E, E+1).
  *  - Dipole: sourceWidth and sourceHeight [mm] are the standard deviations of the electron beam's gaussian profile
  *    (an electron beam is gaussian). horDiv [mrad] is the full horizontal fan, emitted from the arc of radius
- *    bendingRadius [m]: a photon at horizontal angle phi starts at z = R sin(phi), within +-4350 mm * 0.5 mrad = 2.2 mm. The photon energy is photonEnergy with the white band as for
- *    point sources, the dipole's own spectrum within it.
+ *    bendingRadius [m]: a photon at horizontal angle phi starts at z = R sin(phi), within +-4350 mm * 0.5 mrad = 2.2 mm. The photon energy is
+ * photonEnergy with the white band as for point sources, the dipole's own spectrum within it.
  *
  *  Statistical checks draw 20000 rays with a fixed seed (the files ask for 200; numRays is raised on the imported source,
  *  which does not change its distributions) and allow K_SIGMA standard errors (support/Statistics.h).
@@ -155,15 +155,16 @@ TEST(Reference_RmlSources, MovedSourceEmitsInItsOwnFrame) {
     for (const auto& row : csv.rows) {
         int found = -1;
         for (size_t k = 0; k < emitted.size() && found < 0; ++k)
-            if (!used[k] && maxAbsDiff(position(rays, emitted[k]), row.position) <= 1e-9 && maxAbsDiff(direction(rays, emitted[k]), row.direction) <= 1e-9)
+            if (!used[k] && maxAbsDiff(position(rays, emitted[k]), row.position) <= 1e-9 &&
+                maxAbsDiff(direction(rays, emitted[k]), row.direction) <= 1e-9)
                 found = static_cast<int>(k);
         if (found < 0) {
             ADD_FAILURE() << "no emission event equals Ray-UI's ray " << row.rn << " (origin " << row.position.x << ", " << row.position.y << ", "
                           << row.position.z << ") in the source's frame";
             continue;
         }
-        used[found]   = true;
-        const int i   = emitted[found];
+        used[found] = true;
+        const int i = emitted[found];
         EXPECT_LE(maxAbsDiff(position(rays, i), row.position), 1e-12) << "RN " << row.rn;
         EXPECT_LE(maxAbsDiff(direction(rays, i), row.direction), 1e-12) << "RN " << row.rn;
         EXPECT_NEAR(rays.energy[i], row.energy, 1e-9) << "RN " << row.rn;
@@ -221,11 +222,11 @@ TEST(Reference_RmlSources, WhiteBandEnergiesAreUniformOverTheFullSpread) {
 }
 
 /**
- *  PointSourceSoftEdgeEnergy: 100 eV, soft edge (type 1), spread 200 eV: a gaussian about 100 eV. Checked: the mean is 100 eV within K_SIGMA standard errors; the sample standard deviation is the
- *  spread, 200 eV (file comment), within K_SIGMA standard errors, which the FWHM reading (84.9 eV) is far outside; and
- *  the excess kurtosis is that of a gaussian, 0, within K_SIGMA times its standard error sqrt(24 / n) = 0.035, which a
- *  uniform band (-1.2) cannot meet. This puts 31 % of the energies below zero. The file asks for nothing else, so they
- *  are kept here; that a source must not emit them is a rule for the validation (other/validate_me.md).
+ *  PointSourceSoftEdgeEnergy: 100 eV, soft edge (type 1), spread 200 eV: a gaussian about 100 eV. Checked: the mean is 100 eV within K_SIGMA standard
+ * errors; the sample standard deviation is the spread, 200 eV (file comment), within K_SIGMA standard errors, which the FWHM reading (84.9 eV) is far
+ * outside; and the excess kurtosis is that of a gaussian, 0, within K_SIGMA times its standard error sqrt(24 / n) = 0.035, which a uniform band
+ * (-1.2) cannot meet. This puts 31 % of the energies below zero. The file asks for nothing else, so they are kept here; that a source must not emit
+ * them is a rule for the validation (other/validate_me.md).
  */
 TEST(Reference_RmlSources, SoftEdgeEnergiesAreGaussian) {
     const auto energies = energiesOf("PointSourceSoftEdgeEnergy.rml");
@@ -317,8 +318,9 @@ TEST(Reference_RmlSources, ContinuousEnergyTableIsLinearBetweenThePoints) {
     EXPECT_EQ(inZeroDensity, 0);
 
     for (double x = 10; x <= 20; x += 0.25) {
-        const double p        = cdf(x);
-        const double observed = std::count_if(energies.begin(), energies.end(), [x](const double e) { return e <= x; }) / static_cast<double>(SAMPLES);
+        const double p = cdf(x);
+        const double observed =
+            std::count_if(energies.begin(), energies.end(), [x](const double e) { return e <= x; }) / static_cast<double>(SAMPLES);
         // at p = 0 or 1 the standard error vanishes: allow one sample
         EXPECT_NEAR(observed, p, std::max(K_SIGMA * standardErrorOfFraction(p, SAMPLES), 1.0 / SAMPLES)) << "P(E <= " << x << " eV)";
     }

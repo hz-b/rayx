@@ -27,14 +27,13 @@ ALPAKA_FN_ACC inline double energyToWaveLength(const double x) { return INV_NM_T
  */
 ALPAKA_FN_ACC inline double waveLengthToEnergy(const double waveLength) { return INV_NM_TO_EVOLT / waveLength; }
 
-ALPAKA_FN_ACC inline void rayMatrixMult(const glm::dmat4& __restrict m, glm::dvec3& __restrict rayPosition,
-                                        glm::dvec3& __restrict rayDirection) {
+ALPAKA_FN_ACC inline void rayMatrixMult(const glm::dmat4& __restrict m, glm::dvec3& __restrict rayPosition, glm::dvec3& __restrict rayDirection) {
     rayPosition  = glm::dvec3(m * glm::dvec4(rayPosition, 1));
     rayDirection = glm::dvec3(m * glm::dvec4(rayDirection, 0));
 }
 
-ALPAKA_FN_ACC inline void rayMatrixMult(const glm::dmat4& __restrict m, glm::dvec3& __restrict rayPosition,
-                                        glm::dvec3& __restrict rayDirection, ElectricField& __restrict rayElectricField) {
+ALPAKA_FN_ACC inline void rayMatrixMult(const glm::dmat4& __restrict m, glm::dvec3& __restrict rayPosition, glm::dvec3& __restrict rayDirection,
+                                        ElectricField& __restrict rayElectricField) {
     rayPosition      = glm::dvec3(m * glm::dvec4(rayPosition, 1));
     rayDirection     = glm::dvec3(m * glm::dvec4(rayDirection, 0));
     rayElectricField = glm::dmat3(m) * rayElectricField;

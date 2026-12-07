@@ -19,7 +19,7 @@
 #include <cassert>
 #include <cstdio>
 
-#define RAYX_DETAIL_KERNEL_THROW(string, ...)                                                                       \
+#define RAYX_DETAIL_KERNEL_THROW(string, ...)                                                     \
     do {                                                                                          \
         printf("Error occurred while executing kernel: " string "\n" __VA_OPT__(, ) __VA_ARGS__); \
         assert(false);                                                                            \
@@ -37,12 +37,12 @@
 #define RAYX_DETAIL_KERNEL_DEBUG_WARN(condition, string, ...)   RAYX_DETAIL_KERNEL_WARN(condition, string __VA_OPT__(, ) __VA_ARGS__)
 #else
 #define RAYX_DETAIL_KERNEL_DEBUG_THROW(string, ...) \
-    do {                          \
+    do {                                            \
     } while (false)
 #define RAYX_DETAIL_KERNEL_DEBUG_ASSERT(condition, string, ...) \
-    do {                                      \
+    do {                                                        \
     } while (false)
 #define RAYX_DETAIL_KERNEL_DEBUG_WARN(condition, string, ...) \
-    do {                                    \
+    do {                                                      \
     } while (false)
 #endif

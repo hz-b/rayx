@@ -59,26 +59,25 @@ TEST_P(Analytic_Reflectivity, BareMirrorFollowsFresnel) {
     const std::vector<double> grazing = {0.2 * DEG, 0.5 * DEG, 1 * DEG, 2 * DEG, 4 * DEG, 8 * DEG, 15 * DEG, 30 * DEG};
 
     for (const bool sPolarized : {true, false}) {
-        const auto rays = traceBareMirror(materialCase.material, grazing, energies, sPolarized ? horizontalPolarization() : verticalPolarization(), device);
+        const auto rays =
+            traceBareMirror(materialCase.material, grazing, energies, sPolarized ? horizontalPolarization() : verticalPolarization(), device);
         const auto emitted = emissionEventByPath(rays);
         const auto hits    = eventsAt(rays, 1);
         ASSERT_EQ(hits.size(), grazing.size() * energies.size()) << "every ray reaches the mirror";
 
         for (const int i : hits) {
-            const int e          = emitted.at(rays.pathId[i]);
-            const double theta   = psiOf(direction(rays, e));
-            const double energy  = rays.energy[i];
-            const cplx n         = refractiveIndexAt(table, energy);
-            const double want    = std::norm(sPolarized ? fresnelRs(n, theta) : fresnelRp(n, theta));
-            const auto E         = field(rays, i);
-            const double got     = intensity(E);
-            const std::string at = std::string(sPolarized ? "s" : "p") + " at " + std::to_string(theta / DEG) + " deg, " +
-                                   std::to_string(energy) + " eV";
+            const int e         = emitted.at(rays.pathId[i]);
+            const double theta  = psiOf(direction(rays, e));
+            const double energy = rays.energy[i];
+            const cplx n        = refractiveIndexAt(table, energy);
+            const double want   = std::norm(sPolarized ? fresnelRs(n, theta) : fresnelRp(n, theta));
+            const auto E        = field(rays, i);
+            const double got    = intensity(E);
+            const std::string at =
+                std::string(sPolarized ? "s" : "p") + " at " + std::to_string(theta / DEG) + " deg, " + std::to_string(energy) + " eV";
             EXPECT_NEAR(direction(rays, i).y, std::sin(theta), 1e-12) << at << ": law of reflection";
             EXPECT_NEAR(got, want, 1e-6 * want + 1e-12) << at << ", n = " << n;
-            if (sPolarized) {
-                EXPECT_LT(std::norm(E[1]) + std::norm(E[2]), 1e-12 * (got + 1e-300)) << at << ": s must stay s";
-            }
+            if (sPolarized) { EXPECT_LT(std::norm(E[1]) + std::norm(E[2]), 1e-12 * (got + 1e-300)) << at << ": s must stay s"; }
         }
     }
 }
@@ -101,8 +100,8 @@ TEST_P(Analytic_TotalExternalReflection, SiliconBelowAndAboveTheCriticalAngle) {
     const auto device   = GetParam();
     const auto silicon  = materials::bulk::Si;
     const auto table    = refractiveIndices(silicon);
-    const double energy               = nearestTabulatedEnergy(table, 1000.0);
-    const cplx n                      = refractiveIndexAt(table, energy);
+    const double energy = nearestTabulatedEnergy(table, 1000.0);
+    const cplx n        = refractiveIndexAt(table, energy);
     const double delta = 1 - n.real(), beta = n.imag();
     const double thetaC = std::sqrt(2 * delta);
 
@@ -121,7 +120,8 @@ TEST_P(Analytic_TotalExternalReflection, SiliconBelowAndAboveTheCriticalAngle) {
             EXPECT_LT(R, 0.01) << "at twice the critical angle " << thetaC << " rad";
         } else {
             const double s4 = std::pow(std::sin(theta), 4);
-            EXPECT_NEAR(R, (delta * delta + beta * beta) / (4 * s4), 0.05 * (delta * delta + beta * beta) / (4 * s4)) << "far above the critical angle";
+            EXPECT_NEAR(R, (delta * delta + beta * beta) / (4 * s4), 0.05 * (delta * delta + beta * beta) / (4 * s4))
+                << "far above the critical angle";
         }
     }
 }

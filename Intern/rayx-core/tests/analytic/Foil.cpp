@@ -28,7 +28,6 @@ struct FoilCase {
     friend void PrintTo(const FoilCase& c, std::ostream* os) { *os << c.name; }
 };
 
-
 constexpr double DEG = PI / 180;
 constexpr double EPS = std::numeric_limits<double>::epsilon();
 
@@ -187,7 +186,7 @@ std::optional<ElectricField> transmitted(const FoilBehavior& foil, const double 
 }
 
 /// the coated foil of the tests below: 10 nm B4C (layer 0) over 3 nm W, on 100 nm silicon
-const Material FOIL_SUBSTRATE = materials::bulk::Si;
+const Material FOIL_SUBSTRATE   = materials::bulk::Si;
 constexpr double FOIL_THICKNESS = 100.0;  // nm
 std::vector<LayerSpec> foilCoating() { return {{materials::thin::BoronCarbide, 10.0}, {materials::thin::W, 3.0}}; }
 
@@ -222,9 +221,9 @@ TEST_P(Analytic_Foil, TransmissionFollowsBeerLambert) {
     const double d                = 1 / (2 * k0 * n.imag());  // exp(-2 k0 d k) = 1/e at normal incidence
 
     for (const double theta : {PI / 2, PI / 4}) {
-        auto source = pointSource(10, energy);
-        const auto foil =
-            surface(mirrorAt({0, 0, 100}, theta), FoilBehavior{.substrate = foilCase.material, .substrateThickness = d * 1e6 /* mm -> nm */, .coating = {}});
+        auto source       = pointSource(10, energy);
+        const auto foil   = surface(mirrorAt({0, 0, 100}, theta),
+                                    FoilBehavior{.substrate = foilCase.material, .substrateThickness = d * 1e6 /* mm -> nm */, .coating = {}});
         const auto screen = detector(screenAt({0, 0, 200}));
 
         const auto rays = trace(Beamline{{source, foil, screen}}, device);
@@ -233,7 +232,8 @@ TEST_P(Analytic_Foil, TransmissionFollowsBeerLambert) {
 
         // every ray is the same here, so the first one stands for all
         const double want = std::exp(-2 * k0 * d * normalWaveNumber(n, theta).imag());
-        EXPECT_NEAR(intensity(field(rays, hits.front())), want, 1e-4 * want) << "grazing " << theta << " rad, " << energy << " eV, d = " << d << " mm";
+        EXPECT_NEAR(intensity(field(rays, hits.front())), want, 1e-4 * want)
+            << "grazing " << theta << " rad, " << energy << " eV, d = " << d << " mm";
         for (const int i : hits) {
             const auto dir = direction(rays, i);
             EXPECT_NEAR(dir.x, 0.0, 1e-12);
@@ -243,8 +243,8 @@ TEST_P(Analytic_Foil, TransmissionFollowsBeerLambert) {
 }
 
 INSTANTIATE_TEST_SUITE_P(, Analytic_Foil,
-                         testing::Combine(testing::ValuesIn(backends()),
-                                          testing::Values(FoilCase{"Al1000eV", materials::bulk::Al, 1000.0}, FoilCase{"Be500eV", materials::bulk::Be, 500.0})),
+                         testing::Combine(testing::ValuesIn(backends()), testing::Values(FoilCase{"Al1000eV", materials::bulk::Al, 1000.0},
+                                                                                         FoilCase{"Be500eV", materials::bulk::Be, 500.0})),
                          [](const auto& info) {
                              return backendName(testing::TestParamInfo<DeviceType>(std::get<0>(info.param), info.index)) +
                                     std::get<1>(info.param).name;
@@ -298,9 +298,7 @@ void compareWithAiry(const FoilBehavior& foil, const FoilStack& stack, const Dev
             const auto want  = expectTransmission(stack, theta, energy, sPolarized);
             const double got = intensity(*E);
             EXPECT_NEAR(got, want.T, want.tolerance) << at.str();
-            if (sPolarized) {
-                EXPECT_LE(std::norm((*E)[1]) + std::norm((*E)[2]), 1e-12 * (got + 1e-300)) << at.str() << ": s must stay s";
-            }
+            if (sPolarized) { EXPECT_LE(std::norm((*E)[1]) + std::norm((*E)[2]), 1e-12 * (got + 1e-300)) << at.str() << ": s must stay s"; }
             const double ratio = std::abs(got - want.T) / want.tolerance;
             if (ratio > worst) worst = ratio, worstAt = at.str() + ": got " + std::to_string(got) + ", Airy " + std::to_string(want.T);
         }

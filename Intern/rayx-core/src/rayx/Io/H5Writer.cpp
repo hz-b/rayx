@@ -34,10 +34,10 @@ RayAttrMask readH5Rays(const std::filesystem::path& filepath, Rays& rays, const 
         if (!file.exist("rayx") || !file.getGroup("rayx").exist("events")) return available;
         const auto events = file.getGroup("rayx").getGroup("events");
 
-#define X(snake, upper_snake, camel, pascal, type)                                                \
-    if (containsAnyOf(attr, RayAttrMask::pascal) && events.exist(#snake)) {                           \
-        events.getDataSet(#snake).read(rays.camel);                                              \
-        available |= RayAttrMask::pascal;                                                        \
+#define X(snake, upper_snake, camel, pascal, type)                                            \
+    if (containsAnyOf(attr, RayAttrMask::pascal) && events.exist(#snake)) {                   \
+        events.getDataSet(#snake).read(rays.camel);                                           \
+        available |= RayAttrMask::pascal;                                                     \
         RAYX_VERB << "read ray attribute: " #snake " (" << rays.camel.size() << " elements)"; \
     }
 

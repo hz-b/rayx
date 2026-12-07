@@ -8,12 +8,12 @@
 #include "rayx/Tracer/Kernel/Elements/Crystal.h"
 #include "rayx/Tracer/Kernel/Elements/Diffraction.h"
 #include "rayx/Tracer/Kernel/Elements/Efficiency.h"
-#include "rayx/Tracer/Kernel/EventType.h"
 #include "rayx/Tracer/Kernel/Elements/LineDensity.h"
-#include "rayx/Tracer/Kernel/Rng.h"
 #include "rayx/Tracer/Kernel/Elements/Refrac.h"
 #include "rayx/Tracer/Kernel/Elements/RefractiveIndex.h"
 #include "rayx/Tracer/Kernel/Elements/SphericalCoords.h"
+#include "rayx/Tracer/Kernel/EventType.h"
+#include "rayx/Tracer/Kernel/Rng.h"
 #include "rayx/Tracer/Kernel/Throw.h"
 #include "rayx/Tracer/Kernel/Utils.h"
 
@@ -120,8 +120,8 @@ void behaveRZP(Ray& __restrict ray, const model_core::RzpBehavior& __restrict rz
     if (additional_order == 1 && ray.rng.nextDouble() > 0.5) Ord = 0;
 
     // only 2D case, not 2 1D gratings with 90 degree rotation as in old RAY
-    double az = WL * DZ * Ord * 1e-6;
-    double ax = WL * DX * Ord * 1e-6;
+    double az           = WL * DZ * Ord * 1e-6;
+    double ax           = WL * DX * Ord * 1e-6;
     const auto incident = ray.direction;
     refrac2D(ray, col.normal, az, ax);
     if (!isRayTerminated(ray.event_type)) ray.electric_field = rotateFieldWithDirection(ray.electric_field, incident, ray.direction);

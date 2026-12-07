@@ -7,8 +7,8 @@
 
 #include <alpaka/core/Common.hpp>
 
-#include "rayx/Tracer/Kernel/Rng.h"
 #include "rayx/Tracer/Kernel/Ray.h"
+#include "rayx/Tracer/Kernel/Rng.h"
 #include "rayx/Tracer/model_core.h"
 
 namespace rayx::detail::kernel {

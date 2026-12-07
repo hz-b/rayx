@@ -31,7 +31,7 @@ constexpr double EPS = std::numeric_limits<double>::epsilon();
  */
 struct Stack {
     std::vector<IndexAt> indices;
-    std::vector<size_t> material;  ///< per layer, into indices
+    std::vector<size_t> material;   ///< per layer, into indices
     std::vector<double> thickness;  ///< per layer, mm
 };
 
@@ -65,19 +65,19 @@ ParrattResult parratt(const std::vector<cplx>& n, const std::vector<double>& thi
     const double k0 = 2 * PI / wavelength(energy);
     const size_t N  = thickness.size();
     std::vector<cplx> w(N + 2), n2(N + 2);
-    w[0]          = std::sin(theta);
-    n2[0]         = 1;
-    double minW2  = std::norm(w[0]);
+    w[0]         = std::sin(theta);
+    n2[0]        = 1;
+    double minW2 = std::norm(w[0]);
     for (size_t j = 1; j < N + 2; ++j) {
         w[j]  = normalWaveNumber(n[j - 1], theta);
         n2[j] = n[j - 1] * n[j - 1];
         minW2 = std::min(minW2, std::norm(w[j]));
     }
-    double minDen = 1;
+    double minDen  = 1;
     const auto run = [&](const bool p) {
         const auto q = [&](const size_t j) { return p ? w[j] / n2[j] : w[j]; };
         const auto r = [&](const size_t j) { return (q(j) - q(j + 1)) / (q(j) + q(j + 1)); };  // interface j / j+1
-        cplx R = r(N);
+        cplx R       = r(N);
         for (size_t j = N; j >= 1; --j) {
             const cplx phi = std::exp(cplx(0, 2 * k0 * thickness[j - 1]) * w[j]);
             const cplx den = 1.0 + r(j - 1) * R * phi;
@@ -183,7 +183,8 @@ std::vector<Hit> hitsOf(const Rays& rays) {
     const auto emitted = emissionEventByPath(rays);
     std::vector<Hit> result;
     for (const int i : eventsAt(rays, 1)) result.push_back({psiOf(direction(rays, emitted.at(rays.pathId[i]))), rays.energy[i], field(rays, i)});
-    std::sort(result.begin(), result.end(), [](const Hit& a, const Hit& b) { return a.energy != b.energy ? a.energy < b.energy : a.theta < b.theta; });
+    std::sort(result.begin(), result.end(),
+              [](const Hit& a, const Hit& b) { return a.energy != b.energy ? a.energy < b.energy : a.theta < b.theta; });
     return result;
 }
 
@@ -222,10 +223,10 @@ int compareWithParratt(const std::vector<Layer>& layers, const Material& substra
             return failures + 1;
         }
         for (const auto& hit : hits) {
-            const auto stack     = stackAt(layers, substrate, hit.energy);
-            const auto want      = expectReflectivity(stack, hit.theta, hit.energy, sPolarized);
-            const double got     = intensity(hit.E);
-            const double ratio   = std::abs(got - want.R) / want.tolerance;
+            const auto stack   = stackAt(layers, substrate, hit.energy);
+            const auto want    = expectReflectivity(stack, hit.theta, hit.energy, sPolarized);
+            const double got   = intensity(hit.E);
+            const double ratio = std::abs(got - want.R) / want.tolerance;
             std::ostringstream os;
             os << std::setprecision(10) << (sPolarized ? "s" : "p") << " at " << hit.theta / DEG << " deg, " << hit.energy << " eV: got " << got
                << ", Parratt " << want.R << ", tolerance " << want.tolerance;
@@ -389,11 +390,11 @@ TEST_P(Analytic_Coating, MultilayerPeakAtBraggAngle) {
     ASSERT_FALSE(hits.empty());
     const auto best = std::max_element(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return intensity(a.E) < intensity(b.E); });
 
-    const int N            = 8;
-    const double x         = 2 * PI;
-    const double slope     = 4 / x + 1;
-    const double shiftX    = slope * 6 / (N * N - 1);
-    const double bound     = step / 2 + 1.07 * thetaB * shiftX / x;
+    const int N             = 8;
+    const double x          = 2 * PI;
+    const double slope      = 4 / x + 1;
+    const double shiftX     = slope * 6 / (N * N - 1);
+    const double bound      = step / 2 + 1.07 * thetaB * shiftX / x;
     const double plainBragg = std::asin(lambda / (2 * Lambda));
     std::cerr << "peak " << best->theta / DEG << " deg (R = " << intensity(best->E) << "), corrected Bragg " << thetaB / DEG << " deg, plain "
               << plainBragg / DEG << " deg, bound " << bound << " rad\n";
@@ -418,7 +419,8 @@ TEST_P(Analytic_Coating, ReversedLayerOrderFollowsParratt) {
     std::cerr << "worst deviation " << worst << " tolerances, " << worstAt << "\n";
 
     // the two orders differ, beyond their tolerances
-    const auto forward  = hitsOf(traceMirror(MirrorBehavior{SUBSTRATE, coatingOf(bilayers(8, W12, B4C18))}, grazing, {energy}, horizontalPolarization(), device));
+    const auto forward =
+        hitsOf(traceMirror(MirrorBehavior{SUBSTRATE, coatingOf(bilayers(8, W12, B4C18))}, grazing, {energy}, horizontalPolarization(), device));
     const auto reversed = hitsOf(traceMirror(MirrorBehavior{SUBSTRATE, coatingOf(layers)}, grazing, {energy}, horizontalPolarization(), device));
     ASSERT_EQ(forward.size(), reversed.size());
     int distinguishable = 0, predicted = 0;

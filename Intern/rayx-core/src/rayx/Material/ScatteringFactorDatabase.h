@@ -14,8 +14,8 @@ namespace rayx::detail {
 
 /// n and k of one material over energy, sorted by energy ascending
 struct MaterialRefractiveIndices {
-    std::vector<double> energies;                          ///< eV, increases strictly
-    std::vector<std::complex<double>> refractiveIndices;   ///< n + ik, same size as energies
+    std::vector<double> energies;                         ///< eV, increases strictly
+    std::vector<std::complex<double>> refractiveIndices;  ///< n + ik, same size as energies
 };
 
 /// f1 and f2 of one element over energy, the raw content of an nff file.

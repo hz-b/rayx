@@ -76,12 +76,11 @@ double ObjectReader::parseNumber(const std::string_view id, const std::string_vi
     const auto s = std::string(trim(text));
     if (s.empty()) fail(id, "is empty, expected a number");
 
-    errno         = 0;
-    char* end     = nullptr;
+    errno          = 0;
+    char* end      = nullptr;
     const double v = std::strtod(s.c_str(), &end);
     // ERANGE on underflow still gives a usable (denormal or zero) value; Ray-UI writes such leftovers, e.g. 1.39067e-309
-    if (end != s.c_str() + s.size() || (errno == ERANGE && std::isinf(v)) || !std::isfinite(v))
-        fail(id, "is '" + s + "', expected a number");
+    if (end != s.c_str() + s.size() || (errno == ERANGE && std::isinf(v)) || !std::isfinite(v)) fail(id, "is '" + s + "', expected a number");
     return v;
 }
 
@@ -164,8 +163,7 @@ void ObjectReader::reportUnused() const {
     for (const auto* p = m_node->first_node("param"); p; p = p->next_sibling("param")) {
         const auto id = attribute(p, "id");
         if (m_used.contains(id) || !isEnabled(p)) continue;
-        RAYX_VERB << "RAY-UI import: " << describe() << ": skipped parameter '" << id << "' = " << valueForMessage(p)
-                  << ": rayx has no equivalent";
+        RAYX_VERB << "RAY-UI import: " << describe() << ": skipped parameter '" << id << "' = " << valueForMessage(p) << ": rayx has no equivalent";
     }
 }
 

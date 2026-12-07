@@ -119,8 +119,8 @@ class Pipeline_Events : public testing::TestWithParam<DeviceType> {};
  *  unlimited areas a ray that is not absorbed by the mirror hits all three.
  */
 TEST_P(Pipeline_Events, EventsOfAPathAreOrderedAndSequential) {
-    const int n     = 500;
-    const auto rays = trace(randomBeamline(randomPointSource(n)), GetParam(), {.seed = 9});
+    const int n      = 500;
+    const auto rays  = trace(randomBeamline(randomPointSource(n)), GetParam(), {.seed = 9});
     const auto paths = eventsByPath(rays);
     ASSERT_EQ(static_cast<int>(paths.size()), n);
     int complete = 0;
@@ -232,8 +232,9 @@ TEST_P(Pipeline_RecordMask, NoObjectRecordedGivesEmptyResult) {
 TEST_P(Pipeline_RecordMask, AttrMaskFillsExactlyThoseColumns) {
     const auto beamline = randomBeamline(randomPointSource(200));
     const auto full     = trace(beamline, GetParam(), {.seed = 13});
-    for (const auto mask : {RayAttrMask::Position | RayAttrMask::Energy, RayAttrMask::PathId, RayAttrMask::EventType | RayAttrMask::ObjectId | RayAttrMask::Direction,
-                            RayAttrMask::ElectricField | RayAttrMask::OpticalPathLength | RayAttrMask::RngCtr, ~RayAttrMask::PathEventId, RayAttrMask::Empty}) {
+    for (const auto mask :
+         {RayAttrMask::Position | RayAttrMask::Energy, RayAttrMask::PathId, RayAttrMask::EventType | RayAttrMask::ObjectId | RayAttrMask::Direction,
+          RayAttrMask::ElectricField | RayAttrMask::OpticalPathLength | RayAttrMask::RngCtr, ~RayAttrMask::PathEventId, RayAttrMask::Empty}) {
         const auto rays = trace(beamline, GetParam(), {.seed = 13, .attrRecordMask = mask});
         EXPECT_EQ(rays.attrMask(), mask);
         EXPECT_TRUE(rays.isValid()) << mask;
@@ -265,7 +266,8 @@ class Pipeline_Sequential : public testing::TestWithParam<DeviceType> {};
  */
 TEST_P(Pipeline_Sequential, RayMissingAnElementEndsThere) {
     const int n     = 400;
-    const auto rays = trace(Beamline{{lineSource(n), detector(screenAt({0, 0, 100}), RectArea{2.0, 2.0}), detector(screenAt({0, 0, 200}))}}, GetParam(), {.seed = 14});
+    const auto rays = trace(Beamline{{lineSource(n), detector(screenAt({0, 0, 100}), RectArea{2.0, 2.0}), detector(screenAt({0, 0, 200}))}},
+                            GetParam(), {.seed = 14});
     std::map<int32_t, double> startX;
     for (const int i : eventsAt(rays, 0)) startX[rays.pathId[i]] = rays.positionX[i];
     ASSERT_EQ(static_cast<int>(startX.size()), n);
@@ -279,9 +281,7 @@ TEST_P(Pipeline_Sequential, RayMissingAnElementEndsThere) {
         inside += shouldHit;
         EXPECT_EQ(hitSmall.count(path) == 1, shouldHit) << "path " << path << " starts at x = " << x;
         EXPECT_EQ(hitLarge.count(path) == 1, shouldHit) << "path " << path << " starts at x = " << x;
-        if (!shouldHit) {
-            EXPECT_EQ(paths.at(path).size(), 1u) << "a ray that misses records no event for the miss";
-        }
+        if (!shouldHit) { EXPECT_EQ(paths.at(path).size(), 1u) << "a ray that misses records no event for the miss"; }
     }
     EXPECT_GT(inside, 0);
 }
@@ -292,10 +292,10 @@ TEST_P(Pipeline_Sequential, RayMissingAnElementEndsThere) {
  *  the detector behind it.
  */
 TEST_P(Pipeline_Sequential, SlitAbsorbsRaysOutsideTheOpening) {
-    const int n       = 400;
-    const auto slit   = surface(screenAt({0, 0, 100}), SlitBehavior{RectArea{2.0, 2.0}, std::nullopt});
-    const auto rays   = trace(Beamline{{lineSource(n), slit, detector(screenAt({0, 0, 200}))}}, GetParam(), {.seed = 15});
-    const auto paths  = eventsByPath(rays);
+    const int n      = 400;
+    const auto slit  = surface(screenAt({0, 0, 100}), SlitBehavior{RectArea{2.0, 2.0}, std::nullopt});
+    const auto rays  = trace(Beamline{{lineSource(n), slit, detector(screenAt({0, 0, 200}))}}, GetParam(), {.seed = 15});
+    const auto paths = eventsByPath(rays);
     ASSERT_EQ(static_cast<int>(paths.size()), n);
     int inside = 0, outside = 0;
     for (const auto& [path, events] : paths) {
@@ -329,7 +329,7 @@ TEST_P(Pipeline_Sequential, SlitBeamstopAbsorbsRaysInsideIt) {
     const auto paths = eventsByPath(rays);
     int stopped = 0, passed = 0;
     for (const auto& [path, events] : paths) {
-        const double x = rays.positionX[events.at(0)];
+        const double x  = rays.positionX[events.at(0)];
         const double ax = std::abs(x);
         if (std::abs(ax - 0.5) < 1e-6 || std::abs(ax - 2.0) < 1e-6 || ax > 2.0) continue;
         ASSERT_GE(events.size(), 2u) << "path " << path;

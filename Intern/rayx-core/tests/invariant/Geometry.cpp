@@ -123,8 +123,8 @@ CurvedRun traceCurved(const Curvature& curvature, const DeviceType device) {
  *  |p - c| = R at every hit, and the normal there is (c - p) / R.
  */
 TEST_P(Invariant_Mirror, SphereHitsLieOnSurfaceAndReflect) {
-    const double R  = 5000.0;
-    const auto run  = traceCurved(SphereCurvature{R}, GetParam());
+    const double R   = 5000.0;
+    const auto run   = traceCurved(SphereCurvature{R}, GetParam());
     const auto& rays = run.rays;
     const glm::dvec3 centre(0, R, 0);
     int hits = 0;
@@ -162,8 +162,8 @@ TEST_P(Invariant_Mirror, ToroidHitsLieOnSurfaceAndReflect) {
         const int e = eventAt(rays, events, 1);
         if (e < 0 || rays.eventType[e] != EventType::HitElement) continue;
         ++hits;
-        const auto p   = position(rays, e);
-        const double r = std::sqrt((p.y - R) * (p.y - R) + p.z * p.z);
+        const auto p          = position(rays, e);
+        const double r        = std::sqrt((p.y - R) * (p.y - R) + p.z * p.z);
         const double distance = std::sqrt((r - a) * (r - a) + p.x * p.x) - rho;
         if (std::abs(distance) > std::abs(worstDistance)) worstDistance = distance, worstHit = p;
 
@@ -220,9 +220,7 @@ void checkArea(const Area& area, Inside inside, const DeviceType device) {
             // whether a ray that misses an element is still traced on is up to the sequential mode; if it is, it must
             // not have been deflected by the element it missed
             const int d = eventAt(rays, events, 2);
-            if (d >= 0) {
-                ASSERT_NEAR(glm::length(globalDirection(rays, transforms, d) - ray.direction), 0.0, DIR_TOL) << "path " << id;
-            }
+            if (d >= 0) { ASSERT_NEAR(glm::length(globalDirection(rays, transforms, d) - ray.direction), 0.0, DIR_TOL) << "path " << id; }
         }
     }
     EXPECT_GT(hitCount, NUM_RAYS / 20) << "the beam should partly hit the area";

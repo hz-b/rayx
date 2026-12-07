@@ -106,8 +106,7 @@ ALPAKA_FN_ACC inline ElectricField rotateFieldWithDirection(const ElectricField 
 // conversion between local and global electric field
 //////////////////////////////////////////////////////////////
 
-ALPAKA_FN_ACC inline ElectricField localToGlobalElectricField(const LocalElectricField localField, const glm::dvec3 forward,
-                                                              const glm::dvec3 up) {
+ALPAKA_FN_ACC inline ElectricField localToGlobalElectricField(const LocalElectricField localField, const glm::dvec3 forward, const glm::dvec3 up) {
     return rotationMatrix(forward, up) * ElectricField(localField, complex::Complex{0, 0});
 }
 

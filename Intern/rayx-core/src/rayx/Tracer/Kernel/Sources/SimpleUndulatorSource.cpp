@@ -17,8 +17,10 @@ namespace {
 /// the size of the undulator's own radiation [um], for a photon wavelength [nm] and an undulator length [m]
 double undulatorSigma(const model_ir::UndulatorSigmaType sigmaType, const double photonWaveLength, const double undulatorLength) {
     switch (sigmaType) {
-        case model_ir::UndulatorSigmaType::Standard: return std::sqrt(2 * photonWaveLength / 1000 * undulatorLength * 1000000) / (2 * PI);
-        case model_ir::UndulatorSigmaType::Accurate: return 3.0 / (4 * PI) * std::sqrt(photonWaveLength / 1000 * undulatorLength * 1000000);
+        case model_ir::UndulatorSigmaType::Standard:
+            return std::sqrt(2 * photonWaveLength / 1000 * undulatorLength * 1000000) / (2 * PI);
+        case model_ir::UndulatorSigmaType::Accurate:
+            return 3.0 / (4 * PI) * std::sqrt(photonWaveLength / 1000 * undulatorLength * 1000000);
     }
     return 0.0;
 }
@@ -26,8 +28,10 @@ double undulatorSigma(const model_ir::UndulatorSigmaType sigmaType, const double
 /// the divergence of the undulator's own radiation [urad], for a photon wavelength [nm] and an undulator length [m]
 double undulatorSigmaS(const model_ir::UndulatorSigmaType sigmaType, const double photonWaveLength, const double undulatorLength) {
     switch (sigmaType) {
-        case model_ir::UndulatorSigmaType::Standard: return std::sqrt(photonWaveLength * 1000 / (2 * undulatorLength));
-        case model_ir::UndulatorSigmaType::Accurate: return 0.53 * std::sqrt(photonWaveLength * 1000 / undulatorLength);
+        case model_ir::UndulatorSigmaType::Standard:
+            return std::sqrt(photonWaveLength * 1000 / (2 * undulatorLength));
+        case model_ir::UndulatorSigmaType::Accurate:
+            return 0.53 * std::sqrt(photonWaveLength * 1000 / undulatorLength);
     }
     return 0.0;
 }
@@ -43,8 +47,8 @@ model_core::SimpleUndulatorSource toCoreSimpleUndulatorSource(const model_ir::Si
     const auto sigmaS           = undulatorSigmaS(source.undulatorSigmaType, photonWaveLength, source.undulatorLength);
 
     return model_core::SimpleUndulatorSource{
-        .width                = quadratureSum(source.electronSigmaX, sigma) / 1000,     // um -> mm
-        .height               = quadratureSum(source.electronSigmaY, sigma) / 1000,     // um -> mm
+        .width                = quadratureSum(source.electronSigmaX, sigma) / 1000,  // um -> mm
+        .height               = quadratureSum(source.electronSigmaY, sigma) / 1000,  // um -> mm
         .depth                = source.depth,
         .horizontalDivergence = quadratureSum(source.electronSigmaXs, sigmaS) / 1e6,  // urad -> rad
         .verticalDivergence   = quadratureSum(source.electronSigmaYs, sigmaS) / 1e6,  // urad -> rad
@@ -66,7 +70,8 @@ ALPAKA_FN_ACC Ray genRay(const int rayPathIndex, const int objectId, const model
     const auto frame = frameFromAngles(phi, psi);
     const auto dir   = frame[2];
     const auto pol   = localToGlobalElectricField(LocalElectricField(source.polarization[0], source.polarization[1]), frame);
-    return Ray{pos, dir, source.photonEnergy, 0.0, pol, std::move(rng), rayPathIndex, SOURCE_PATH_EVENT_ID, 0, objectId, objectId, EventType::Emitted};
+    return Ray{pos,      dir,      source.photonEnergy, 0.0, pol, std::move(rng), rayPathIndex, SOURCE_PATH_EVENT_ID, 0,
+               objectId, objectId, EventType::Emitted};
 }
 
 }  // namespace rayx::detail::kernel

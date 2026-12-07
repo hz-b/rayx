@@ -2,9 +2,9 @@
 
 #include <memory>
 
+#include "rayx/Model/model_api.h"
 #include "rayx/Tracer/DeviceConfig.h"
 #include "rayx/Tracer/ITracerImpl.h"
-#include "rayx/Model/model_api.h"
 
 namespace rayx {
 

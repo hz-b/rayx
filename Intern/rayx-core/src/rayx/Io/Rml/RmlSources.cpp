@@ -27,8 +27,7 @@ constexpr int DIST_GAUSSIAN              = 1;
 /// parameters every source has that only Ray-UI's gui, or the placement in world*, needs
 void ignoreSourceBookkeeping(ObjectReader& r) {
     // the misalignment is already part of worldPosition and world*direction
-    r.ignore({"alignmentError", "translationXerror", "translationYerror", "translationZerror", "rotationXerror", "rotationYerror",
-              "rotationZerror"});
+    r.ignore({"alignmentError", "translationXerror", "translationYerror", "translationZerror", "rotationXerror", "rotationYerror", "rotationZerror"});
 }
 
 /// the pulse structure in time, which rayx does not model
@@ -178,10 +177,14 @@ Distribution readEnergy(ObjectReader& r) {
 
     const double spread = readEnergySpread(r, energy);
     switch (spreadType) {
-        case SPREAD_WHITE_BAND: return spread == 0 ? Distribution(energy) : UniformDistribution{.center = energy, .width = spread};
-        case SPREAD_SOFT_EDGE: return spread == 0 ? Distribution(energy) : GaussianDistribution{.mean = energy, .standardDeviation = spread};
-        case SPREAD_SEPARATE_ENERGIES: return WeightedValuesDistribution{.values = separateEnergies(r, energy, spread), .weights = std::nullopt};
-        default: r.fail("energySpreadType", "is " + std::to_string(spreadType) + ", expected 0, 1 or 2");
+        case SPREAD_WHITE_BAND:
+            return spread == 0 ? Distribution(energy) : UniformDistribution{.center = energy, .width = spread};
+        case SPREAD_SOFT_EDGE:
+            return spread == 0 ? Distribution(energy) : GaussianDistribution{.mean = energy, .standardDeviation = spread};
+        case SPREAD_SEPARATE_ENERGIES:
+            return WeightedValuesDistribution{.values = separateEnergies(r, energy, spread), .weights = std::nullopt};
+        default:
+            r.fail("energySpreadType", "is " + std::to_string(spreadType) + ", expected 0, 1 or 2");
     }
 }
 
@@ -284,14 +287,15 @@ SimpleUndulatorSource translateSimpleUndulator(ObjectReader& r, const glm::dmat4
 
     // the undulator emits a single energy
     const auto energy = readEnergy(r);
-    const double photonEnergy = std::visit(overload{
-                                               [](double e) { return e; },
-                                               [&](const auto&) {
-                                                   r.skip("energySpreadType", "rayx's simple undulator emits a single energy; emitting at photonEnergy instead");
-                                                   return r.number("photonEnergy");
-                                               },
-                                           },
-                                           energy);
+    const double photonEnergy =
+        std::visit(overload{
+                       [](double e) { return e; },
+                       [&](const auto&) {
+                           r.skip("energySpreadType", "rayx's simple undulator emits a single energy; emitting at photonEnergy instead");
+                           return r.number("photonEnergy");
+                       },
+                   },
+                   energy);
 
     return SimpleUndulatorSource{
         .globalTransform    = sourceTransform(r, parentTransform),
@@ -310,9 +314,9 @@ SimpleUndulatorSource translateSimpleUndulator(ObjectReader& r, const glm::dmat4
 
 /// the critical energy [keV] of the synchrotron radiation of electrons of `electronEnergy` [GeV] on a `bendingRadius` [m]
 double criticalEnergy(const double electronEnergy, const double bendingRadius) {
-    constexpr double hbarC         = 197.3269804e-9;  // eV m
-    constexpr double electronRest  = 510998.95;       // eV
-    const double gamma             = electronEnergy * 1e9 / electronRest;
+    constexpr double hbarC        = 197.3269804e-9;  // eV m
+    constexpr double electronRest = 510998.95;       // eV
+    const double gamma            = electronEnergy * 1e9 / electronRest;
     return 1.5 * hbarC * gamma * gamma * gamma / bendingRadius / 1000.0;
 }
 
@@ -362,8 +366,8 @@ DipoleSource translateDipole(ObjectReader& r, const glm::dmat4& parentTransform)
 }  // namespace
 
 std::optional<model_api::Source> translateSource(ObjectReader& r, const glm::dmat4& parentTransform, bool& skipped) {
-    skipped           = false;
-    const auto& type  = r.type();
+    skipped          = false;
+    const auto& type = r.type();
 
     if (type == "Point Source") return translatePointSource(r, parentTransform);
     if (type == "Matrix Source") return translateMatrixSource(r, parentTransform);

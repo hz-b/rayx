@@ -47,8 +47,8 @@ class Analytic_SourceDistribution : public testing::TestWithParam<DeviceType> {}
  *  checked to K_SIGMA standard errors.
  */
 TEST_P(Analytic_SourceDistribution, UniformAndGaussian) {
-    const int n = 100000;
-    auto source = pointSource(n);
+    const int n      = 100000;
+    auto source      = pointSource(n);
     source.rayOrigin = {UniformDistribution{1.5, 4.0}, GaussianDistribution{-2.0, 0.5}, 0.0};
     source.rayAngle  = {GaussianDistribution{1e-3, 2e-3}, UniformDistribution{0.0, 4e-3}};
     source.rayEnergy = GaussianDistribution{1000.0, 10.0};
@@ -103,8 +103,8 @@ TEST_P(Analytic_SourceDistribution, UniformAndGaussian) {
  *  and 5/8, nothing else, to K_SIGMA standard errors of a fraction.
  */
 TEST_P(Analytic_SourceDistribution, ValuesAndWeightedValues) {
-    const int n = 100000;
-    auto source = pointSource(n);
+    const int n      = 100000;
+    auto source      = pointSource(n);
     source.rayEnergy = WeightedValuesDistribution{.values = {100.0, 200.0, 300.0}, .weights = std::nullopt};
     source.rayOrigin = {WeightedValuesDistribution{.values  = {-1.0, 0.0, 2.0},
                                                    .weights = WeightedValuesDistribution::Weights{.values = {1.0, 2.0, 5.0}, .smooth = false}},
@@ -131,22 +131,22 @@ TEST_P(Analytic_SourceDistribution, ValuesAndWeightedValues) {
  *  WeightedValuesDistribution with smooth = true: the weights sample a density at the values, linear in between, and
  *  any value from the first to the last can be drawn (model_ir.h). Values {0, 1, 3} with weights {0, 2, 1} give the
  *  density 2x on [0, 1] and 2 - (x - 1) / 2 on [1, 3], of total area 4. Its moments follow by integrating x^k over the
- *  two linear pieces: mean 19/12, sd 0.7312, and the excess kurtosis for the sd's standard error. The fraction below 1 is 1/4 and below 0.5 is 1/16. All draws must lie in
- *  [0, 3]; moments and fractions to K_SIGMA standard errors.
+ *  two linear pieces: mean 19/12, sd 0.7312, and the excess kurtosis for the sd's standard error. The fraction below 1 is 1/4 and below 0.5 is 1/16.
+ * All draws must lie in [0, 3]; moments and fractions to K_SIGMA standard errors.
  */
 TEST_P(Analytic_SourceDistribution, SmoothWeightedValuesFollowTheLinearDensity) {
     const std::vector<double> values = {0.0, 1.0, 3.0}, weights = {0.0, 2.0, 1.0};
-    const int n = 100000;
-    auto source = pointSource(n);
-    source.rayOrigin = {0.0, WeightedValuesDistribution{.values = values, .weights = WeightedValuesDistribution::Weights{.values = weights, .smooth = true}},
-                        0.0};
+    const int n      = 100000;
+    auto source      = pointSource(n);
+    source.rayOrigin = {
+        0.0, WeightedValuesDistribution{.values = values, .weights = WeightedValuesDistribution::Weights{.values = weights, .smooth = true}}, 0.0};
 
     double m[5] = {};
     for (size_t s = 0; s + 1 < values.size(); ++s)
         for (int k = 0; k < 5; ++k) m[k] += segmentMoment(values[s], values[s + 1], weights[s], weights[s + 1], k);
     for (int k = 4; k >= 0; --k) m[k] /= m[0];  // raw moments of the normalized density
     const double mean = m[1], var = m[2] - mean * mean, sd = std::sqrt(var);
-    const double central4 = m[4] - 4 * mean * m[3] + 6 * mean * mean * m[2] - 3 * std::pow(mean, 4);
+    const double central4       = m[4] - 4 * mean * m[3] + 6 * mean * mean * m[2] - 3 * std::pow(mean, 4);
     const double excessKurtosis = central4 / (var * var) - 3;
 
     const auto rays = trace(Beamline{{source}}, GetParam());
@@ -179,8 +179,8 @@ class Analytic_OriginShift : public testing::TestWithParam<DeviceType> {};
  *  must be -500 mm along its direction, to the arithmetic (1e-9 mm on 500 mm).
  */
 TEST_P(Analytic_OriginShift, StartMovesAlongTheDirection) {
-    const double s = -500;
-    auto source    = pointSource(1000);
+    const double s                   = -500;
+    auto source                      = pointSource(1000);
     source.rayAngle                  = {UniformDistribution{0.0, 0.02}, UniformDistribution{0.0, 0.02}};
     source.originShiftAlongDirection = s;
 

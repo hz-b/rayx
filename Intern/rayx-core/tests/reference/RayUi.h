@@ -45,7 +45,7 @@ inline const std::filesystem::path INPUT_DIR = RAYX_TEST_REFERENCE_INPUT_DIR;
 
 inline std::filesystem::path input(const std::string& file) { return INPUT_DIR / file; }
 
-constexpr double DEG = 3.14159265358979323846 / 180.0;
+constexpr double DEG  = 3.14159265358979323846 / 180.0;
 constexpr double MRAD = 1e-3;
 
 //////////////////////////////////////////////////////////////
@@ -163,7 +163,7 @@ inline Emission matrixSourceRay(const MatrixSourceParams& p, const int rn) {
     const int n  = static_cast<int>(std::floor(std::sqrt(static_cast<double>(p.numberRays)) + 1e-9));
     const int k  = rn % (n * n);
     const int ix = k % n, iy = k / n;
-    auto at      = [n](const double full, const int i) { return n > 1 ? -full / 2 + i * full / (n - 1) : 0.0; };
+    auto at = [n](const double full, const int i) { return n > 1 ? -full / 2 + i * full / (n - 1) : 0.0; };
     return Emission{
         .origin    = {at(p.width, ix), at(p.height, iy), 0.0},
         .direction = directionFromAngles(at(p.horDiv * MRAD, ix), at(p.verDiv * MRAD, iy)),
@@ -181,13 +181,9 @@ enum class RayUiFrame {
     Beam,  ///< image planes, slits, foils: beam along z, Ray-UI (X, Y, Z) = rayx (x, z, -y)
 };
 
-inline glm::dvec3 toRayUi(const RayUiFrame frame, const glm::dvec3 v) {
-    return frame == RayUiFrame::Same ? v : glm::dvec3(v.x, v.z, -v.y);
-}
+inline glm::dvec3 toRayUi(const RayUiFrame frame, const glm::dvec3 v) { return frame == RayUiFrame::Same ? v : glm::dvec3(v.x, v.z, -v.y); }
 
 /// the largest absolute component of a - b
-inline double maxAbsDiff(const glm::dvec3 a, const glm::dvec3 b) {
-    return std::max({std::abs(a.x - b.x), std::abs(a.y - b.y), std::abs(a.z - b.z)});
-}
+inline double maxAbsDiff(const glm::dvec3 a, const glm::dvec3 b) { return std::max({std::abs(a.x - b.x), std::abs(a.y - b.y), std::abs(a.z - b.z)}); }
 
 }  // namespace rayx::test::reference

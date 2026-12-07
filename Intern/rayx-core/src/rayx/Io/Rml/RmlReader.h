@@ -6,13 +6,12 @@
 #pragma once
 
 #include <filesystem>
+#include <glm.hpp>
 #include <optional>
+#include <rapidxml.hpp>
 #include <set>
 #include <string>
 #include <string_view>
-
-#include <glm.hpp>
-#include <rapidxml.hpp>
 
 namespace rayx::detail::rml {
 

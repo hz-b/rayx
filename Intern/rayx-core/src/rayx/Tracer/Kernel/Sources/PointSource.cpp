@@ -6,8 +6,8 @@
 
 #include "rayx/Tracer/Kernel/ElectricField.h"
 #include "rayx/Tracer/Kernel/EventType.h"
-#include "rayx/Tracer/Kernel/Throw.h"
 #include "rayx/Tracer/Kernel/Sources/Bits.h"
+#include "rayx/Tracer/Kernel/Throw.h"
 
 namespace rayx::detail::kernel {
 
@@ -96,10 +96,10 @@ ALPAKA_FN_ACC Ray genRay(const int rayPathIndex, const int objectId, const model
     const auto dir_psi = sampleDistribution(source.rayAngle[1], rng);
     const auto energy  = sampleDistribution(source.rayEnergy, rng);
 
-    const auto frame   = frameFromAngles(dir_phi, dir_psi);
-    const auto dir     = frame[2];
-    const auto pos     = glm::dvec3(pos_x, pos_y, pos_z) + source.originShiftAlongDirection * dir;
-    const auto pol     = localToGlobalElectricField(LocalElectricField(source.polarization[0], source.polarization[1]), frame);
+    const auto frame = frameFromAngles(dir_phi, dir_psi);
+    const auto dir   = frame[2];
+    const auto pos   = glm::dvec3(pos_x, pos_y, pos_z) + source.originShiftAlongDirection * dir;
+    const auto pol   = localToGlobalElectricField(LocalElectricField(source.polarization[0], source.polarization[1]), frame);
     return Ray{pos, dir, energy, 0.0, pol, std::move(rng), rayPathIndex, SOURCE_PATH_EVENT_ID, 0, objectId, objectId, EventType::Emitted};
 }
 

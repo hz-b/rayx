@@ -15,7 +15,6 @@ namespace rayx::detail::kernel {
 ALPAKA_FN_ACC void traceSequential(int gid, const TraceKernelConstState& __restrict constState, TraceKernelMutableState& __restrict mutableState);
 
 /// traces a ray, at each step finding the nearest element it collides with
-ALPAKA_FN_ACC void traceNonSequential(int gid, const TraceKernelConstState& __restrict constState,
-                                      TraceKernelMutableState& __restrict mutableState);
+ALPAKA_FN_ACC void traceNonSequential(int gid, const TraceKernelConstState& __restrict constState, TraceKernelMutableState& __restrict mutableState);
 
 }  // namespace rayx::detail::kernel

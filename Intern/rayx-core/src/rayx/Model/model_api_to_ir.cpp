@@ -177,11 +177,11 @@ model_ir::Curvature toIr(Context&, const model_api::ParaboloidCurvature& curv) {
     const double sinAlpha     = parameterP / normalLength;
 
     // the quadric as the symmetric matrix of X^T M X = 0 with X = (x, y, z, 1), and the rotation as X_axis = T X_tangent
-    const glm::dmat4 m(a11, 0, 0, 0,     //
-                       0, 1.0, 0, a24,   //
-                       0, 0, 0, a34,     //
+    const glm::dmat4 m(a11, 0, 0, 0,    //
+                       0, 1.0, 0, a24,  //
+                       0, 0, 0, a34,    //
                        0, a24, a34, a44);
-    const glm::dmat4 t(1, 0, 0, 0,                //
+    const glm::dmat4 t(1, 0, 0, 0,                 //
                        0, cosAlpha, sinAlpha, 0,   // the tangent frame's y, the normal, in axis coordinates
                        0, -sinAlpha, cosAlpha, 0,  // its z
                        0, 0, 0, 1);
@@ -468,7 +468,7 @@ model_ir::Beamline toIr(const model_api::Beamline& beamline) {
     RAYX_VERB << "lowered to " << objects.size() << " object(s) and " << bakedMaterialSet.entries.size() << " material(s)";
 
     return model_ir::Beamline{
-        .objects = std::move(objects),
+        .objects          = std::move(objects),
         .bakedMaterialSet = std::move(bakedMaterialSet),
     };
 }

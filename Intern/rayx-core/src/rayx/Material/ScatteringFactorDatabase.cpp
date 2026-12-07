@@ -189,8 +189,7 @@ MaterialRefractiveIndices ScatteringFactorDatabase::getRefractiveIndices(const M
 
     auto missing = std::string();
     for (const auto& [element, count] : terms)
-        if (!std::binary_search(m_elements.begin(), m_elements.end(), element, std::less<>{}))
-            missing += (missing.empty() ? "" : ", ") + element;
+        if (!std::binary_search(m_elements.begin(), m_elements.end(), element, std::less<>{})) missing += (missing.empty() ? "" : ", ") + element;
     if (!missing.empty()) {
         auto error = InvalidInputError();
         error << "this scattering factor database cannot make '" << material.formula << "': it has no " << missing;

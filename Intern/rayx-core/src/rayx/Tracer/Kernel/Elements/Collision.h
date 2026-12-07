@@ -53,9 +53,9 @@ ALPAKA_FN_ACC OptCollisionPoint getToroidCollision(const glm::dvec3& __restrict 
 ALPAKA_FN_ACC OptCollisionPoint getPlaneCollision(const glm::dvec3& __restrict rayPosition, const glm::dvec3& __restrict rayDirection);
 
 ALPAKA_FN_ACC OptCollisionPoint findCollisionInElementCoordsWithoutSlopeError(const glm::dvec3& __restrict rayPosition,
-                                                                             const glm::dvec3& __restrict rayDirection,
-                                                                             const model_core::Curvature& __restrict curvature,
-                                                                             const model_core::Area& __restrict area, bool isTriangul);
+                                                                              const glm::dvec3& __restrict rayDirection,
+                                                                              const model_core::Curvature& __restrict curvature,
+                                                                              const model_core::Area& __restrict area, bool isTriangul);
 
 ALPAKA_FN_ACC OptCollisionPoint findCollisionInElementCoords(const glm::dvec3& __restrict rayPosition, const glm::dvec3& __restrict rayDirection,
                                                              const model_core::SurfaceElementGeometry& __restrict geometry, Rng& __restrict rng);

@@ -77,9 +77,7 @@ void emitLogMessage(LogLevel level, std::string_view message) noexcept {
         // a failed stream ignores every later write without a word, so this is worth reporting too.
         // its state belongs to the application, so it is left as it is.
         if (out->fail()) reportLogFailure();
-    } catch (...) {
-        reportLogFailure();
-    }
+    } catch (...) { reportLogFailure(); }
 }
 
 }  // namespace detail

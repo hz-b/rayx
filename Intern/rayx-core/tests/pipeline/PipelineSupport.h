@@ -44,7 +44,9 @@ inline SurfaceElement detectorBehindMirror() {
 }
 
 /// source, mirror, detector
-inline Beamline randomBeamline(const Source& source) { return Beamline{{std::visit([](const auto& s) -> Object { return s; }, source), goldMirror(), detectorBehindMirror()}}; }
+inline Beamline randomBeamline(const Source& source) {
+    return Beamline{{std::visit([](const auto& s) -> Object { return s; }, source), goldMirror(), detectorBehindMirror()}};
+}
 
 /// a product source with several values in origin x, angle psi and energy, and random-free otherwise
 inline ProductSource productSource(const int numRaysPerCombination) {
@@ -116,13 +118,13 @@ inline std::string firstDifference(const Rays& a, const Rays& b, const double to
             return os.str();
         }
         const int j = it->second;
-#define X(snake, upper_snake, camel, pascal, type)                                                                                     \
-    if (!containsAnyOf(ignore, RayAttrMask::pascal) && !a.camel.empty() && !detail::close(a.camel[i], b.camel[j], tol)) {              \
-        os << "event (path_id " << key.first << ", path_event_id " << key.second << "): " #upper_snake " differs: ";                   \
-        detail::print(os, a.camel[i]);                                                                                                  \
-        os << " vs ";                                                                                                                   \
-        detail::print(os, b.camel[j]);                                                                                                  \
-        return os.str();                                                                                                                \
+#define X(snake, upper_snake, camel, pascal, type)                                                                        \
+    if (!containsAnyOf(ignore, RayAttrMask::pascal) && !a.camel.empty() && !detail::close(a.camel[i], b.camel[j], tol)) { \
+        os << "event (path_id " << key.first << ", path_event_id " << key.second << "): " #upper_snake " differs: ";      \
+        detail::print(os, a.camel[i]);                                                                                    \
+        os << " vs ";                                                                                                     \
+        detail::print(os, b.camel[j]);                                                                                    \
+        return os.str();                                                                                                  \
     }
         RAYX_RAY_ATTRS(X)
 #undef X

@@ -1,3 +1,5 @@
+#include "rayx/Material/Materials.h"
+
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -8,7 +10,6 @@
 #include <vector>
 
 #include "rayx/Io/Error.h"
-#include "rayx/Material/Materials.h"
 #include "rayx/Material/Nff.h"
 #include "rayx/Material/ScatteringFactorDatabase.h"
 
@@ -37,8 +38,7 @@ std::complex<double> interpolate(const MaterialRefractiveIndices& t, const doubl
 void expectStrictlyIncreasing(const MaterialRefractiveIndices& t, const std::string& what) {
     ASSERT_EQ(t.energies.size(), t.refractiveIndices.size()) << what;
     ASSERT_GE(t.energies.size(), 2u) << what;
-    for (size_t i = 1; i < t.energies.size(); ++i)
-        ASSERT_LT(t.energies[i - 1], t.energies[i]) << what << " at index " << i;
+    for (size_t i = 1; i < t.energies.size(); ++i) ASSERT_LT(t.energies[i - 1], t.energies[i]) << what << " at index " << i;
 }
 
 }  // namespace
@@ -68,9 +68,7 @@ TEST_P(Component_MaterialHighEnergy, MatchesThomsonClosedForm) {
     ASSERT_GE(t.energies.back(), 30000.0);
     const auto n = interpolate(t, 30000.0);
     EXPECT_NEAR(1.0 - n.real(), c.oneMinusN, 0.01 * c.oneMinusN);
-    if (c.k > 0) {
-        EXPECT_NEAR(n.imag(), c.k, 0.01 * c.k);
-    }
+    if (c.k > 0) { EXPECT_NEAR(n.imag(), c.k, 0.01 * c.k); }
 }
 
 INSTANTIATE_TEST_SUITE_P(, Component_MaterialHighEnergy,
@@ -180,8 +178,8 @@ TEST(Component_Material, EnergyGridsIncreaseStrictly) {
 
 /** Every material constant rayx ships (Materials.h) must be usable with the builtin database. */
 TEST(Component_Material, EveryShippedMaterialIsSynthesizable) {
-    namespace b = rayx::materials::bulk;
-    namespace t = rayx::materials::thin;
+    namespace b                                             = rayx::materials::bulk;
+    namespace t                                             = rayx::materials::thin;
     const std::vector<std::pair<const char*, Material>> all = {
         {"bulk::Be", b::Be},
         {"bulk::B", b::B},
@@ -281,8 +279,6 @@ TEST(Component_Material, EveryShippedMaterialIsSynthesizable) {
             const auto t = db->getRefractiveIndices(m);
             EXPECT_GE(t.energies.size(), 2u) << name;
             EXPECT_EQ(t.energies.size(), t.refractiveIndices.size()) << name;
-        } catch (const std::exception& e) {
-            ADD_FAILURE() << name << " throws: " << e.what();
-        }
+        } catch (const std::exception& e) { ADD_FAILURE() << name << " throws: " << e.what(); }
     }
 }

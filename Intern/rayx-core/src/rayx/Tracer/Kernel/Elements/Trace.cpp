@@ -1,8 +1,8 @@
 #include "rayx/Tracer/Kernel/Elements/Trace.h"
 
+#include "rayx/Tracer/Kernel/ElectricField.h"
 #include "rayx/Tracer/Kernel/Elements/Behave.h"
 #include "rayx/Tracer/Kernel/Elements/Collision.h"
-#include "rayx/Tracer/Kernel/ElectricField.h"
 #include "rayx/Tracer/Kernel/EventType.h"
 #include "rayx/Tracer/Kernel/RecordEvent.h"
 #include "rayx/Tracer/Kernel/Throw.h"
@@ -10,8 +10,9 @@
 
 namespace rayx::detail::kernel {
 
-#define RAYX_DETAIL_ASSERT_OBJECT_ID_IN_BOUNDS(object_id, numObjects) \
-    RAYX_DETAIL_KERNEL_DEBUG_ASSERT(0 <= object_id && object_id < numObjects, "error: ray object id '%d' is out of bounds [0, %d)", object_id, numObjects);
+#define RAYX_DETAIL_ASSERT_OBJECT_ID_IN_BOUNDS(object_id, numObjects)                                                                          \
+    RAYX_DETAIL_KERNEL_DEBUG_ASSERT(0 <= object_id && object_id < numObjects, "error: ray object id '%d' is out of bounds [0, %d)", object_id, \
+                                    numObjects);
 
 ALPAKA_FN_ACC
 void traceSequential(const int gid, const TraceKernelConstState& __restrict constState, TraceKernelMutableState& __restrict mutableState) {
@@ -78,9 +79,8 @@ void traceNonSequential(const int gid, const TraceKernelConstState& __restrict c
     for (int hitIndex = 0; hitIndex < constState.maxEvents; ++hitIndex) {
         if (isRayTerminated(ray.event_type)) break;
 
-        const auto col =
-            findCollisionWithElements(ray.position, ray.direction, constState.surfaceElementGeometries, constState.objectTransforms,
-                                      constState.surfaceElementObjectIds, constState.numSurfaceElements, ray.rng);
+        const auto col = findCollisionWithElements(ray.position, ray.direction, constState.surfaceElementGeometries, constState.objectTransforms,
+                                                   constState.surfaceElementObjectIds, constState.numSurfaceElements, ray.rng);
 
         // no element was hit. tracing is done!
         if (!col) break;

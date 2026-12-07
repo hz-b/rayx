@@ -5,9 +5,8 @@
 
 #pragma once
 
-#include <optional>
-
 #include <glm.hpp>
+#include <optional>
 
 #include "rayx/Io/Rml/RmlReader.h"
 #include "rayx/Model/model_api.h"

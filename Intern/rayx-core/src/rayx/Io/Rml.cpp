@@ -3,11 +3,10 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <rapidxml.hpp>
 #include <string>
 #include <system_error>
 #include <vector>
-
-#include <rapidxml.hpp>
 
 #include "rayx/Io/Error.h"
 #include "rayx/Io/Logging.h"
@@ -73,8 +72,8 @@ void importCollection(ImportState& state, const rapidxml::xml_node<>* collection
         } else if (tag == "group") {
             auto reader = ObjectReader(node, attributeOr(node, "name", ""), "group", state.file);
             // a group without a placement of its own does not move its children
-            const bool placed = reader.has("worldPosition") || reader.has("worldXdirection") || reader.has("worldYdirection") ||
-                                reader.has("worldZdirection");
+            const bool placed =
+                reader.has("worldPosition") || reader.has("worldXdirection") || reader.has("worldYdirection") || reader.has("worldZdirection");
             const auto groupTransform = placed ? transform * detail::rml::readPlacement(reader) : transform;
             reader.reportUnused();
             importCollection(state, node, groupTransform);

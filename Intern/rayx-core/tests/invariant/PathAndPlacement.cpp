@@ -105,8 +105,8 @@ TEST_P(Invariant_Placement, RigidMotionKeepsLocalResults) {
         {"general rotation and translation", rigidMotion({1, 2, 3}, 1.1, {-300, 40, 2500})},
     };
 
-    const auto base     = placementBeamline();
-    const auto baseRays = trace(base, GetParam());
+    const auto base      = placementBeamline();
+    const auto baseRays  = trace(base, GetParam());
     const auto basePaths = groupPaths(baseRays);
     ASSERT_EQ(static_cast<int>(basePaths.size()), NUM_RAYS);
 

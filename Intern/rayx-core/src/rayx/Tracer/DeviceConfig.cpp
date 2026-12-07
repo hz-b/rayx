@@ -4,9 +4,9 @@
 #include <alpaka/alpaka.hpp>
 #include <exception>
 
-#include "rayx/Tracer/Backends.h"
 #include "rayx/Io/Error.h"
 #include "rayx/Io/Logging.h"
+#include "rayx/Tracer/Backends.h"
 
 namespace {
 

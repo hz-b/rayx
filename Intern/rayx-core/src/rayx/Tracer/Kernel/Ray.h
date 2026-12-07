@@ -56,25 +56,44 @@ inline constexpr bool dependent_false_v = false;
 template <RayAttr A, typename R>
     requires std::is_same_v<std::remove_const_t<R>, Ray>
 ALPAKA_FN_ACC inline auto& mapRayAttr(R& __restrict ray) {
-    if constexpr (A == RayAttr::PathId) return ray.path_id;
-    else if constexpr (A == RayAttr::PathEventId) return ray.path_event_id;
-    else if constexpr (A == RayAttr::PositionX) return ray.position.x;
-    else if constexpr (A == RayAttr::PositionY) return ray.position.y;
-    else if constexpr (A == RayAttr::PositionZ) return ray.position.z;
-    else if constexpr (A == RayAttr::DirectionX) return ray.direction.x;
-    else if constexpr (A == RayAttr::DirectionY) return ray.direction.y;
-    else if constexpr (A == RayAttr::DirectionZ) return ray.direction.z;
-    else if constexpr (A == RayAttr::ElectricFieldX) return ray.electric_field.x;
-    else if constexpr (A == RayAttr::ElectricFieldY) return ray.electric_field.y;
-    else if constexpr (A == RayAttr::ElectricFieldZ) return ray.electric_field.z;
-    else if constexpr (A == RayAttr::OpticalPathLength) return ray.optical_path_length;
-    else if constexpr (A == RayAttr::Energy) return ray.energy;
-    else if constexpr (A == RayAttr::Order) return ray.order;
-    else if constexpr (A == RayAttr::ObjectId) return ray.object_id;
-    else if constexpr (A == RayAttr::SourceId) return ray.source_id;
-    else if constexpr (A == RayAttr::EventType) return ray.event_type;
-    else if constexpr (A == RayAttr::RngCtr) return ray.rng.counter;
-    else static_assert(dependent_false_v<A>, "missing mapping of ray attribute to Ray member");
+    if constexpr (A == RayAttr::PathId)
+        return ray.path_id;
+    else if constexpr (A == RayAttr::PathEventId)
+        return ray.path_event_id;
+    else if constexpr (A == RayAttr::PositionX)
+        return ray.position.x;
+    else if constexpr (A == RayAttr::PositionY)
+        return ray.position.y;
+    else if constexpr (A == RayAttr::PositionZ)
+        return ray.position.z;
+    else if constexpr (A == RayAttr::DirectionX)
+        return ray.direction.x;
+    else if constexpr (A == RayAttr::DirectionY)
+        return ray.direction.y;
+    else if constexpr (A == RayAttr::DirectionZ)
+        return ray.direction.z;
+    else if constexpr (A == RayAttr::ElectricFieldX)
+        return ray.electric_field.x;
+    else if constexpr (A == RayAttr::ElectricFieldY)
+        return ray.electric_field.y;
+    else if constexpr (A == RayAttr::ElectricFieldZ)
+        return ray.electric_field.z;
+    else if constexpr (A == RayAttr::OpticalPathLength)
+        return ray.optical_path_length;
+    else if constexpr (A == RayAttr::Energy)
+        return ray.energy;
+    else if constexpr (A == RayAttr::Order)
+        return ray.order;
+    else if constexpr (A == RayAttr::ObjectId)
+        return ray.object_id;
+    else if constexpr (A == RayAttr::SourceId)
+        return ray.source_id;
+    else if constexpr (A == RayAttr::EventType)
+        return ray.event_type;
+    else if constexpr (A == RayAttr::RngCtr)
+        return ray.rng.counter;
+    else
+        static_assert(dependent_false_v<A>, "missing mapping of ray attribute to Ray member");
 }
 
 }  // namespace rayx::detail

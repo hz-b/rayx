@@ -8,9 +8,9 @@
 #include <alpaka/core/Common.hpp>
 
 #include "rayx/Rays.h"
-#include "rayx/Tracer/Kernel/Rng.h"
-#include "rayx/Tracer/Kernel/RaysView.h"
 #include "rayx/Tracer/Kernel/Ray.h"
+#include "rayx/Tracer/Kernel/RaysView.h"
+#include "rayx/Tracer/Kernel/Rng.h"
 
 namespace rayx::detail::kernel {
 
@@ -31,7 +31,7 @@ ALPAKA_FN_ACC inline Ray loadRay(const int i, const RaysView& __restrict rays) {
     return ray;
 }
 
-ALPAKA_FN_ACC inline void storeRay(const int i, RaysView& __restrict rays, const Ray& __restrict ray) {
+ALPAKA_FN_ACC inline void storeRay(const int i, RaysView& __restrict rays, const Ray& __restrict ray){
 #define X(snake, upper_snake, camel, pascal, type) rays.camel[i] = mapRayAttr<RayAttr::pascal>(ray);
     RAYX_RAY_ATTRS(X)
 #undef X

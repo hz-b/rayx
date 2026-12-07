@@ -34,8 +34,9 @@ enum class EventType {
 /// the name of `eventType`, e.g. "HitElement"; a value outside the enum prints as "EventType(<number>)"
 inline std::ostream& operator<<(std::ostream& os, const EventType eventType) {
     switch (eventType) {
-#define X(name, value) \
-    case EventType::name: return os << #name;
+#define X(name, value)    \
+    case EventType::name: \
+        return os << #name;
         RAYX_EVENT_TYPES(X)
 #undef X
     }
@@ -187,4 +188,4 @@ struct Rays {
     }
 };
 
-}
+}  // namespace rayx

@@ -27,16 +27,26 @@ constexpr int SCHWINGER_TABLE_SIZE = 59;
 
 ALPAKA_FN_ACC inline double schwingerLogX(const int i) {
     constexpr double table[SCHWINGER_TABLE_SIZE] = {
-        -9.210340371976182,  -6.907755278982137,   -6.214608098422191,   -5.521460917862246,  -5.115995809754082,  -4.8283137373023015,
-        -4.605170185988091,  -3.912023005428146,   -3.506557897319982,   -3.2188758248682006, -2.995732273553991,  -2.8134107167600364,
-        -2.659260036932778,  -2.5257286443082556,  -2.4079456086518722,  -2.3025850929940455, -1.8971199848858813, -1.6094379124341003,
-        -1.3862943611198906, -1.2039728043259361,  -1.0498221244986778,  -0.916290731874155,  -0.7985076962177716, -0.6931471805599453,
-        -0.5978370007556204, -0.5108256237659907,  -0.4307829160924542,  -0.35667494393873245, -0.2876820724517809, -0.2231435513142097,
-        -0.16251892949777494, -0.10536051565782628, 0,                   0.22314355131420976, 0.4054651081081644,  0.5596157879354227,
-        0.6931471805599453,  0.8109302162163288,   0.9162907318741551,   1.0116009116784799,  1.0986122886681098,  1.1786549963416462,
-        1.252762968495368,   1.3217558399823195,   1.3862943611198906,   1.4469189829363254,  1.5040773967762742,  1.55814461804655,
-        1.6094379124341003,  1.7047480922384253,   1.791759469228055,    1.8718021769015913,  1.9459101490553132,  2.0149030205422647,
-        2.0794415416798357,  2.1400661634962708,   2.1972245773362196,   2.2512917986064953,  2.302585092994046,
+        -9.210340371976182,   -6.907755278982137,   -6.214608098422191,
+        -5.521460917862246,   -5.115995809754082,   -4.8283137373023015,
+        -4.605170185988091,   -3.912023005428146,   -3.506557897319982,
+        -3.2188758248682006,  -2.995732273553991,   -2.8134107167600364,
+        -2.659260036932778,   -2.5257286443082556,  -2.4079456086518722,
+        -2.3025850929940455,  -1.8971199848858813,  -1.6094379124341003,
+        -1.3862943611198906,  -1.2039728043259361,  -1.0498221244986778,
+        -0.916290731874155,   -0.7985076962177716,  -0.6931471805599453,
+        -0.5978370007556204,  -0.5108256237659907,  -0.4307829160924542,
+        -0.35667494393873245, -0.2876820724517809,  -0.2231435513142097,
+        -0.16251892949777494, -0.10536051565782628, 0,
+        0.22314355131420976,  0.4054651081081644,   0.5596157879354227,
+        0.6931471805599453,   0.8109302162163288,   0.9162907318741551,
+        1.0116009116784799,   1.0986122886681098,   1.1786549963416462,
+        1.252762968495368,    1.3217558399823195,   1.3862943611198906,
+        1.4469189829363254,   1.5040773967762742,   1.55814461804655,
+        1.6094379124341003,   1.7047480922384253,   1.791759469228055,
+        1.8718021769015913,   1.9459101490553132,   2.0149030205422647,
+        2.0794415416798357,   2.1400661634962708,   2.1972245773362196,
+        2.2512917986064953,   2.302585092994046,
     };
     return table[i];
 }
@@ -149,7 +159,8 @@ ALPAKA_FN_ACC Stokes synchrotronStokes(const double energy, const double psi1, c
  *  average over up to ten angles drawn around psi. Also returns the last of those angles.
  */
 ALPAKA_FN_ACC PsiAndStokes dipoleFold(const double psi, const double photonEnergy, const double sigpsi, const double electronEnergy,
-                                      const double criticalEnergy, const model_core::ElectronEnergyOrientation electronEnergyOrientation, Rng& __restrict rng) {
+                                      const double criticalEnergy, const model_core::ElectronEnergyOrientation electronEnergyOrientation,
+                                      Rng& __restrict rng) {
     int ln = static_cast<int>(sigpsi);
     if (sigpsi != 0) {
         if (ln > 10 || ln == 0) ln = 10;
@@ -179,8 +190,8 @@ ALPAKA_FN_ACC PsiAndStokes dipoleFold(const double psi, const double photonEnerg
 double verticalDivergence(const double energy, const double sigv, const double electronEnergy, const double criticalEnergy) {
     const double factorElectronEnergy = ELECTRON_VOLT * 1.0e9 / (ELECTRON_MASS * std::pow(SPEED_OF_LIGHT, 2));
     const double factorOmega =
-        3 * FINE_STRUCTURE_CONSTANT / (4.0 * std::pow(PI, 2) * ELEMENTARY_CHARGE * std::pow(SPEED_OF_LIGHT, 4) * std::pow(ELECTRON_MASS, 2) /
-                                       std::pow(ELECTRON_VOLT * 1.0e9, 2));
+        3 * FINE_STRUCTURE_CONSTANT /
+        (4.0 * std::pow(PI, 2) * ELEMENTARY_CHARGE * std::pow(SPEED_OF_LIGHT, 4) * std::pow(ELECTRON_MASS, 2) / std::pow(ELECTRON_VOLT * 1.0e9, 2));
 
     const double gamma = std::fabs(electronEnergy) * factorElectronEnergy;
     if (gamma == 0.0 || criticalEnergy == 0.0) return 0;
@@ -247,8 +258,8 @@ ALPAKA_FN_ACC PsiAndStokes samplePsiAndStokes(const model_core::DipoleSource& __
     PsiAndStokes result;
     do {
         const double psi = (rng.nextDouble() - 0.5) * 6 * source.verticalDivergence;
-        result = dipoleFold(psi, energy, source.verticalElectronBeamDivergence, source.electronEnergy, source.criticalEnergy,
-                            source.electronEnergyOrientation, rng);
+        result           = dipoleFold(psi, energy, source.verticalElectronBeamDivergence, source.electronEnergy, source.criticalEnergy,
+                                      source.electronEnergyOrientation, rng);
     } while (result.stokes[0] / source.maxIntensity < rng.nextDouble());
 
     result.psi *= 1e-3;  // mrad -> rad
@@ -278,17 +289,17 @@ model_core::DipoleSource toCoreDipoleSource(const model_ir::DipoleSource& source
     };
     core.verticalDivergence =
         verticalDivergence(source.photonEnergy, source.verticalElectronBeamDivergence, source.electronEnergy, source.criticalEnergy);
-    core.maxIntensity = maxIntensity(source.photonEnergy, core.verticalDivergence, source.electronEnergy, source.criticalEnergy,
-                                     source.electronEnergyOrientation);
-    core.maxFlux      = maxFlux(source.photonEnergy, source.energySpread, source.criticalEnergy, core.gamma);
+    core.maxIntensity =
+        maxIntensity(source.photonEnergy, core.verticalDivergence, source.electronEnergy, source.criticalEnergy, source.electronEnergyOrientation);
+    core.maxFlux = maxFlux(source.photonEnergy, source.energySpread, source.criticalEnergy, core.gamma);
     return core;
 }
 
 ALPAKA_FN_ACC Ray genRay(const int rayPathIndex, const int objectId, const model_core::DipoleSource& __restrict source, Rng& __restrict rng) {
     // NOTE: changing call order breaks rng determinism
-    const auto phi    = (rng.nextDouble() - 0.5) * source.horizontalDivergence;
-    const auto pos    = positionOnArc(source, phi, rng);
-    const auto energy = sampleEnergy(source, rng);
+    const auto phi          = (rng.nextDouble() - 0.5) * source.horizontalDivergence;
+    const auto pos          = positionOnArc(source, phi, rng);
+    const auto energy       = sampleEnergy(source, rng);
     const auto psiAndStokes = samplePsiAndStokes(source, energy, rng);
 
     const auto frame = frameFromAngles(phi, psiAndStokes.psi);

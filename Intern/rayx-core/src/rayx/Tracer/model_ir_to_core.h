@@ -20,11 +20,11 @@
 
 #include "rayx/Io/Error.h"
 #include "rayx/Io/Logging.h"
-#include "rayx/Tracer/model_core.h"
+#include "rayx/Model/model_ir.h"
 #include "rayx/Tracer/Kernel/Sources/DipoleSource.h"
 #include "rayx/Tracer/Kernel/Sources/SimpleUndulatorSource.h"
-#include "rayx/Model/model_ir.h"
 #include "rayx/Tracer/Tracer.h"
+#include "rayx/Tracer/model_core.h"
 
 namespace rayx::detail {
 
@@ -368,13 +368,12 @@ inline void collect(Ctx& ctx, const model_ir::BakedMaterialSet& bakedMaterialSet
 
 // TODO: the 8 + 2 * numObjects is kinda obscured here. put it at a cozy place
 inline int toMaxEvents(const rayx::TraceMode& traceMode, size_t numObjects) {
-    return std::visit(overload{
-                          [&](const rayx::TraceModeSequential&) { return static_cast<int>(numObjects); },
-                          [&](const rayx::TraceModeNonSequential& nonSeq) {
-                              return nonSeq.maxEvents ? *nonSeq.maxEvents : static_cast<int>(8 + 2 * numObjects);
-                          },
-                      },
-                      traceMode);
+    return std::visit(
+        overload{
+            [&](const rayx::TraceModeSequential&) { return static_cast<int>(numObjects); },
+            [&](const rayx::TraceModeNonSequential& nonSeq) { return nonSeq.maxEvents ? *nonSeq.maxEvents : static_cast<int>(8 + 2 * numObjects); },
+        },
+        traceMode);
 }
 
 template <typename Acc, typename Queue, typename DevHost, typename DevAcc>
@@ -434,7 +433,7 @@ inline model_core::TraceParams<Acc> toCore(Queue q, DevHost devHost, DevAcc devA
                                      [](const rayx::TraceModeSequential&) { return true; },
                                      [](const rayx::TraceModeNonSequential&) { return false; },
                                  },
-                                 traceParams.traceMode),
+                                     traceParams.traceMode),
         .maxEvents      = toMaxEvents(traceParams.traceMode, numObjects),
         .attrRecordMask = traceParams.attrRecordMask,
         .maxBatchSize   = traceParams.maxBatchSize.value_or(DEFAULT_MAX_BATCH_SIZE),

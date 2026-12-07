@@ -42,7 +42,8 @@ namespace complex {
 /**
  *  The kernel's complex type.
  *
- *  Templated as `tcomplex` so the glm operator overloads below can be parameterised on the scalar. Note alpaka renames this to `alpaka::math::Complex` in 3.0.
+ *  Templated as `tcomplex` so the glm operator overloads below can be parameterised on the scalar. Note alpaka renames this to
+ * `alpaka::math::Complex` in 3.0.
  */
 template <typename T>
 using tcomplex = alpaka::Complex<T>;
@@ -211,9 +212,7 @@ ALPAKA_FN_ACC inline glm::dvec2 arg(const cvec2 v) { return glm::dvec2(arg(v.x),
 
 ALPAKA_FN_ACC inline glm::dvec3 arg(const cvec3 v) { return glm::dvec3(arg(v.x), arg(v.y), arg(v.z)); }
 
-ALPAKA_FN_ACC inline cvec2 polar(const glm::dvec2 mag, const glm::dvec2 theta) {
-    return cvec2(polar(mag.x, theta.x), polar(mag.y, theta.y));
-}
+ALPAKA_FN_ACC inline cvec2 polar(const glm::dvec2 mag, const glm::dvec2 theta) { return cvec2(polar(mag.x, theta.x), polar(mag.y, theta.y)); }
 
 ALPAKA_FN_ACC inline cvec3 polar(const glm::dvec3 mag, const glm::dvec3 theta) {
     return cvec3(polar(mag.x, theta.x), polar(mag.y, theta.y), polar(mag.z, theta.z));
@@ -233,54 +232,52 @@ ALPAKA_FN_ACC inline cvec3 polar(const glm::dvec3 mag, const glm::dvec3 theta) {
 namespace glm {
 
 template <typename T, qualifier Q>
-GLM_FUNC_QUALIFIER GLM_CONSTEXPR vec<3, rayx::detail::complex::tcomplex<T>, Q> operator*(
-    vec<3, rayx::detail::complex::tcomplex<T>, Q> const& v, T scalar) {
+GLM_FUNC_QUALIFIER GLM_CONSTEXPR vec<3, rayx::detail::complex::tcomplex<T>, Q> operator*(vec<3, rayx::detail::complex::tcomplex<T>, Q> const& v,
+                                                                                         T scalar) {
     return vec<3, rayx::detail::complex::tcomplex<T>, Q>(v.x * scalar, v.y * scalar, v.z * scalar);
 }
 
 template <typename T, qualifier Q>
-GLM_FUNC_QUALIFIER GLM_CONSTEXPR vec<3, rayx::detail::complex::tcomplex<T>, Q> operator*(
-    vec<3, T, Q> const& v, rayx::detail::complex::tcomplex<T> scalar) {
+GLM_FUNC_QUALIFIER GLM_CONSTEXPR vec<3, rayx::detail::complex::tcomplex<T>, Q> operator*(vec<3, T, Q> const& v,
+                                                                                         rayx::detail::complex::tcomplex<T> scalar) {
     return vec<3, rayx::detail::complex::tcomplex<T>, Q>(v.x * scalar, v.y * scalar, v.z * scalar);
 }
 
 template <typename T, qualifier Q>
-GLM_FUNC_QUALIFIER GLM_CONSTEXPR vec<3, rayx::detail::complex::tcomplex<T>, Q> operator*(
-    vec<3, rayx::detail::complex::tcomplex<T>, Q> const& v, rayx::detail::complex::tcomplex<T> scalar) {
+GLM_FUNC_QUALIFIER GLM_CONSTEXPR vec<3, rayx::detail::complex::tcomplex<T>, Q> operator*(vec<3, rayx::detail::complex::tcomplex<T>, Q> const& v,
+                                                                                         rayx::detail::complex::tcomplex<T> scalar) {
     return vec<3, rayx::detail::complex::tcomplex<T>, Q>(v.x * scalar, v.y * scalar, v.z * scalar);
 }
 
 template <typename T, qualifier Q>
-GLM_FUNC_QUALIFIER GLM_CONSTEXPR vec<3, rayx::detail::complex::tcomplex<T>, Q> operator*(
-    T scalar, vec<3, rayx::detail::complex::tcomplex<T>, Q> const& v) {
+GLM_FUNC_QUALIFIER GLM_CONSTEXPR vec<3, rayx::detail::complex::tcomplex<T>, Q> operator*(T scalar,
+                                                                                         vec<3, rayx::detail::complex::tcomplex<T>, Q> const& v) {
     return vec<3, rayx::detail::complex::tcomplex<T>, Q>(scalar * v.x, scalar * v.y, scalar * v.z);
 }
 
 template <typename T, qualifier Q>
-GLM_FUNC_QUALIFIER GLM_CONSTEXPR vec<3, rayx::detail::complex::tcomplex<T>, Q> operator*(
-    rayx::detail::complex::tcomplex<T> scalar, vec<3, T, Q> const& v) {
+GLM_FUNC_QUALIFIER GLM_CONSTEXPR vec<3, rayx::detail::complex::tcomplex<T>, Q> operator*(rayx::detail::complex::tcomplex<T> scalar,
+                                                                                         vec<3, T, Q> const& v) {
     return vec<3, rayx::detail::complex::tcomplex<T>, Q>(scalar * v.x, scalar * v.y, scalar * v.z);
 }
 
 template <typename T, qualifier Q>
-GLM_FUNC_QUALIFIER GLM_CONSTEXPR vec<3, rayx::detail::complex::tcomplex<T>, Q> operator*(
-    rayx::detail::complex::tcomplex<T> scalar, vec<3, rayx::detail::complex::tcomplex<T>, Q> const& v) {
+GLM_FUNC_QUALIFIER GLM_CONSTEXPR vec<3, rayx::detail::complex::tcomplex<T>, Q> operator*(rayx::detail::complex::tcomplex<T> scalar,
+                                                                                         vec<3, rayx::detail::complex::tcomplex<T>, Q> const& v) {
     return vec<3, rayx::detail::complex::tcomplex<T>, Q>(scalar * v.x, scalar * v.y, scalar * v.z);
 }
 
 template <typename T, qualifier Q>
-GLM_FUNC_QUALIFIER GLM_CONSTEXPR vec<3, rayx::detail::complex::tcomplex<T>, Q> operator*(
-    mat<3, 3, T, Q> const& m, vec<3, rayx::detail::complex::tcomplex<T>, Q> const& v) {
-    return vec<3, rayx::detail::complex::tcomplex<T>, Q>(m[0][0] * v.x + m[1][0] * v.y + m[2][0] * v.z,
-                                                         m[0][1] * v.x + m[1][1] * v.y + m[2][1] * v.z,
+GLM_FUNC_QUALIFIER GLM_CONSTEXPR vec<3, rayx::detail::complex::tcomplex<T>, Q> operator*(mat<3, 3, T, Q> const& m,
+                                                                                         vec<3, rayx::detail::complex::tcomplex<T>, Q> const& v) {
+    return vec<3, rayx::detail::complex::tcomplex<T>, Q>(m[0][0] * v.x + m[1][0] * v.y + m[2][0] * v.z, m[0][1] * v.x + m[1][1] * v.y + m[2][1] * v.z,
                                                          m[0][2] * v.x + m[1][2] * v.y + m[2][2] * v.z);
 }
 
 template <typename T, qualifier Q>
-GLM_FUNC_QUALIFIER GLM_CONSTEXPR vec<3, rayx::detail::complex::tcomplex<T>, Q> operator*(
-    vec<3, rayx::detail::complex::tcomplex<T>, Q> const& v, mat<3, 3, T, Q> const& m) {
-    return vec<3, rayx::detail::complex::tcomplex<T>, Q>(m[0][0] * v.x + m[0][1] * v.y + m[0][2] * v.z,
-                                                         m[1][0] * v.x + m[1][1] * v.y + m[1][2] * v.z,
+GLM_FUNC_QUALIFIER GLM_CONSTEXPR vec<3, rayx::detail::complex::tcomplex<T>, Q> operator*(vec<3, rayx::detail::complex::tcomplex<T>, Q> const& v,
+                                                                                         mat<3, 3, T, Q> const& m) {
+    return vec<3, rayx::detail::complex::tcomplex<T>, Q>(m[0][0] * v.x + m[0][1] * v.y + m[0][2] * v.z, m[1][0] * v.x + m[1][1] * v.y + m[1][2] * v.z,
                                                          m[2][0] * v.x + m[2][1] * v.y + m[2][2] * v.z);
 }
 

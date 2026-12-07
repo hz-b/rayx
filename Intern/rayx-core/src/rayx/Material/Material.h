@@ -12,4 +12,4 @@ struct Material {
     Density density;  ///< g/cm^3 of the material, must be positive
 };
 
-}
+}  // namespace rayx

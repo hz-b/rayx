@@ -60,10 +60,14 @@ Area readArea(ObjectReader& r, const char* lengthId) {
     const double width  = r.number("totalWidth");
     const double length = r.number(lengthId);
     switch (shape) {
-        case SHAPE_RECTANGLE: return RectArea{.width = width, .height = length};
-        case SHAPE_ELLIPSE: return EllipseArea{.horizontalDiameter = width, .verticalDiameter = length};
-        case SHAPE_TRAPEZOID: return TrapezoidArea{.topWidth = width, .bottomWidth = r.number("totalWidthB"), .height = length};
-        default: r.fail("geometricalShape", "is " + std::to_string(shape) + ", expected 0 (rectangle), 1 (elliptical) or 2 (trapezoid)");
+        case SHAPE_RECTANGLE:
+            return RectArea{.width = width, .height = length};
+        case SHAPE_ELLIPSE:
+            return EllipseArea{.horizontalDiameter = width, .verticalDiameter = length};
+        case SHAPE_TRAPEZOID:
+            return TrapezoidArea{.topWidth = width, .bottomWidth = r.number("totalWidthB"), .height = length};
+        default:
+            r.fail("geometricalShape", "is " + std::to_string(shape) + ", expected 0 (rectangle), 1 (elliptical) or 2 (trapezoid)");
     }
 }
 
@@ -72,8 +76,16 @@ Area readArea(ObjectReader& r, const char* lengthId) {
 //////////////////////////////////////////////////////////////
 
 SlopeError readSlopeError(ObjectReader& r) {
-    const std::initializer_list<std::string_view> ids = {"slopeError", "profileKind", "profileFile", "slopeErrorSag", "slopeErrorMer", "thermalDistortionAmp", "thermalDistortionSigmaX",
-                      "thermalDistortionSigmaZ", "cylindricalBowingAmp", "cylindricalBowingRadius"};
+    const std::initializer_list<std::string_view> ids = {"slopeError",
+                                                         "profileKind",
+                                                         "profileFile",
+                                                         "slopeErrorSag",
+                                                         "slopeErrorMer",
+                                                         "thermalDistortionAmp",
+                                                         "thermalDistortionSigmaX",
+                                                         "thermalDistortionSigmaZ",
+                                                         "cylindricalBowingAmp",
+                                                         "cylindricalBowingRadius"};
 
     // 0 is "Yes", 1 is "No"
     if (!r.has("slopeError") || r.integer("slopeError") != 0) {
@@ -86,7 +98,8 @@ SlopeError readSlopeError(ObjectReader& r) {
 
     if (r.has("profileKind") && r.integer("profileKind") != 2) r.skip("profileKind", "rayx models no surface profile, only the rms slope error");
     r.ignore({"profileKind", "profileFile"});
-    for (const auto* id : {"thermalDistortionAmp", "thermalDistortionSigmaX", "thermalDistortionSigmaZ", "cylindricalBowingAmp", "cylindricalBowingRadius"})
+    for (const auto* id :
+         {"thermalDistortionAmp", "thermalDistortionSigmaX", "thermalDistortionSigmaZ", "cylindricalBowingAmp", "cylindricalBowingRadius"})
         r.skipUnless(id, 0.0, "rayx models no thermal distortion or cylindrical bowing, only the rms slope error");
     r.ignore(ids);
     return error;
@@ -106,8 +119,8 @@ Material readMaterial(ObjectReader& r, const std::string& formulaId, const std::
         density = r.number(densityId);
     } else if (const auto d = rayUiDensity(formula)) {
         density = *d;
-        RAYX_VERB << "RAY-UI import: " << r.describe() << ": no parameter '" << densityId << "', taking RAY-UI's density " << density
-                  << " g/cm^3 of " << formula;
+        RAYX_VERB << "RAY-UI import: " << r.describe() << ": no parameter '" << densityId << "', taking RAY-UI's density " << density << " g/cm^3 of "
+                  << formula;
     } else {
         r.fail(densityId, "is missing, and RAY-UI has no density of '" + formula + "'");
     }
@@ -153,18 +166,19 @@ CoatingLayer readNumberedLayer(ObjectReader& r, const std::string& suffix) {
  *    top, repeated cyclically up to NumberOfLayer layers
  */
 Coating readCoating(ObjectReader& r) {
-    const std::initializer_list<std::string_view> ids = {"surfaceCoating", "coatingFile", "numberLayer", "NumberOfLayer", "Coating", "materialCoating", "thicknessCoating",
-                             "roughnessCoating", "densityCoating", "materialTopLayer", "thicknessTopLayer", "roughnessTopLayer", "densityTopLayer",
-                             "materialCoating1", "thicknessCoating1", "roughnessCoating1", "densityCoating1", "materialCoating2",
-                             "thicknessCoating2", "roughnessCoating2", "densityCoating2"};
+    const std::initializer_list<std::string_view> ids = {
+        "surfaceCoating",    "coatingFile",       "numberLayer",       "NumberOfLayer",     "Coating",           "materialCoating",
+        "thicknessCoating",  "roughnessCoating",  "densityCoating",    "materialTopLayer",  "thicknessTopLayer", "roughnessTopLayer",
+        "densityTopLayer",   "materialCoating1",  "thicknessCoating1", "roughnessCoating1", "densityCoating1",   "materialCoating2",
+        "thicknessCoating2", "roughnessCoating2", "densityCoating2"};
 
     const int type = r.has("surfaceCoating") ? r.integer("surfaceCoating") : COATING_NONE;
 
     // lateral thickness gradients of the coating
     for (const auto* id : {"lateralThicknessGradientCoating", "lateralThicknessGradientCoating1"})
         if (type != COATING_NONE) r.skipUnless(id, 0.0, "rayx models no lateral thickness gradient of a coating");
-    r.ignore({"lateralThicknessGradientCoating", "lateralThicknessGradientCoating1", "gradientC1B1", "gradientC1B2", "gradientC1B3",
-              "gradientC1B4", "gradientC1B5", "gradientC1B6", "gradientC1B7", "gradientC1B8"});
+    r.ignore({"lateralThicknessGradientCoating", "lateralThicknessGradientCoating1", "gradientC1B1", "gradientC1B2", "gradientC1B3", "gradientC1B4",
+              "gradientC1B5", "gradientC1B6", "gradientC1B7", "gradientC1B8"});
 
     if (type != COATING_NONE && r.has("coatingFile") && !r.text("coatingFile").empty())
         r.skip("coatingFile", "rayx reads no coating file, only the layers given in the beamline file");
@@ -278,12 +292,44 @@ void skipMaterial(ObjectReader& r, const char* what) {
         r.ignore("reflectivityType");
 
     // reflectivitySenkrecht, reflectivityParallel, reflectivityPhase: Ray-UI's display of the reflectivity it derives
-    r.ignore({"reflectivitySenkrecht", "reflectivityParallel", "reflectivityPhase", "materialSubstrate", "elementSubstrate", "densitySubstrate",
-              "roughnessSubstrate", "surfaceCoating", "coatingFile", "numberLayer", "NumberOfLayer", "Coating", "materialCoating", "thicknessCoating",
-              "roughnessCoating", "densityCoating", "materialTopLayer", "thicknessTopLayer", "roughnessTopLayer", "densityTopLayer",
-              "materialCoating1", "thicknessCoating1", "roughnessCoating1", "densityCoating1", "materialCoating2", "thicknessCoating2",
-              "roughnessCoating2", "densityCoating2", "lateralThicknessGradientCoating", "lateralThicknessGradientCoating1", "gradientC1B1",
-              "gradientC1B2", "gradientC1B3", "gradientC1B4", "gradientC1B5", "gradientC1B6", "gradientC1B7", "gradientC1B8"});
+    r.ignore({"reflectivitySenkrecht",
+              "reflectivityParallel",
+              "reflectivityPhase",
+              "materialSubstrate",
+              "elementSubstrate",
+              "densitySubstrate",
+              "roughnessSubstrate",
+              "surfaceCoating",
+              "coatingFile",
+              "numberLayer",
+              "NumberOfLayer",
+              "Coating",
+              "materialCoating",
+              "thicknessCoating",
+              "roughnessCoating",
+              "densityCoating",
+              "materialTopLayer",
+              "thicknessTopLayer",
+              "roughnessTopLayer",
+              "densityTopLayer",
+              "materialCoating1",
+              "thicknessCoating1",
+              "roughnessCoating1",
+              "densityCoating1",
+              "materialCoating2",
+              "thicknessCoating2",
+              "roughnessCoating2",
+              "densityCoating2",
+              "lateralThicknessGradientCoating",
+              "lateralThicknessGradientCoating1",
+              "gradientC1B1",
+              "gradientC1B2",
+              "gradientC1B3",
+              "gradientC1B4",
+              "gradientC1B5",
+              "gradientC1B6",
+              "gradientC1B7",
+              "gradientC1B8"});
 }
 
 /// the efficiency model of a grating or zone plate, which rayx does not have: it diffracts every ray into the order
@@ -338,10 +384,14 @@ GratingBehavior readGratingBehavior(ObjectReader& r) {
 FigureRotation readFigureRotation(ObjectReader& r) {
     const int v = r.integer("figureRotation");
     switch (v) {
-        case 0: return FigureRotation::Yes;
-        case 1: return FigureRotation::Plane;
-        case 2: return FigureRotation::A11;
-        default: r.fail("figureRotation", "is " + std::to_string(v) + ", expected 0 (yes), 1 (plane) or 2 (a11)");
+        case 0:
+            return FigureRotation::Yes;
+        case 1:
+            return FigureRotation::Plane;
+        case 2:
+            return FigureRotation::A11;
+        default:
+            r.fail("figureRotation", "is " + std::to_string(v) + ", expected 0 (yes), 1 (plane) or 2 (a11)");
     }
 }
 
@@ -387,7 +437,8 @@ SurfaceElement translateToroid(ObjectReader& r, const glm::dmat4& t) {
 
 SurfaceElement translateCylinder(ObjectReader& r, const glm::dmat4& t) {
     const int direction = r.integer("bendingRadius");
-    if (direction != 0 && direction != 1) r.fail("bendingRadius", "is " + std::to_string(direction) + ", expected 0 (long radius R) or 1 (short radius rho)");
+    if (direction != 0 && direction != 1)
+        r.fail("bendingRadius", "is " + std::to_string(direction) + ", expected 0 (long radius R) or 1 (short radius rho)");
     return mirror(r, t,
                   CylinderCurvature{
                       .direction         = direction == 0 ? CylinderDirection::LongRadiusR : CylinderDirection::ShortRadiusRho,
@@ -437,9 +488,15 @@ SurfaceElement translateParaboloid(ObjectReader& r, const glm::dmat4& axisTransf
 
     double a11 = 1;
     switch (readFigureRotation(r)) {
-        case FigureRotation::Yes: a11 = 1; break;
-        case FigureRotation::Plane: a11 = 0; break;
-        case FigureRotation::A11: a11 = r.number("parameter_a11"); break;
+        case FigureRotation::Yes:
+            a11 = 1;
+            break;
+        case FigureRotation::Plane:
+            a11 = 0;
+            break;
+        case FigureRotation::A11:
+            a11 = r.number("parameter_a11");
+            break;
     }
     r.ignore("parameter_a11");
 
@@ -474,10 +531,23 @@ SurfaceElement translateExpertsOptics(ObjectReader& r, const glm::dmat4& t) {
         r.ignore("surfaceBending");
         r.skip("tangentAngleBeta", "rayx's cubic surface takes one tangent angle, tangentAngleAlpha");
         curvature = CubicCurvature{
-            .a11 = r.number("A11"), .a12 = r.number("A12"), .a13 = r.number("A13"), .a14 = r.number("A14"), .a22 = r.number("A22"),
-            .a23 = r.number("A23"), .a24 = r.number("A24"), .a33 = r.number("A33"), .a34 = r.number("A34"), .a44 = r.number("A44"),
-            .b12 = b[0],            .b13 = b[1],            .b21 = b[2],            .b23 = b[3],            .b31 = b[4],
-            .b32 = b[5],            .psi = degToRad(r.number("tangentAngleAlpha")),
+            .a11 = r.number("A11"),
+            .a12 = r.number("A12"),
+            .a13 = r.number("A13"),
+            .a14 = r.number("A14"),
+            .a22 = r.number("A22"),
+            .a23 = r.number("A23"),
+            .a24 = r.number("A24"),
+            .a33 = r.number("A33"),
+            .a34 = r.number("A34"),
+            .a44 = r.number("A44"),
+            .b12 = b[0],
+            .b13 = b[1],
+            .b21 = b[2],
+            .b23 = b[3],
+            .b31 = b[4],
+            .b32 = b[5],
+            .psi = degToRad(r.number("tangentAngleAlpha")),
         };
     } else {
         // a quadric has no tangent angles; they place the element, as grazingIncAngle does for the others
@@ -524,10 +594,17 @@ SurfaceElement translateRzp(ObjectReader& r, const glm::dmat4& t) {
     Curvature curvature;
     const int curvatureType = r.integer("curvatureType");
     switch (curvatureType) {
-        case 0: curvature = FlatCurvature{}; break;
-        case 1: curvature = readToroid(r); break;
-        case 2: curvature = SphereCurvature{.radius = r.number("longRadius")}; break;
-        default: r.fail("curvatureType", "is " + std::to_string(curvatureType) + ", expected 0 (planar), 1 (toroidal) or 2 (spherical)");
+        case 0:
+            curvature = FlatCurvature{};
+            break;
+        case 1:
+            curvature = readToroid(r);
+            break;
+        case 2:
+            curvature = SphereCurvature{.radius = r.number("longRadius")};
+            break;
+        default:
+            r.fail("curvatureType", "is " + std::to_string(curvatureType) + ", expected 0 (planar), 1 (toroidal) or 2 (spherical)");
     }
     r.ignore({"longRadius", "shortRadius"});
 
@@ -544,7 +621,8 @@ SurfaceElement translateRzp(ObjectReader& r, const glm::dmat4& t) {
 
     for (const auto* id : {"elementOffsetZ", "elementOffsetZmanual", "meridionalIncidenceBeamDivergence"})
         r.skipUnless(id, 0.0, "rayx places the zone plate's pattern at the element's center");
-    r.ignore({"elementOffsetZType", "elementOffsetZ", "elementOffsetZmanual", "meridionalIncidenceBeamDivergence", "meridionalIncidenceFocusDistance"});
+    r.ignore(
+        {"elementOffsetZType", "elementOffsetZ", "elementOffsetZmanual", "meridionalIncidenceBeamDivergence", "meridionalIncidenceFocusDistance"});
 
     // results Ray-UI computes from the design, for display
     r.ignore({"betaDiffraction", "zDcalc", "xDcalc", "Dz", "Dx", "stretchXdirection"});
@@ -575,8 +653,8 @@ SurfaceElement translateCrystal(ObjectReader& r, const glm::dmat4& t) {
     auto slopeError = readSlopeError(r);
 
     // what Ray-UI computed the structure factors and the d spacing from
-    r.ignore({"crystalType", "crystalMaterial", "latticeStructure", "latticeConstant", "latticeConstantSecond", "firstMillerIndex", "secondMillerIndex",
-              "thirdMillerIndex", "offsetAngleType"});
+    r.ignore({"crystalType", "crystalMaterial", "latticeStructure", "latticeConstant", "latticeConstantSecond", "firstMillerIndex",
+              "secondMillerIndex", "thirdMillerIndex", "offsetAngleType"});
     if (r.has("dSpacingGradientSwitch") && r.integer("dSpacingGradientSwitch") != 0)
         r.skip("dSpacingGradientSwitch", "rayx models no gradient of the crystal's d spacing");
     r.ignore({"dSpacingGradientSwitch", "dSpacingGradient"});
@@ -648,7 +726,7 @@ SurfaceElement translateFoil(ObjectReader& r, const glm::dmat4& t) {
 
     const auto behavior = FoilBehavior{
         .substrate          = readSubstrate(r),
-        .substrateThickness = r.number("thicknessSubstrate"),                     // nm
+        .substrateThickness = r.number("thicknessSubstrate"),  // nm
         .coating            = readCoating(r),
     };
     skipSubstrateRoughness(r);

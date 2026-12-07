@@ -10,13 +10,12 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
-#include <ostream>
 #include <map>
+#include <ostream>
 #include <string>
 #include <vector>
-
-#include <cstdlib>
 
 #include "pipeline/PipelineSupport.h"
 #include "support/Backends.h"
@@ -25,7 +24,6 @@
 using namespace rayx;
 using namespace rayx::test;
 using namespace rayx::test::pipeline;
-
 
 namespace {
 
@@ -42,13 +40,14 @@ enum Outcome { Rejected = 10, Accepted = 11, OtherException = 12 };
 
 /// source, detector, with the source's energy distribution replaced
 Beamline withEnergy(const Distribution& energy) {
-    auto source       = pointSource(10);
-    source.rayEnergy  = energy;
+    auto source      = pointSource(10);
+    source.rayEnergy = energy;
     return Beamline{{source, detector(screenAt({0, 0, 100}))}};
 }
 
 WeightedValuesDistribution weighted(std::vector<double> values, std::vector<double> weights, const bool smooth) {
-    return WeightedValuesDistribution{.values = std::move(values), .weights = WeightedValuesDistribution::Weights{.values = std::move(weights), .smooth = smooth}};
+    return WeightedValuesDistribution{.values  = std::move(values),
+                                      .weights = WeightedValuesDistribution::Weights{.values = std::move(weights), .smooth = smooth}};
 }
 
 Beamline simple() { return Beamline{{pointSource(10), detector(screenAt({0, 0, 100}))}}; }
@@ -103,9 +102,7 @@ TEST_P(Validation_InvalidInput, IsRejected) {
             const auto rays = trace(c.beamline(), device, c.options);
             fprintf(stderr, "%s: accepted, %d events\n", c.name, rays.size());
             std::exit(Accepted);
-        } catch (const InvalidInputError&) {
-            std::exit(Rejected);
-        } catch (const std::exception& e) {
+        } catch (const InvalidInputError&) { std::exit(Rejected); } catch (const std::exception& e) {
             fprintf(stderr, "%s: threw something else than InvalidInputError: %s\n", c.name, e.what());
             std::exit(OtherException);
         }
@@ -114,4 +111,3 @@ TEST_P(Validation_InvalidInput, IsRejected) {
 }
 
 INSTANTIATE_TEST_SUITE_P(, Validation_InvalidInput, testing::ValuesIn(invalidCases()), [](const auto& info) { return std::string(info.param.name); });
-

@@ -1,3 +1,5 @@
+#include "rayx/Tracer/Kernel/Rng.h"
+
 #include <gtest/gtest.h>
 
 #include <array>
@@ -5,7 +7,6 @@
 #include <limits>
 #include <vector>
 
-#include "rayx/Tracer/Kernel/Rng.h"
 #include "support/Backends.h"
 #include "support/DeviceRun.h"
 #include "support/Statistics.h"
@@ -162,8 +163,7 @@ TEST_P(Component_RngTruncatedNormal, MomentsAndWindow) {
 // windows on both sides of the switch between the two proposals, at sqrt(2 pi) standard deviations
 INSTANTIATE_TEST_SUITE_P(, Component_RngTruncatedNormal,
                          testing::Values(TruncatedWindow{"SymmetricNarrow", 0, 1, -1, 1}, TruncatedWindow{"AsymmetricWide", 0, 1, -0.5, 3},
-                                         TruncatedWindow{"OneSidedBelowSwitch", 0, 1, 0, 2.4},
-                                         TruncatedWindow{"OneSidedAboveSwitch", 0, 1, 0, 2.6},
+                                         TruncatedWindow{"OneSidedBelowSwitch", 0, 1, 0, 2.4}, TruncatedWindow{"OneSidedAboveSwitch", 0, 1, 0, 2.6},
                                          TruncatedWindow{"LowerHalf", 0, 1, -INFINITY, 0}, TruncatedWindow{"Tiny", 0, 1, -0.01, 0.02},
                                          TruncatedWindow{"Scaled", 10, 0.2, 9.9, 10.3}),
                          [](const auto& info) { return std::string(info.param.name); });
