@@ -29,6 +29,26 @@ double segmentMoment(const double a, const double b, const double fa, const doub
     return c0 * (std::pow(b, k + 1) - std::pow(a, k + 1)) / (k + 1) + c1 * (std::pow(b, k + 2) - std::pow(a, k + 2)) / (k + 2);
 }
 
+/// the modified Bessel function K_nu(z) = integral over t from 0 to infinity of exp(-z cosh t) cosh(nu t), z > 0
+double besselK(const double nu, const double z) {
+    constexpr double h = 0.02;
+    double sum         = 0.5 * std::exp(-z);
+    for (int i = 1; z * std::cosh(h * i) < 60.0; ++i) sum += std::exp(-z * std::cosh(h * i)) * std::cosh(nu * h * i);
+    return h * sum;
+}
+
+/**
+ *  the intensity of bending magnet radiation at vertical angle psi [rad], up to a factor that does not depend on psi
+ *  (K.-J. Kim, X-Ray Data Booklet, section 2.1): with X = gamma psi, y = E / E_c and xi = y (1 + X^2)^(3/2) / 2
+ *      (1 + X^2)^2 [K_{2/3}(xi)^2 + X^2 / (1 + X^2) K_{1/3}(xi)^2]
+ */
+double bendingMagnetIntensity(const double psi, const double gamma, const double y) {
+    const double X2 = gamma * psi * gamma * psi;
+    const double xi = 0.5 * y * std::pow(1.0 + X2, 1.5);
+    const double k2 = besselK(2.0 / 3.0, xi), k1 = besselK(1.0 / 3.0, xi);
+    return (1.0 + X2) * (1.0 + X2) * (k2 * k2 + X2 / (1.0 + X2) * k1 * k1);
+}
+
 constexpr double SQRT12 = 3.4641016151377544;
 
 }  // namespace
@@ -214,3 +234,97 @@ TEST_P(Analytic_OriginShift, NegativeShiftConvergesOntoTheOrigin) {
 }
 
 INSTANTIATE_TEST_SUITE_P(, Analytic_OriginShift, testing::ValuesIn(backends()), backendName);
+
+//////////////////////////////////////////////////////////////
+// dipole source
+//////////////////////////////////////////////////////////////
+
+namespace {
+
+struct DipoleCase {
+    double photonEnergy;  ///< [eV]
+    double energySpread;  ///< [eV]
+    double lo, hi;        ///< the angles of the rays with energies in [lo, hi] are checked [eV]
+};
+
+}  // namespace
+
+class Analytic_DipoleSource : public testing::TestWithParam<DeviceType> {};
+
+/**
+ *  A dipole emits its photons of energy E with vertical angles distributed as the bending magnet radiation's intensity
+ *  at E (bendingMagnetIntensity above), here without an electron beam divergence. The source cuts the angles off far
+ *  out in the tails, where exactly is not specified, so the check is conditional on |psi| < psiMax, the angle beyond which the
+ *  intensity stays below a tenth of its largest value: the fractions of the rays in six equal bins of |psi| / psiMax
+ *  must match the integral of the intensity over them, and as many rays must go up as down.
+ *
+ *  The cases: 500 eV, below the critical energy of 2.5 keV; 10 eV, where the intensity is largest off axis; and a band
+ *  of 400 .. 1600 eV, checked at its upper end, whose intensity exceeds that at the band's centre. For the band, the
+ *  intensity is taken at the mean energy of the checked slice, which is narrow enough for that.
+ */
+TEST_P(Analytic_DipoleSource, VerticalAnglesFollowTheSynchrotronRadiation) {
+    constexpr double electronEnergy = 1.7;    // [GeV]
+    constexpr double criticalEnergy = 2.505;  // [keV]
+    const double gamma              = electronEnergy / 0.51099895e-3;
+
+    for (const auto& c : {DipoleCase{500.0, 0.0, 499.0, 501.0}, DipoleCase{10.0, 0.0, 9.0, 11.0}, DipoleCase{1000.0, 1200.0, 1500.0, 1600.0}}) {
+        SCOPED_TRACE(testing::Message() << c.photonEnergy << " eV, spread " << c.energySpread << " eV");
+
+        const auto source = DipoleSource{.globalTransform                = glm::dmat4(1.0),
+                                         .numRays                        = 400000,
+                                         .bendingRadius                  = 4.35,
+                                         .electronEnergyOrientation      = ElectronEnergyOrientation::Clockwise,
+                                         .width                          = 0.0,
+                                         .height                         = 0.0,
+                                         .electronEnergy                 = electronEnergy,
+                                         .criticalEnergy                 = criticalEnergy,
+                                         .photonEnergy                   = c.photonEnergy,
+                                         .verticalElectronBeamDivergence = 0.0,
+                                         .energySpread                   = c.energySpread,
+                                         .horizontalDivergence           = 1e-3};
+        const auto rays   = trace(Beamline{{source}}, GetParam());
+
+        std::vector<double> angles;
+        Moments energy;
+        for (const int i : emissions(rays)) {
+            if (rays.energy[i] < c.lo || rays.energy[i] > c.hi) continue;
+            angles.push_back(psiOf(direction(rays, i)));
+            energy.add(rays.energy[i]);
+        }
+        ASSERT_GT(angles.size(), 10000u);
+
+        const double y = energy.mean / (criticalEnergy * 1000.0);
+        const auto f   = [&](const double psi) { return bendingMagnetIntensity(psi, gamma, y); };
+
+        double largest = 0.0, psiMax = 0.0;
+        for (double psi = 0.0; psi < 50.0 / gamma; psi += 0.01 / gamma) largest = std::max(largest, f(psi));
+        for (double psi = 0.0; psi < 50.0 / gamma; psi += 0.01 / gamma)
+            if (f(psi) > largest / 10) psiMax = psi;
+
+        constexpr int bins = 6, steps = 100;
+        std::vector<double> expected(bins, 0.0);
+        double total = 0.0;
+        for (int k = 0; k < bins; ++k) {
+            for (int j = 0; j < steps; ++j) expected[k] += f((k + (j + 0.5) / steps) * psiMax / bins);
+            total += expected[k];
+        }
+
+        std::vector<int> observed(bins, 0);
+        int inside = 0, up = 0;
+        for (const double psi : angles) {
+            if (std::abs(psi) >= psiMax) continue;
+            ++observed[std::min(static_cast<int>(std::abs(psi) / psiMax * bins), bins - 1)];
+            ++inside;
+            up += psi > 0;
+        }
+
+        EXPECT_NEAR(static_cast<double>(up) / inside, 0.5, K_SIGMA * standardErrorOfFraction(0.5, inside)) << "rays going up";
+        for (int k = 0; k < bins; ++k) {
+            const double p = expected[k] / total;
+            EXPECT_NEAR(static_cast<double>(observed[k]) / inside, p, K_SIGMA * standardErrorOfFraction(p, inside))
+                << "bin " << k << " of |psi| < " << psiMax * 1000 << " mrad";
+        }
+    }
+}
+
+INSTANTIATE_TEST_SUITE_P(, Analytic_DipoleSource, testing::ValuesIn(backends()), backendName);

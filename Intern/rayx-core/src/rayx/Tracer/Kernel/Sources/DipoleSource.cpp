@@ -1,5 +1,6 @@
 #include "rayx/Tracer/Kernel/Sources/DipoleSource.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <glm.hpp>
@@ -200,23 +201,29 @@ double verticalDivergence(const double energy, const double sigv, const double e
 }
 
 /**
- *  the largest intensity over the vertical angle, found by walking up from -verDivergence until it falls again. The
- *  fold draws random numbers, so they come from a fixed counter: the bound must not change between traces.
+ *  the largest intensity over the vertical angles and photon energies that samplePsiAndStokes draws, which it rejects
+ *  against: a smaller bound would flatten the peak of the angular distribution. It is searched on a grid over all of
+ *  them, because the intensity is largest off axis at low energies. Angles of either sign have the same intensity.
  */
-double maxIntensity(const double photonEnergy, const double verDivergence, const double electronEnergy, const double criticalEnergy,
-                    const model_core::ElectronEnergyOrientation electronEnergyOrientation) {
-    auto rng    = Rng(RngCtr(0));
-    double smax = 0.0;
-    double psi  = -verDivergence;
-    for (int i = 1; i < 250; i++) {
-        psi += 0.05;
-        const auto s = dipoleFold(psi, photonEnergy, 1.0, electronEnergy, criticalEnergy, electronEnergyOrientation, rng);
-        if (smax < s.stokes[2] + s.stokes[3])
-            smax = s.stokes[2] + s.stokes[3];
-        else
-            break;
+double maxIntensity(const double photonEnergy, const double energySpread, const double verDivergence, const double electronEnergy,
+                    const double criticalEnergy, const model_core::ElectronEnergyOrientation electronEnergyOrientation) {
+    constexpr int numEnergies = 50;
+    constexpr int numAngles   = 100;
+
+    const double emin = std::max(photonEnergy - energySpread / 2, 0.0);
+    const double emax = photonEnergy + energySpread / 2;
+
+    double result = 0.0;
+    for (int i = 0; i <= (emax > emin ? numEnergies : 0); ++i) {
+        const double energy = emin + (emax - emin) * i / numEnergies;
+        if (energy <= 0.0) continue;
+        for (int j = 0; j <= numAngles; ++j) {
+            const double psi    = 3 * verDivergence * j / numAngles;
+            const Stokes stokes = synchrotronStokes(energy, psi, psi, electronEnergy, criticalEnergy, electronEnergyOrientation);
+            result              = std::max(result, stokes[2] + stokes[3]);
+        }
     }
-    return smax;
+    return result;
 }
 
 /// the largest flux within the energy spread around `photonEnergy`
@@ -289,9 +296,9 @@ model_core::DipoleSource toCoreDipoleSource(const model_ir::DipoleSource& source
     };
     core.verticalDivergence =
         verticalDivergence(source.photonEnergy, source.verticalElectronBeamDivergence, source.electronEnergy, source.criticalEnergy);
-    core.maxIntensity =
-        maxIntensity(source.photonEnergy, core.verticalDivergence, source.electronEnergy, source.criticalEnergy, source.electronEnergyOrientation);
-    core.maxFlux = maxFlux(source.photonEnergy, source.energySpread, source.criticalEnergy, core.gamma);
+    core.maxIntensity = maxIntensity(source.photonEnergy, source.energySpread, core.verticalDivergence, source.electronEnergy, source.criticalEnergy,
+                                     source.electronEnergyOrientation);
+    core.maxFlux      = maxFlux(source.photonEnergy, source.energySpread, source.criticalEnergy, core.gamma);
     return core;
 }
 
