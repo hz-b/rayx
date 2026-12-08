@@ -1,0 +1,39 @@
+#include "rayx/Tracer/Kernel/Elements/RefractiveIndex.h"
+
+namespace rayx::detail {
+
+ALPAKA_FN_ACC
+complex::Complex getRefractiveIndex(const double energy, const int material, const model_core::MaterialTable& materials) {
+    if (material < 0) return complex::Complex(1.0, 0.0);  // vacuum
+
+    // TODO: an out-of-range material index is a broken beamline. report it once we decide how a
+    // kernel reports a broken beamline.
+    if (material >= materials.numMaterials) return complex::Complex(1.0, 0.0);
+
+    const auto first = materials.offsets[material];
+    const auto last  = materials.offsets[material + 1];  // exclusive
+    // TODO: an empty range means the material was never baked. same question as above.
+    if (first >= last) return complex::Complex(1.0, 0.0);
+
+    auto low  = static_cast<int>(first);
+    auto high = static_cast<int>(last) - 1;
+
+    // TODO: outside the tabulated range the value is clamped to the nearest end rather than
+    // extrapolated or refused. confirm that this is what we want.
+    if (energy <= materials.energies[low]) return materials.refractiveIndices[low];
+    if (energy >= materials.energies[high]) return materials.refractiveIndices[high];
+
+    // invariant: energies[low] <= energy < energies[high], and the energies increase strictly
+    while (high - low > 1) {
+        const auto center = (low + high) / 2;
+        if (energy < materials.energies[center])
+            high = center;
+        else
+            low = center;
+    }
+
+    const auto t = (energy - materials.energies[low]) / (materials.energies[high] - materials.energies[low]);
+    return materials.refractiveIndices[low] + t * (materials.refractiveIndices[high] - materials.refractiveIndices[low]);
+}
+
+}  // namespace rayx::detail

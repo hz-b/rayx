@@ -3,12 +3,15 @@ include(CheckLanguage)
 
 # --- alpaka ---
 
+# alpaka serial backend: always part of the build, next to openmp when that is found, so the two cpu backends can be
+# compared within one build
+set(alpaka_ACC_CPU_B_SEQ_T_SEQ_ENABLE ON CACHE BOOL "" FORCE)
+
 # alpaka openmp backend
 if(RAYX_ENABLE_OPENMP)
     find_package(OpenMP COMPONENTS CXX)
     if(OpenMP_CXX_FOUND)
        set(alpaka_ACC_CPU_B_OMP2_T_SEQ_ENABLE ON CACHE BOOL "" FORCE)
-       set(alpaka_ACC_CPU_B_SEQ_T_SEQ_ENABLE OFF CACHE BOOL "" FORCE)
     else()
         if(RAYX_REQUIRE_OPENMP)
             message(FATAL_ERROR "No OpenMP CXX compiler found by CMake, but 'RAYX_REQUIRE_OPENMP is set.'")
@@ -17,11 +20,9 @@ if(RAYX_ENABLE_OPENMP)
         endif()
 
         set(alpaka_ACC_CPU_B_OMP2_T_SEQ_ENABLE OFF CACHE BOOL "" FORCE)
-        set(alpaka_ACC_CPU_B_SEQ_T_SEQ_ENABLE ON CACHE BOOL "" FORCE)
     endif()
 else() # setting could be cached so force it off
     set(alpaka_ACC_CPU_B_OMP2_T_SEQ_ENABLE OFF CACHE BOOL "" FORCE)
-    set(alpaka_ACC_CPU_B_SEQ_T_SEQ_ENABLE ON CACHE BOOL "" FORCE)
 endif()
 
 # alpaka cuda backend

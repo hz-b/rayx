@@ -10,41 +10,82 @@ on:
     branches:
       - '**'     # Run for all pull requests
 
+# a newer push makes the runs of the older one obsolete
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
-  rml: Intern/rayx-core/tests/input/METRIX_U41_G1_H1_318eV_PS_MLearn_v114.rml
+  rml: Scripts/benchmark-inputs/METRIX_U41_G1_H1_318eV_PS_MLearn_v114.rml
 
 jobs:
-  nix:
+  # build and test in the dev shell of each supported compiler. -i: without it cmake finds the libraries of the runner
+  test:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        target: [rayx, rayx-cuda, rayx-tests, rayx-ui, rayx-docker, rayx-cuda-docker]
+        shell: [gcc14, clang21]
+        type: [Release, Debug]
+        cuda: ['OFF']
+        include: # the runners have no gpu: these check that the cuda build compiles, and test on the cpu
+          - { shell: gcc14-cuda, type: Release, cuda: 'ON' }
+          - { shell: gcc14-cuda, type: Debug, cuda: 'ON' }
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Install Nix
         uses: DeterminateSystems/determinate-nix-action@v3
 
-      - name: Enable Nix flakes
+      - name: configure
         run: |
-          mkdir -p ~/.config/nix
-          echo "experimental-features = nix-command flakes" >> ~/.config/nix/nix.conf
+          nix develop -i .#${{ matrix.shell }} -c cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=${{ matrix.type }} \
+            -DRAYX_ENABLE_CUDA=${{ matrix.cuda }} \
+            -DRAYX_REQUIRE_CUDA=${{ matrix.cuda }} \
+            -DCMAKE_CUDA_ARCHITECTURES=75 \
+            -DRAYX_REQUIRE_OPENMP=ON \
+            -DRAYX_REQUIRE_H5=ON \
+            -DRAYX_BUILD_RAYX_CLI=OFF \
+            -DRAYX_BUILD_RAYX_UI=OFF \
+            -DRAYX_BUILD_RAYX_TESTS=ON \
+            -DRAYX_WERROR=OFF
 
       - name: build
+        run: nix develop -i .#${{ matrix.shell }} -c cmake --build build --target rayx-core-tests
+
+      - name: test
         run: |
-          nix build .#${{ matrix.target }}
+          type=${{ matrix.type }}
+          nix develop -i .#${{ matrix.shell }} -c build/bin/${type,,}/rayx-core-tests
+
+  # build what users get
+  package:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [rayx, rayx-cuda, rayx-ui, rayx-docker, rayx-cuda-docker]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Nix
+        uses: DeterminateSystems/determinate-nix-action@v3
+
+      - name: build
+        run: nix build -L .#${{ matrix.target }}
 
       - name: run rayx (cli)
         if: matrix.target == 'rayx' || matrix.target == 'rayx-cuda'
-        run: |
-          nix run .#${{ matrix.target }} -- -V ${{ env.rml }}
-
-      - name: print test results
-        if: matrix.target == 'rayx-tests'
-        run: |
-          cat ./result/rayx-core-tst.log
+        run: nix run .#${{ matrix.target }} -- -V ${{ env.rml }}
 
       - name: tag docker images
         if: matrix.target == 'rayx-docker' || matrix.target == 'rayx-cuda-docker'

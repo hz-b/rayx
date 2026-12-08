@@ -20,6 +20,17 @@
 # `nix run git+https://github.com/hz-b/rayx?ref=v1.2.0`             # run specific tagged release
 # `nix run git+https://github.com/hz-b/rayx?ref=v1.2.0#rayx-cuda`   # run specific tagged release with cuda support
 #
+# development:
+# `nix develop`                 # gcc 14, the toolchain the packages are built with
+# `nix develop .#clang21`       # gcc14 and clang21 are the supported compilers
+# `nix develop .#gcc14-cuda`    # gcc 14 with nvcc
+# `nix develop .#ui`            # gcc 14 with the libraries of rayx-ui
+# add -i (--ignore-environment) to build: otherwise cmake also finds libraries installed on your system, such as
+# hdf5, and mixes their headers with the shell's:
+# `nix develop -i .#clang21`
+# build type, cuda and openmp are cmake options, e.g. in a shell:
+# `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DRAYX_ENABLE_CUDA=OFF`
+#
 # you can also build docker images for rayx:
 # `nix build .#rayx-docker`               # build rayx docker image
 # `nix build .#rayx-cuda-docker`          # build rayx-cuda docker image
@@ -27,7 +38,7 @@
 # `docker run -it rayx-docker [ARG...]`   # run rayx docker image with args going to rayx
 
 {
-  description = "RAYX TODO"; # TODO: write description
+  description = "RAYX - An optics simulation software for synchrotron applications";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.05";
@@ -41,6 +52,24 @@
       forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
       nixpkgsFor = forAllSystems (system: import nixpkgs { inherit system; });
       unfreeNixpkgsFor = forAllSystems (system: import nixpkgs { inherit system; config.allowUnfree = true; });
+
+      # the supported compilers. each is a dev shell of the same name, which the ci builds and tests in
+      toolchainsFor = forAllSystems (system:
+        let
+          pkgs = nixpkgsFor.${system};
+        in
+        {
+          # builds the packages as well
+          gcc14 = {
+            inherit (pkgs) stdenv;
+            openmp = pkgs.llvmPackages.openmp;
+            cudaPackages = unfreeNixpkgsFor.${system}.cudaPackages;
+          };
+          clang21 = {
+            inherit (pkgs.llvmPackages_21) stdenv openmp;
+            cudaPackages = null; # nvcc is only used with gcc
+          };
+        });
     in {
       # build rayx
       # usage:
@@ -48,21 +77,20 @@
       # nix build .#rayx-cuda
       packages = forAllSystems (system:
         let
+          src = self; # ./.
           pkgs = nixpkgsFor.${system};
           unfreePkgs = unfreeNixpkgsFor.${system};
-
-          src = self; # ./.
+          inherit (toolchainsFor.${system}.gcc14) stdenv cudaPackages openmp;
 
           commonNativeBuildInputs = with pkgs; [
             git
             cmake
-            gcc
             ninja
           ];
 
-          commonBuildInputs = with pkgs; [
-            hdf5
-            llvmPackages.openmp
+          commonBuildInputs = [
+            pkgs.hdf5
+            openmp
           ];
 
           commonCmakeConfigureFlags = ''
@@ -90,8 +118,8 @@
               };
             };
         in
-        {
-          rayx = pkgs.stdenv.mkDerivation {
+        rec {
+          rayx = stdenv.mkDerivation {
             pname = "rayx";
             inherit version;
             inherit src;
@@ -126,9 +154,10 @@
             '';
 
             meta.description = "TODO"; # TODO: write description
+            meta.mainProgram = "rayx";
           };
 
-          rayx-cuda = pkgs.stdenv.mkDerivation {
+          rayx-cuda = stdenv.mkDerivation {
             pname = "rayx-cuda";
             inherit version;
             inherit src;
@@ -136,7 +165,7 @@
             nativeBuildInputs = with unfreePkgs; [
             ] ++ commonNativeBuildInputs;
 
-            buildInputs = with unfreePkgs; [
+            buildInputs = [
               cudaPackages.cuda_cudart
               cudaPackages.cuda_nvcc
               cudaPackages.cuda_cccl
@@ -144,7 +173,7 @@
 
             configurePhase = ''
               cmake -S . -B build -G "Ninja" \
-                -DRAYX_ENABLE_CUDA=OFF \
+                -DRAYX_ENABLE_CUDA=ON \
                 -DRAYX_BUILD_RAYX_CLI=ON \
                 -DRAYX_BUILD_RAYX_TESTS=OFF \
                 -DRAYX_BUILD_RAYX_UI=OFF \
@@ -169,9 +198,10 @@
             '';
 
             meta.description = "TODO"; # TODO: write description
+            meta.mainProgram = "rayx";
           };
 
-          rayx-ui = pkgs.stdenv.mkDerivation {
+          rayx-ui = stdenv.mkDerivation {
             pname = "rayx-ui";
             inherit version;
             inherit src;
@@ -232,58 +262,23 @@
             meta.description = "TODO"; # TODO: write description
           };
 
-          # TODO: do this as a check
-          rayx-tests = pkgs.stdenv.mkDerivation {
-            pname = "rayx";
-            inherit version;
-            inherit src;
-
-            nativeBuildInputs = commonNativeBuildInputs;
-            buildInputs = commonBuildInputs;
-
-            configurePhase = ''
-              cmake -S . -B build -G "Ninja" \
-                -DRAYX_ENABLE_CUDA=OFF \
-                -DRAYX_BUILD_RAYX_CLI=OFF \
-                -DRAYX_BUILD_RAYX_TESTS=ON \
-                -DRAYX_BUILD_RAYX_UI=OFF \
-                ${commonCmakeConfigureFlags}
-            '';
-
-            buildPhase = ''
-              cmake --build build --target rayx-core-tst --verbose
-            '';
-
-            installPhase = ''
-              runHook preInstall
-
-              mkdir -p $out
-
-              # run tests during install phase, because they require access to the source files
-              build/bin/release/rayx-core-tst -x > $out/rayx-core-tst.log
-
-              runHook postInstall
-            '';
-
-            meta.description = "TODO"; # TODO: write description
-          };
-
           rayx-docker = mkDockerImage {
             name = "rayx";
             tag = "untagged";
-            rayxPackage = self.packages.${system}.rayx;
+            rayxPackage = rayx;
           };
 
           rayx-cuda-docker = mkDockerImage {
             name = "rayx-cuda";
             tag = "untagged";
-            rayxPackage = self.packages.${system}.rayx-cuda;
+            rayxPackage = rayx-cuda;
           };
 
-          default = self.packages.${system}.rayx;
+          default = rayx;
         }
       );
 
+      # run rayx
       # usage:
       # nix run
       # nix run .#rayx-cuda
@@ -307,61 +302,51 @@
         }
       );
 
-      # virtual environments
+      # development environments, one per supported compiler
       # usage:
       # nix develop
-      # nix develop .#rayx-cuda
-      # TODO: configuring rayx with cuda in dev shell does not work
+      # nix develop .#clang21
       # TODO: put this into shell.nix and reference it here, to get more compatibility with nix-direnv
       devShells = forAllSystems (system:
         let
           pkgs = nixpkgsFor.${system};
-          unfreePkgs = unfreeNixpkgsFor.${system};
+          toolchains = toolchainsFor.${system};
+          inherit (nixpkgs) lib;
 
-          mkDevShell = { rayxPackage, extraBuildInputs }:
-            pkgs.mkShell rec {
-              buildInputs = with pkgs; [
+          mkDevShell = toolchain: { cuda ? false, extraBuildInputs ? [ ] }:
+            pkgs.mkShell.override { inherit (toolchain) stdenv; } {
+              nativeBuildInputs = with pkgs; [
                 cmake
-                gdb
-                gcc
                 ninja
                 git
-                llvmPackages.clang-tools # clangd for format.sh
-                # docker # docker is disabled because it does not work on ubuntu
+                gdb
                 valgrind
+                llvmPackages.clang-tools # clangd for format.sh
                 python313
                 python313Packages.pip
                 python313Packages.numpy
                 python313Packages.h5py
                 python313Packages.matplotlib
-              ] ++ rayxPackage.buildInputs ++ extraBuildInputs;
-              shellHook = ''
-                echo "Development shell for rayx"
-                echo "Provided packages:"
-                echo "${toString buildInputs}"
+              ] ++ lib.optionals cuda [ toolchain.cudaPackages.cuda_nvcc ];
+
+              buildInputs = [ pkgs.hdf5 toolchain.openmp ]
+                ++ lib.optionals cuda (with toolchain.cudaPackages; [ cuda_cudart cuda_cccl cuda_gdb ])
+                ++ extraBuildInputs;
+
+              hardeningDisable = [ "fortify" ]; # fortify warns about every unoptimized (debug) compile
+
+              # nvcc must compile host code with the compiler of the shell
+              shellHook = lib.optionalString cuda ''
+                export CUDAHOSTCXX="$(command -v "$CXX")"
               '';
             };
         in
-        {
-          rayx = mkDevShell {
-            rayxPackage = self.packages.${system}.rayx;
-            extraBuildInputs = [];
-          };
-          rayx-cuda = mkDevShell {
-            rayxPackage = self.packages.${system}.rayx-cuda;
-            extraBuildInputs = with unfreePkgs; [
-              cudaPackages.cuda_gdb
-            ];
-          };
-          rayx-ui = mkDevShell {
-            rayxPackage = self.packages.${system}.rayx-ui;
-            extraBuildInputs = with unfreePkgs; [];
-          };
-          rayx-tests = mkDevShell {
-            rayxPackage = self.packages.${system}.rayx-tests;
-            extraBuildInputs = [];
-          };
-          default = self.devShells.${system}.rayx;
+        rec {
+          gcc14 = mkDevShell toolchains.gcc14 { };
+          gcc14-cuda = mkDevShell toolchains.gcc14 { cuda = true; };
+          clang21 = mkDevShell toolchains.clang21 { };
+          ui = mkDevShell toolchains.gcc14 { extraBuildInputs = self.packages.${system}.rayx-ui.buildInputs; };
+          default = gcc14;
         }
       );
     };
