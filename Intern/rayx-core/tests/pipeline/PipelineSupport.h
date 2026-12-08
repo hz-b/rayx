@@ -10,9 +10,12 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <complex>
+#include <limits>
 #include <map>
+#include <numbers>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -76,12 +79,28 @@ inline std::map<EventKey, int> indexEvents(const Rays& rays) {
 namespace detail {
 
 inline bool close(const double a, const double b, const double tol) { return a == b || std::abs(a - b) <= tol * std::max(1.0, std::abs(a)); }
-inline bool close(const std::complex<double> a, const std::complex<double> b, const double tol) {
-    return a == b || std::abs(a - b) <= tol * std::max(1.0, std::abs(a));
+/// the size of a field component within `tol`, and the component as a whole, phase included, within `phaseTol`
+inline bool close(const std::complex<double> a, const std::complex<double> b, const double tol, const double phaseTol) {
+    return a == b || (close(std::abs(a), std::abs(b), tol) && std::abs(a - b) <= phaseTol * std::max(1.0, std::abs(a)));
 }
 template <typename T>
-bool close(const T& a, const T& b, double) {
-    return a == b;
+bool close(const T& a, const T& b, const double tol, double) {
+    if constexpr (std::is_floating_point_v<T>)
+        return close(a, b, tol);
+    else
+        return a == b;
+}
+
+/**
+ *  the tolerance of the phase of event i's field. A ray's phase is 2 pi times the number of wavelengths in its optical
+ *  path, so a difference of one ulp in the path length or the energy shifts it by about eps times that phase, which for
+ *  x rays over a few meters is far more than `tol`. 20 ulp are allowed for, but at least `tol`.
+ */
+inline double phaseTolerance(const Rays& rays, const int i, const double tol) {
+    if (tol == 0.0 || rays.opticalPathLength.empty() || rays.energy.empty()) return tol;
+    const double waveLength = 1239.841984e-6 / rays.energy[i];  // [mm]
+    const double phase      = 2 * std::numbers::pi * rays.opticalPathLength[i] / waveLength;
+    return std::max(tol, 20 * std::numeric_limits<double>::epsilon() * phase);
 }
 
 template <typename T>
@@ -101,7 +120,8 @@ void print(std::ostream& os, const T& v) {
 
 /**
  *  the first difference between two traces compared as sets of events, or "" if there is none. Integer attributes and
- *  event types must be equal, floating point ones within `tol` relative to max(1, |value|) (0: bit identical).
+ *  event types must be equal, floating point ones within `tol` relative to max(1, |value|) (0: bit identical). The
+ *  phase of the electric field is compared within detail::phaseTolerance.
  *  Attributes in `ignore` are not compared.
  */
 inline std::string firstDifference(const Rays& a, const Rays& b, const double tol = 0.0, const RayAttrMask ignore = RayAttrMask::Empty) {
@@ -117,14 +137,15 @@ inline std::string firstDifference(const Rays& a, const Rays& b, const double to
             os << "event (path_id " << key.first << ", path_event_id " << key.second << ") is missing in the second trace";
             return os.str();
         }
-        const int j = it->second;
-#define X(snake, upper_snake, camel, pascal, type)                                                                        \
-    if (!containsAnyOf(ignore, RayAttrMask::pascal) && !a.camel.empty() && !detail::close(a.camel[i], b.camel[j], tol)) { \
-        os << "event (path_id " << key.first << ", path_event_id " << key.second << "): " #upper_snake " differs: ";      \
-        detail::print(os, a.camel[i]);                                                                                    \
-        os << " vs ";                                                                                                     \
-        detail::print(os, b.camel[j]);                                                                                    \
-        return os.str();                                                                                                  \
+        const int j           = it->second;
+        const double phaseTol = detail::phaseTolerance(a, i, tol);
+#define X(snake, upper_snake, camel, pascal, type)                                                                                  \
+    if (!containsAnyOf(ignore, RayAttrMask::pascal) && !a.camel.empty() && !detail::close(a.camel[i], b.camel[j], tol, phaseTol)) { \
+        os << "event (path_id " << key.first << ", path_event_id " << key.second << "): " #upper_snake " differs: ";                \
+        detail::print(os, a.camel[i]);                                                                                              \
+        os << " vs ";                                                                                                               \
+        detail::print(os, b.camel[j]);                                                                                              \
+        return os.str();                                                                                                            \
     }
         RAYX_RAY_ATTRS(X)
 #undef X

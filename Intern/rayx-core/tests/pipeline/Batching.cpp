@@ -129,7 +129,8 @@ INSTANTIATE_TEST_SUITE_P(, Pipeline_Determinism, testing::ValuesIn(backends()), 
  *  Every backend traces the same rays: same events, same integers and event types, floating point values within 1e-9
  *  relative to max(1, |value|). The tolerance covers different math libraries and FMA contraction on a gpu, a few ulp
  *  per operation amplified over the about 100 operations of a trace through three objects; it is far below anything
- *  physical. Needs at least two backends.
+ *  physical. The phase of the electric field amplifies a single ulp far more, see firstDifference. Needs at least two
+ *  backends.
  */
 TEST(Pipeline_Backends, AllBackendsAgree) {
     const auto types = backends();
