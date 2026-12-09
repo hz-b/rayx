@@ -70,7 +70,6 @@ if [ "$list_targets" -eq 1 ]; then
         echo "Pseudo targets:"
         echo "'rayx'"
         echo "'rayx-core-tst'"
-        echo "'rayx-ui'"
         echo "'all'"
     else
         echo "No build directory found. Run a configure first."
@@ -93,15 +92,12 @@ fi
 
 if [ "$selected_target" == "rayx" ]; then
     echo "building target rayx"
-    conf_args+=" -DRAYX_BUILD_RAYX_CLI=ON -DRAYX_BUILD_RAYX_TESTS=OFF -DRAYX_BUILD_RAYX_UI=OFF"
+    conf_args+=" -DRAYX_BUILD_RAYX_CLI=ON -DRAYX_BUILD_RAYX_TESTS=OFF"
 elif [ "$selected_target" == "rayx-core-tst" ]; then
     echo "building target rayx-core-tst"
-    conf_args+=" -DRAYX_BUILD_RAYX_CLI=OFF -DRAYX_BUILD_RAYX_TESTS=ON -DRAYX_BUILD_RAYX_UI=OFF"
-elif [ "$selected_target" == "rayx-ui" ]; then
-    echo "building target rayx-ui"
-    conf_args+=" -DRAYX_BUILD_RAYX_CLI=OFF -DRAYX_BUILD_RAYX_TESTS=OFF -DRAYX_BUILD_RAYX_UI=ON"
+    conf_args+=" -DRAYX_BUILD_RAYX_CLI=OFF -DRAYX_BUILD_RAYX_TESTS=ON"
 else # all
-    conf_args+=" -DRAYX_BUILD_RAYX_CLI=ON -DRAYX_BUILD_RAYX_TESTS=ON -DRAYX_BUILD_RAYX_UI=ON"
+    conf_args+=" -DRAYX_BUILD_RAYX_CLI=ON -DRAYX_BUILD_RAYX_TESTS=ON"
 fi
 
 echo "CMake configuration arguments: $conf_args"

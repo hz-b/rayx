@@ -31,7 +31,6 @@ Clone the git repository by running one of the following commands:
 
 ### Prerequisites
 - Install [CMake](https://cmake.org/download/).
-- Install the [Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows) for Windows (at least version 1.3 or newer).
 - Install the [HDF5](https://www.hdfgroup.org/downloads/hdf5/) library.
 - Install Python3, python3-dev, and python3-matplotlib.
 - We recommend using the MSVC compiler for Windows, available through [Visual Studio](https://visualstudio.microsoft.com/downloads/) (2019 or newer).
@@ -39,9 +38,6 @@ Clone the git repository by running one of the following commands:
     - Install [Cuda](https://developer.nvidia.com/Cuda-downloads?target_os=Windows).
     Tested with Cuda version 12.5.1
     - Add Cuda to your PATH.
-
-### Known Issues
-- Installing the VulkanSDK at the root directory of your drive may cause issues. If you encounter problems with the VulkanSDK, consider installing it in a different directory.
 
 ### Building with VSCode
 - Open the project in VSCode. You will be prompted to select a build kit (e.g., gcc).
@@ -63,15 +59,14 @@ see: [Cmake Options](#cmake-options)
 
 ### Prerequisites
 - Ensure cmake, gcc, gdb, and make are installed and up to date.
-- Install the Vulkan SDK from [here](https://vulkan.lunarg.com/sdk/home). Select a version under Linux -> Ubuntu Packages.
 - Install Python3, python3-dev, and python3-matplotlib.
-- The project leverages [libhdf5](https://github.com/BlueBrain/HighFive) for data management and incorporates various other libraries for graphical user interfaces, linear algebra computations, and handling different aspects of the X11 window system. Install the necessary libraries with the following command:
+- The project leverages [libhdf5](https://github.com/BlueBrain/HighFive) for data management and uses libraries for linear algebra computations. Install the necessary libraries with the following command:
 - Optional (required for Tracing on the GPU):
     - Install Cuda
     - see [Determining Cuda and compiler version](#determining-cuda-and-compiler-version)
 
 ### Ubuntu
-`apt update && apt -y install libblas-dev liblapack-dev libhdf5-dev libgtk-3-dev pkg-config libxi-dev libxcursor-dev libxinerama-dev libxrandr-dev`
+`apt update && apt -y install libblas-dev liblapack-dev libhdf5-dev`
 - Ensure the libraries are installed at `/usr/include/hdf5/serial` and `/usr/lib/x86_64-linux-gnu/hdf5/serial`.
 
 ### Arch Linux
@@ -80,7 +75,7 @@ Arch Linux users can obtain all necessary packages through pacman, yay, or other
 ### Fedora
 To install the required packages on Fedora, run the following command:
 
-`sudo dnf install cmake gcc gdb vulkan vulkan-tools vulkan-validation-layers hdf5-devel ninja-build gcc-c++ vulkan-loader-devel glslc blas-devel lapack-devel gtk3-devel pkg-config libXi-devel libXcursor-devel libXinerama-devel libXrandr-devel boost`
+`sudo dnf install cmake gcc gdb hdf5-devel ninja-build gcc-c++ blas-devel lapack-devel boost`
 
 ### Determining Cuda and compiler version
 - GCC: Depending on the Cuda version, different versions of GCC may be supported.

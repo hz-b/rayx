@@ -133,7 +133,6 @@ function(rayx_core_setup_target target)
     target_compile_definitions(${target}
         PRIVATE RAYX_DETAIL_BUILD_DLL
         PRIVATE RAYX_DETAIL_DATA_DIR="${INSTALL_DATA_DIR}"
-        PRIVATE RAYX_DETAIL_FONTS_DIR="${INSTALL_FONTS_DIR}"
         PRIVATE $<$<CONFIG:Debug>:RAYX_DETAIL_DEBUG_MODE>
         PRIVATE $<$<CONFIG:RelWithDebInfo>:RAYX_DETAIL_DEBUG_MODE>
         PUBLIC GLM_ENABLE_EXPERIMENTAL

@@ -26,7 +26,6 @@ cmake-build-release/
 /Tests/.ipynb_checkpoints/*
 CMakeCache.txm
 cmake.check_cache
-imgui.ini
 *.h5
 
 # VSCode Debugger files

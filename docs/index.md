@@ -18,8 +18,6 @@ hide:
 
 To simplify the usage of _rayx-core_, the platform includes rayx, a command-line interface (CLI) tool designed for fast, one-shot tracing of beamlines. It provides comprehensive data on every ray-element intersection, making it especially valuable for generating large datasets efficiently. With its focus on ease of use, _rayx_ empowers users to quickly run simulations and retrieve detailed ray-tracing results.
 
-For users who prefer a more visual approach, _rayx-ui_ offers a graphical user interface (GUI) that includes a 3D viewport of the beamline, enabling interactive design and exploration. This GUI provides an intuitive interface to construct and modify beamlines, allowing users to visualize their designs in real-time. _rayx-ui_ not only enhances the design process but also allows users to iteratively optimize configurations based on immediate visual feedback.
-
 ## RAYX vs RAY-UI
 
 RAYX offers several advanced features, including:
@@ -27,7 +25,6 @@ RAYX offers several advanced features, including:
 - GPU utilization for accelerated tracing performance
 - A dedicated mode for tracing multiple beamlines with ease
 - Objects in RAYX can be grouped for simplified group transformations
-- A GUI for intuitive beamline design
 
 ## Installing or Building RAYX
 

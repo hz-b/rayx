@@ -21,7 +21,6 @@ RAYX offers several advanced features, including:
 - GPU utilization for accelerated tracing performance
 - A dedicated mode for tracing multiple beamlines with ease
 - Objects in RAYX can be grouped for simplified group transformations
-- A GUI for intuitive beamline design
 
 ## Installing or Building RAYX
 
@@ -49,12 +48,6 @@ To add RAYX to your Python project simply install the package by typing: ```pip 
 
 A lightweight Flask-based web application for visualizing <a href="https://github.com/hz-b/rayx">RAYX beamline simulations</a>.
 The web app allows users to upload an `.rml` file, trace the beamline using the *RAYX Python bindings*, and interactively inspect the resulting ray distributions as 2D histograms with per-element breakdowns. 
-
-### RAYX-UI
-
-<img src="https://github.com/hz-b/rayx/blob/d1c05005dba41b49a87a4acd7e3e159fd11d51b9/docs/res/readme/rayx-ui.jpg" alt="RAYX-UI Interface">
-
-For users who prefer a more visual approach, _rayx-ui_ offers a graphical user interface (GUI) that includes a 3D viewport of the beamline, enabling interactive design and exploration. This GUI provides an intuitive interface to construct and modify beamlines, allowing users to visualize their designs in real-time. _rayx-ui_ not only enhances the design process but also allows users to iteratively optimize configurations based on immediate visual feedback.
 
 ## Relevant Publications
 

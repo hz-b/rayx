@@ -16,7 +16,6 @@ nav:
   - "Development":
       - "Writing Documentation": "how-to-use-mkdocs.md"
       - "Tools": Tools # awesome-nav allows globs and folders
-      - "Rayx-UI": RAYX-UI
   - "API-Reference":
       - "Rayx Core":
           # - "rayxCore/index.md" # TODO: Setup API landing page

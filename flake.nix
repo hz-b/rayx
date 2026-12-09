@@ -24,7 +24,6 @@
 # `nix develop`                 # gcc 14, the toolchain the packages are built with
 # `nix develop .#clang21`       # gcc14 and clang21 are the supported compilers
 # `nix develop .#gcc14-cuda`    # gcc 14 with nvcc
-# `nix develop .#ui`            # gcc 14 with the libraries of rayx-ui
 # add -i (--ignore-environment) to build: otherwise cmake also finds libraries installed on your system, such as
 # hdf5, and mixes their headers with the shell's:
 # `nix develop -i .#clang21`
@@ -132,7 +131,6 @@
                 -DRAYX_ENABLE_CUDA=OFF \
                 -DRAYX_BUILD_RAYX_CLI=ON \
                 -DRAYX_BUILD_RAYX_TESTS=OFF \
-                -DRAYX_BUILD_RAYX_UI=OFF \
                 -DCMAKE_SKIP_BUILD_RPATH=ON \
                 ${commonCmakeConfigureFlags}
             '';
@@ -176,7 +174,6 @@
                 -DRAYX_ENABLE_CUDA=ON \
                 -DRAYX_BUILD_RAYX_CLI=ON \
                 -DRAYX_BUILD_RAYX_TESTS=OFF \
-                -DRAYX_BUILD_RAYX_UI=OFF \
                 -DCMAKE_SKIP_BUILD_RPATH=ON \
                 ${commonCmakeConfigureFlags}
             '';
@@ -199,67 +196,6 @@
 
             meta.description = "TODO"; # TODO: write description
             meta.mainProgram = "rayx";
-          };
-
-          rayx-ui = stdenv.mkDerivation {
-            pname = "rayx-ui";
-            inherit version;
-            inherit src;
-
-            nativeBuildInputs = with unfreePkgs; [
-            ] ++ commonNativeBuildInputs;
-
-            # TODO: check which of these are actually needed, probably move some to nativeBuildInputs
-            buildInputs = with unfreePkgs; [
-              dbus
-              mesa
-              libdrm
-              vulkan-headers
-              vulkan-loader
-              vulkan-validation-layers
-              shaderc
-              shaderc.bin
-              shaderc.dev
-              shaderc.lib
-              glslang
-              xorg.libX11
-              xorg.libXext
-              xorg.libXcursor
-              xorg.libXinerama
-              xorg.libXrandr
-              xorg.libXi
-              xorg.libxcb
-              wayland
-              wayland-protocols
-            ] ++ commonBuildInputs;
-
-            configurePhase = ''
-              cmake -S . -B build -G "Ninja" \
-                -DRAYX_ENABLE_CUDA=OFF \
-                -DRAYX_BUILD_RAYX_CLI=OFF \
-                -DRAYX_BUILD_RAYX_TESTS=OFF \
-                -DRAYX_BUILD_RAYX_UI=ON \
-                -DCMAKE_SKIP_BUILD_RPATH=ON \
-                ${commonCmakeConfigureFlags}
-            '';
-
-            buildPhase = ''
-              cmake --build build --target rayx-ui --verbose
-            '';
-
-            installPhase = ''
-              runHook preInstall
-
-              mkdir -p $out/bin $out/lib
-
-              cp -r build/bin/release/Data $out/bin/
-              cp build/bin/release/rayx-ui $out/bin/
-              cp -r build/lib/release/* $out/lib/
-
-              runHook postInstall
-            '';
-
-            meta.description = "TODO"; # TODO: write description
           };
 
           rayx-docker = mkDockerImage {
@@ -293,12 +229,6 @@
             type = "app";
             program = "${self.packages.${system}.rayx-cuda}/bin/rayx";
           };
-
-          # same as above, but for rayx-ui
-          rayx-ui = {
-            type = "app";
-            program = "${self.packages.${system}.rayx-ui}/bin/rayx-ui";
-          };
         }
       );
 
@@ -313,7 +243,7 @@
           toolchains = toolchainsFor.${system};
           inherit (nixpkgs) lib;
 
-          mkDevShell = toolchain: { cuda ? false, extraBuildInputs ? [ ] }:
+          mkDevShell = toolchain: { cuda ? false }:
             pkgs.mkShell.override { inherit (toolchain) stdenv; } {
               nativeBuildInputs = with pkgs; [
                 cmake
@@ -330,8 +260,7 @@
               ] ++ lib.optionals cuda [ toolchain.cudaPackages.cuda_nvcc ];
 
               buildInputs = [ pkgs.hdf5 toolchain.openmp ]
-                ++ lib.optionals cuda (with toolchain.cudaPackages; [ cuda_cudart cuda_cccl cuda_gdb ])
-                ++ extraBuildInputs;
+                ++ lib.optionals cuda (with toolchain.cudaPackages; [ cuda_cudart cuda_cccl cuda_gdb ]);
 
               hardeningDisable = [ "fortify" ]; # fortify warns about every unoptimized (debug) compile
 
@@ -345,7 +274,6 @@
           gcc14 = mkDevShell toolchains.gcc14 { };
           gcc14-cuda = mkDevShell toolchains.gcc14 { cuda = true; };
           clang21 = mkDevShell toolchains.clang21 { };
-          ui = mkDevShell toolchains.gcc14 { extraBuildInputs = self.packages.${system}.rayx-ui.buildInputs; };
           default = gcc14;
         }
       );

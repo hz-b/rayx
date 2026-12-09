@@ -84,7 +84,7 @@ if (RAYX_BUILD_RAYX_TESTS)
 endif()
 
 # --- CLI11 ---
-if (RAYX_BUILD_RAYX_CLI OR RAYX_BUILD_RAYX_UI)
+if (RAYX_BUILD_RAYX_CLI)
     set(CLI11_SANITIZERS OFF)
     set(CLI11_BUILD_DOCS OFF)
     set(CLI11_BUILD_TESTS OFF)
@@ -96,13 +96,4 @@ if (RAYX_BUILD_RAYX_CLI OR RAYX_BUILD_RAYX_UI)
     set(CLI11_CUDA_TESTS OFF)
     set(CLI11_CLANG_TIDY OFF)
     add_subdirectory(CLI11)
-endif()
-
-# --- SDL ---
-if(RAYX_BUILD_RAYX_UI)
-    # support version in CMakeLists.txt of portable-file-dialogs was removed from cmake. thus we include the header only library by hand
-    add_library(portable_file_dialogs INTERFACE)
-    target_include_directories(portable_file_dialogs INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/portable-file-dialogs)
-
-    add_subdirectory(SDL EXCLUDE_FROM_ALL)
 endif()

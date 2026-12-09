@@ -8,8 +8,7 @@ You can find the latest releases of RAYX [here](https://github.com/hz-b/rayx/rel
 
 - **rayx-core**: The core library binary.
 - **rayx**: Command-Line Interface (CLI) application.
-- **rayx-ui**: Graphical User Interface (GUI) application.
-- **Data Files**: Includes necessary data, shader, and font files.
+- **Data Files**: Includes necessary data files, such as the material tables.
 
 ## Dependencies
 
@@ -18,10 +17,6 @@ There are some dependencies that might not be handled by every distributed packa
 ### rayx-core
 
 - [HDF5 Library](https://www.hdfgroup.org/download-hdf5/) for faster I/O operations.
-
-### rayx-ui
-
-- GPU driver from AMD, Intel, or NVIDIA.
 
 ## Installation Instructions
 
@@ -51,7 +46,7 @@ To install RAYX on Ubuntu:
 2. **Install** the package using:
 
    ```bash
-   sudo apt install ./rayx-ui_<version>_amd64.deb
+   sudo apt install ./RAYX-<version>-Linux.deb
    ```
 
    Replace `<version>` with the actual version number.
@@ -71,7 +66,7 @@ To install RAYX on Fedora:
 2. **Install** the package using:
 
    ```bash
-   sudo dnf install rayx-ui-<version>.rpm
+   sudo dnf install RAYX-<version>-Linux.rpm
    ```
 
    Replace `<version>` with the actual version number.

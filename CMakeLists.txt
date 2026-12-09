@@ -24,7 +24,6 @@ option(RAYX_REQUIRE_OPENMP "If option 'RAYX_ENABLE_OPENMP' is ON, this option wi
 option(RAYX_ENABLE_H5 "This option enables the search for HDF5. Project will be compiled without HDF5 if not found." ON)
 option(RAYX_REQUIRE_H5 "If option 'RAYX_ENABLE_H5' is ON, this option will add the requirement that HDF5 must be found." OFF)
 option(RAYX_BUILD_RAYX_CLI "This option builds the RAYX command line interface." OFF)
-option(RAYX_BUILD_RAYX_UI "This option builds the RAYX graphical user interface." OFF)
 option(RAYX_BUILD_RAYX_TESTS "This option builds the RAYX test suite." OFF)
 option(RAYX_STATIC_LIB "This option builds 'rayx-core' as a static library." OFF)
 # off by default: an instrumented program writes default.profraw into the directory it runs in
@@ -69,13 +68,10 @@ set(INSTALL_GMOCK OFF CACHE BOOL "Disable installation of GoogleMock" FORCE)
 # Install directories
 if(APPLE)
     set(INSTALL_DATA_DIR "Library/Application Support/${PROJECT_NAME}")
-    set(INSTALL_FONTS_DIR "Library/Fonts/${PROJECT_NAME}")
 elseif(UNIX AND NOT APPLE)
     set(INSTALL_DATA_DIR "share/${PROJECT_NAME}")
-    set(INSTALL_FONTS_DIR "share/fonts/${PROJECT_NAME}")
 elseif(WIN32)
     set(INSTALL_DATA_DIR ".")
-    set(INSTALL_FONTS_DIR ".")
 endif()
 
 if(RAYX_CUSTOM_DATA_DIR)

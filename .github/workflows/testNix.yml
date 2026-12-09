@@ -51,7 +51,6 @@ jobs:
             -DRAYX_REQUIRE_OPENMP=ON \
             -DRAYX_REQUIRE_H5=ON \
             -DRAYX_BUILD_RAYX_CLI=OFF \
-            -DRAYX_BUILD_RAYX_UI=OFF \
             -DRAYX_BUILD_RAYX_TESTS=ON \
             -DRAYX_WERROR=OFF
 
@@ -70,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [rayx, rayx-cuda, rayx-ui, rayx-docker, rayx-cuda-docker]
+        target: [rayx, rayx-cuda, rayx-docker, rayx-cuda-docker]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

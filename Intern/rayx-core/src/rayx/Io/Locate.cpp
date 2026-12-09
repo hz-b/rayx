@@ -125,9 +125,4 @@ std::filesystem::path ResourceHandler::getResourcePath(const std::filesystem::pa
     return getFullPath(RAYX_DETAIL_DATA_DIR, relativePath);
 }
 
-// Retrieve the full path of a font based on the platform
-std::filesystem::path ResourceHandler::getFontPath(const std::filesystem::path& relativePath) {
-    return getFullPath(RAYX_DETAIL_FONTS_DIR, relativePath);
-}
-
 }  // namespace rayx

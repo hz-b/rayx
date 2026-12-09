@@ -10,7 +10,7 @@ Usage: ./rayx [OPTIONS]
 Options:
   -h,--help                   Print this help message and exit
   -c,--ocsv                   Output stored as .csv file.
-  -b,--batch INT              Batch size for Vulkan tracing
+  -b,--batch-size INT         Batch size for tracing
   -B,--benchmark              Benchmark application and output to stdout
   -X,--gpu                    Tracing on GPU
   -x,--cpu                    Tracing on CPU

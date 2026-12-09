@@ -30,13 +30,6 @@ jobs:
           echo "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin" >> $GITHUB_PATH
         shell: powershell
 
-      - name: Prepare Vulkan SDK
-        uses: humbletim/setup-vulkan-sdk@v1.2.1
-        with:
-          vulkan-query-version: 1.4.304.1
-          vulkan-components: Vulkan-Headers, Vulkan-Loader, SPIRV-Tools, Glslang
-          vulkan-use-cache: true
-
       - name: Setup CUDA Toolkit
         id: cuda-toolkit
         shell: pwsh
