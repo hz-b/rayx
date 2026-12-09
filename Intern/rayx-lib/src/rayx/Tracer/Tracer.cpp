@@ -1,6 +1,7 @@
 #include "rayx/Tracer/Tracer.h"
 
 #include <memory>
+#include <vector>
 
 #include "rayx/Io/Error.h"
 #include "rayx/Io/Logging.h"
@@ -45,6 +46,13 @@ Tracer::Tracer(const DeviceConfig& deviceConfig) {
 
 Rays Tracer::trace(const model_api::Beamline& beamline, const TraceParams& traceParams) {
     const auto ir = detail::toIr(beamline);
+
+    // an empty record mask records every object
+    if (traceParams.objectRecordMask.empty()) {
+        auto params             = traceParams;
+        params.objectRecordMask = std::vector<bool>(beamline.objects.size(), true);
+        return m_impl->trace(ir, params);
+    }
     return m_impl->trace(ir, traceParams);
 }
 

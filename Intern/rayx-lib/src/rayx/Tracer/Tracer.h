@@ -32,8 +32,8 @@ using TraceMode = std::variant<TraceModeSequential, TraceModeNonSequential>;
 struct TraceParams {
     uint64_t seed;  ///< feeds every random draw: the same seed gives bit identical events
     TraceMode traceMode;
-    /// whether each object's events are recorded; the others are traced as usual. Must have exactly one entry per object:
-    /// the same size as `beamline.objects`
+    /// whether each object's events are recorded; the others are traced as usual. Empty: every object's events are
+    /// recorded. Otherwise it must have exactly one entry per object: the same size as `beamline.objects`
     std::vector<bool> objectRecordMask;
     RayAttrMask attrRecordMask;  ///< the attributes to record; exactly these columns of the result are filled
     /// rays per batch, a memory knob only: the result is bit identical for any batch size. >= 1; nullopt chooses one

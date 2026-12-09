@@ -89,16 +89,13 @@ struct TraceOptions {
 
 /// traces `beamline` on a device of type `device`
 inline Rays trace(const Beamline& beamline, const DeviceType device, const TraceOptions& options = {}) {
-    auto objectRecordMask = options.objectRecordMask;
-    if (objectRecordMask.empty()) objectRecordMask.assign(beamline.objects.size(), true);
-
     TraceMode traceMode = TraceModeSequential{};
     if (!options.sequential) traceMode = TraceModeNonSequential{.maxEvents = options.maxEvents};
 
     const auto params = TraceParams{
         .seed             = options.seed,
         .traceMode        = traceMode,
-        .objectRecordMask = std::move(objectRecordMask),
+        .objectRecordMask = options.objectRecordMask,
         .attrRecordMask   = options.attrRecordMask,
         .maxBatchSize     = options.maxBatchSize,
     };

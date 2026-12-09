@@ -216,6 +216,20 @@ TEST_P(Pipeline_RecordMask, UnrecordedSourceHasNoEmissionEvents) {
 }
 
 /**
+ *  An empty object mask records every object (TraceParams::objectRecordMask): the same events as a mask with one true
+ *  per object.
+ */
+TEST_P(Pipeline_RecordMask, EmptyMaskRecordsEveryObject) {
+    const auto beamline = randomBeamline(randomPointSource(200));
+    const auto all      = trace(beamline, GetParam(), {.seed = 13, .objectRecordMask = {true, true, true}});
+    const auto empty    = trace(beamline, GetParam(), {.seed = 13, .objectRecordMask = {}});
+    ASSERT_EQ(empty.size(), all.size());
+    for (int object = 0; object < 3; ++object) EXPECT_EQ(eventsAt(empty, object).size(), eventsAt(all, object).size());
+    EXPECT_EQ(empty.positionX, all.positionX);
+    EXPECT_EQ(empty.pathId, all.pathId);
+}
+
+/**
  *  Nothing recorded, nothing returned: an all false object mask gives an empty, valid result.
  */
 TEST_P(Pipeline_RecordMask, NoObjectRecordedGivesEmptyResult) {
