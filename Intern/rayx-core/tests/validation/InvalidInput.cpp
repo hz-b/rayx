@@ -52,6 +52,33 @@ WeightedValuesDistribution weighted(std::vector<double> values, std::vector<doub
 
 Beamline simple() { return Beamline{{pointSource(10), detector(screenAt({0, 0, 100}))}}; }
 
+/**
+ *  The material tables span different energies. Data/nff holds f1 and f2 up to 30 keV for every element, and f1 from
+ *  29.3 eV for most of them, but already from 0.5 eV for Mg. So Mg and Au share 29.3 eV to 30 keV, and 10 eV lies in
+ *  Mg's range but not in Au's.
+ */
+constexpr double BELOW_ALL_BUT_MG = 10.0;   ///< eV, in Mg's range, below Au's, Si's, Be's and O's
+constexpr double ABOVE_ALL        = 1.0e5;  ///< eV, above every table
+
+CoatingLayer layer(const Material& material) { return CoatingLayer{.material = material, .thickness = 30.0}; }
+
+SurfaceElement mirror(const Material& substrate, Coating coating = {}) {
+    return surface(mirrorAt({0, 0, 100}, 0.1), MirrorBehavior{.substrate = substrate, .coating = std::move(coating)});
+}
+
+SurfaceElement foil(const Material& substrate, Coating coating = {}) {
+    return surface(screenAt({0, 0, 200}), FoilBehavior{.substrate = substrate, .substrateThickness = 100.0, .coating = std::move(coating)});
+}
+
+/// source with the given energy distribution, then the given elements
+Beamline withEnergyThrough(const Distribution& energy, std::vector<SurfaceElement> elements) {
+    auto source      = pointSource(10);
+    source.rayEnergy = energy;
+    auto beamline    = Beamline{{source}};
+    for (auto& element : elements) beamline.objects.push_back(std::move(element));
+    return beamline;
+}
+
 std::vector<InvalidCase> invalidCases() {
     return {
         // documented in model_ir.h: one weight per value
@@ -80,6 +107,41 @@ std::vector<InvalidCase> invalidCases() {
         // assumed: a batch holds at least one ray
         {"MaxBatchSizeZero", simple, {.maxBatchSize = 0}},
         {"MaxBatchSizeNegative", simple, {.maxBatchSize = -5}},
+
+        // a material's refractive index is only known within the energy range of its table. the mean of the source's
+        // energy distribution must lie within the range every material of the beamline shares: every layer and the
+        // substrate of every mirror and foil, and for a compound the range its elements share.
+        {"MirrorSubstrateBelowRange", [] { return withEnergyThrough(BELOW_ALL_BUT_MG, {mirror(materials::bulk::Si)}); }, {}},
+        {"MirrorCoatingAboveRange", [] { return withEnergyThrough(ABOVE_ALL, {mirror(materials::bulk::Si, {layer(materials::thin::Au)})}); }, {}},
+        // inside the substrate's range, outside the coating's
+        {"MirrorCoatingOutsideSubstrateInside",
+         [] { return withEnergyThrough(BELOW_ALL_BUT_MG, {mirror(materials::bulk::Mg, {layer(materials::thin::Au)})}); },
+         {}},
+        // inside the coating's range, outside the substrate's
+        {"MirrorSubstrateOutsideCoatingInside",
+         [] { return withEnergyThrough(BELOW_ALL_BUT_MG, {mirror(materials::bulk::Au, {layer(materials::thin::Mg)})}); },
+         {}},
+        // the top layer is in range, a layer further down is not
+        {"MirrorLowerLayerOutside",
+         [] { return withEnergyThrough(BELOW_ALL_BUT_MG, {mirror(materials::bulk::Mg, {layer(materials::thin::Mg), layer(materials::thin::Au)})}); },
+         {}},
+        {"FoilSubstrateAboveRange", [] { return withEnergyThrough(ABOVE_ALL, {foil(materials::bulk::Be)}); }, {}},
+        {"FoilCoatingOutsideSubstrateInside",
+         [] { return withEnergyThrough(BELOW_ALL_BUT_MG, {foil(materials::bulk::Mg, {layer(materials::thin::Au)})}); },
+         {}},
+        // the first element is in range, the second is not
+        {"SecondElementOutsideRange",
+         [] { return withEnergyThrough(BELOW_ALL_BUT_MG, {mirror(materials::bulk::Mg), foil(materials::bulk::Au)}); },
+         {}},
+        // MgO: in Mg's range, outside O's, so outside the range the compound's elements share
+        {"CompoundOutsideSharedRange", [] { return withEnergyThrough(BELOW_ALL_BUT_MG, {mirror(Material{"MgO", 3.58})}); }, {}},
+        // the rule is about the mean, for every kind of distribution
+        {"GaussianMeanAboveRange", [] { return withEnergyThrough(GaussianDistribution{ABOVE_ALL, 10.0}, {mirror(materials::bulk::Au)}); }, {}},
+        {"UniformCenterAboveRange", [] { return withEnergyThrough(UniformDistribution{ABOVE_ALL, 10.0}, {mirror(materials::bulk::Au)}); }, {}},
+        // 100 eV is in range, but the mean of the two, about 500 keV, is not
+        {"WeightedValuesMeanAboveRange",
+         [] { return withEnergyThrough(weighted({100.0, 1.0e6}, {1, 1}, false), {mirror(materials::bulk::Au)}); },
+         {}},
     };
 }
 
