@@ -47,7 +47,7 @@ Beamline withEnergy(const Distribution& energy) {
 
 WeightedValuesDistribution weighted(std::vector<double> values, std::vector<double> weights, const bool smooth) {
     return WeightedValuesDistribution{.values  = std::move(values),
-                                      .weights = WeightedValuesDistribution::Weights{.values = std::move(weights), .smooth = smooth}};
+                                      .weights = WeightedValuesDistribution::Weighted{.weights = std::move(weights), .smooth = smooth}};
 }
 
 Beamline simple() { return Beamline{{pointSource(10), detector(screenAt({0, 0, 100}))}}; }

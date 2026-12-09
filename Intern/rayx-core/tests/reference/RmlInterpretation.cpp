@@ -212,8 +212,8 @@ void expectSame(const T& actual, const T& expected, const std::string& at) {
     } else if constexpr (std::is_same_v<T, WeightedValuesDistribution>) {
         FIELD(values);
         FIELD(weights);
-    } else if constexpr (std::is_same_v<T, WeightedValuesDistribution::Weights>) {
-        FIELD(values);
+    } else if constexpr (std::is_same_v<T, WeightedValuesDistribution::Weighted>) {
+        FIELD(weights);
         FIELD(smooth);
     } else {
         ADD_FAILURE() << at << ": these tests do not compare a " << typeid(T).name() << " field by field";

@@ -312,8 +312,8 @@ struct GaussianDistribution {
 
 /// draws from `values`, weighted by `weights`
 struct WeightedValuesDistribution {
-    struct Weights {
-        std::vector<double> values;  ///< one weight per value of the distribution, so the same size
+    struct Weighted {
+        std::vector<double> weights;  ///< one weight per value of the distribution, so the same size
         /**
          *  false: only the values themselves are drawn, each with probability proportional to its weight.
          *  true: the weights are samples of a density at the values, which is linear in between, and any value from the
@@ -323,7 +323,7 @@ struct WeightedValuesDistribution {
     };
 
     std::vector<double> values;
-    std::optional<Weights> weights;  ///< nullopt: all values weigh the same
+    std::optional<Weighted> weights;  ///< nullopt: all values weigh the same
 };
 
 using Distribution = std::variant<double, UniformDistribution, GaussianDistribution, WeightedValuesDistribution>;

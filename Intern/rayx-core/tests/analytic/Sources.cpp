@@ -127,7 +127,7 @@ TEST_P(Analytic_SourceDistribution, ValuesAndWeightedValues) {
     auto source      = pointSource(n);
     source.rayEnergy = WeightedValuesDistribution{.values = {100.0, 200.0, 300.0}, .weights = std::nullopt};
     source.rayOrigin = {WeightedValuesDistribution{.values  = {-1.0, 0.0, 2.0},
-                                                   .weights = WeightedValuesDistribution::Weights{.values = {1.0, 2.0, 5.0}, .smooth = false}},
+                                                   .weights = WeightedValuesDistribution::Weighted{.weights = {1.0, 2.0, 5.0}, .smooth = false}},
                         0.0, 0.0};
 
     const auto rays = trace(Beamline{{source}}, GetParam());
@@ -159,7 +159,7 @@ TEST_P(Analytic_SourceDistribution, SmoothWeightedValuesFollowTheLinearDensity) 
     const int n      = 100000;
     auto source      = pointSource(n);
     source.rayOrigin = {
-        0.0, WeightedValuesDistribution{.values = values, .weights = WeightedValuesDistribution::Weights{.values = weights, .smooth = true}}, 0.0};
+        0.0, WeightedValuesDistribution{.values = values, .weights = WeightedValuesDistribution::Weighted{.weights = weights, .smooth = true}}, 0.0};
 
     double m[5] = {};
     for (size_t s = 0; s + 1 < values.size(); ++s)

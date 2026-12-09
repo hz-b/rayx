@@ -117,7 +117,7 @@ std::optional<WeightedValuesDistribution> readDatFile(const std::filesystem::pat
         return std::nullopt;
     }
 
-    WeightedValuesDistribution dist{.values = {}, .weights = WeightedValuesDistribution::Weights{.values = {}, .smooth = smooth}};
+    WeightedValuesDistribution dist{.values = {}, .weights = WeightedValuesDistribution::Weighted{.weights = {}, .smooth = smooth}};
     double weightSum = 0;
     for (int lineNumber = 3; std::getline(in, line); ++lineNumber) {
         if (line.find_first_not_of(" \t\r") == std::string::npos) continue;
@@ -132,7 +132,7 @@ std::optional<WeightedValuesDistribution> readDatFile(const std::filesystem::pat
             return std::nullopt;
         }
         dist.values.push_back(energy);
-        dist.weights->values.push_back(weight);
+        dist.weights->weights.push_back(weight);
         weightSum += weight;
     }
     if (dist.values.empty() || weightSum <= 0) {

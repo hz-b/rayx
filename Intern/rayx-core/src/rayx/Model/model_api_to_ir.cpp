@@ -552,9 +552,9 @@ model_ir::GaussianDistribution toIr(Context&, const model_api::GaussianDistribut
     return model_ir::GaussianDistribution{.mean = mean, .standardDeviation = standardDeviation};
 }
 
-model_ir::WeightedValuesDistribution::Weights toIr(Context&, const model_api::WeightedValuesDistribution::Weights& weights) {
-    const auto& [values, smooth] = weights;
-    return model_ir::WeightedValuesDistribution::Weights{.values = values, .smooth = smooth};
+model_ir::WeightedValuesDistribution::Weights toIr(Context&, const model_api::WeightedValuesDistribution::Weighted& weights) {
+    const auto& [weightValues, smooth] = weights;
+    return model_ir::WeightedValuesDistribution::Weights{.values = weightValues, .smooth = smooth};
 }
 
 model_ir::WeightedValuesDistribution toIr(Context& ctx, const model_api::WeightedValuesDistribution& dist) {
