@@ -544,8 +544,9 @@ constexpr bool isSource(const Object& object) {
  *  shared by every material of the beamline: the substrate and every coating layer of every mirror and foil.
  */
 struct Beamline {
-    /// the sources and elements, in the order the rays visit them. Sequential tracing (Tracer.h), the only mode
-    /// implemented: exactly one source, at index 0, and no other source; so not empty
+    /// the sources and elements. must not be empty.
+    /// - Sequential tracing: in the order the rays visit them, exactly one source, at index 0, and no other source.
+    /// - Non-sequential tracing: in any order, any number of sources
     std::vector<Object> objects;
 };
 

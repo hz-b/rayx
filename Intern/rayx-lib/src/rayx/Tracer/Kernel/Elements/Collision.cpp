@@ -507,11 +507,13 @@ OptCollisionPoint findCollisionInElementCoords(const glm::dvec3& __restrict rayP
     return col;
 }
 
-ALPAKA_FN_ACC
-OptCollisionWithElement findCollisionWithElements(glm::dvec3 rayPosition, glm::dvec3 rayDirection,
-                                                  const model_core::SurfaceElementGeometry* __restrict geometries,
-                                                  const model_core::Transform* __restrict objectTransforms, const int* __restrict objectIds,
-                                                  const int numSurfaceElements, Rng& __restrict rng) {
+namespace {
+
+/// the nearest collision ahead of the ray among all elements, in its element's coordinates, without slope error
+ALPAKA_FN_ACC OptCollisionWithElement nearestCollision(glm::dvec3 rayPosition, glm::dvec3 rayDirection,
+                                                       const model_core::SurfaceElementGeometry* __restrict geometries,
+                                                       const model_core::Transform* __restrict objectTransforms, const int* __restrict objectIds,
+                                                       const int numSurfaceElements) {
     // global coordinates of first intersection point of ray among all elements in beamline
     OptCollisionPoint best_col = std::nullopt;
 
@@ -529,15 +531,18 @@ OptCollisionWithElement findCollisionWithElements(glm::dvec3 rayPosition, glm::d
     // Find intersection point through all elements
     for (int elementIndex = 0; elementIndex < numSurfaceElements; ++elementIndex) {
         const auto& transform = objectTransforms[objectIds[elementIndex]];
+        const auto& geometry  = geometries[elementIndex];
 
         rayMatrixMult(transform.in, rayPosition, rayDirection);
 
-        const auto current_col = findCollisionInElementCoords(rayPosition, rayDirection, geometries[elementIndex], rng);
+        const auto current_col = findCollisionInElementCoordsWithoutSlopeError(rayPosition, rayDirection, geometry.curvature, geometry.area, false);
         if (current_col) {
             // calculate distance from ray start to intersection point. doing this in element coordinates is totally fine.
-            const auto current_dist = glm::length(current_col->hitpoint - rayPosition);
+            const auto offset       = current_col->hitpoint - rayPosition;
+            const auto current_dist = glm::length(offset);
 
-            if (current_dist < best_dist) {
+            // only ahead of the ray: a quadric's or toroid's intersection may lie on the line behind it
+            if (glm::dot(offset, rayDirection) > 0.0 && current_dist < best_dist) {
                 best_col     = current_col;
                 best_dist    = current_dist;
                 best_element = elementIndex;
@@ -549,6 +554,28 @@ OptCollisionWithElement findCollisionWithElements(glm::dvec3 rayPosition, glm::d
 
     if (!best_col) return std::nullopt;
     return CollisionWithElement{.point = *best_col, .elementIndex = best_element};
+}
+
+}  // namespace
+
+ALPAKA_FN_ACC
+OptCollisionWithElement findCollisionWithElements(const glm::dvec3 rayPosition, const glm::dvec3 rayDirection,
+                                                  const model_core::SurfaceElementGeometry* __restrict geometries,
+                                                  const model_core::Transform* __restrict objectTransforms, const int* __restrict objectIds,
+                                                  const int numSurfaceElements, Rng& __restrict rng) {
+    auto col = nearestCollision(rayPosition, rayDirection, geometries, objectTransforms, objectIds, numSurfaceElements);
+    if (!col) return std::nullopt;
+
+    // the slope error is drawn only for the element hit, so that a ray draws the same random numbers as in sequential
+    // tracing, and no other element's normal is tilted
+    col->point.normal = applySlopeError(col->point.normal, geometries[col->elementIndex].slopeError, SlopeErrorOrientation::Cartesian, rng);
+    return col;
+}
+
+ALPAKA_FN_ACC
+bool hitsAnyElement(const glm::dvec3 rayPosition, const glm::dvec3 rayDirection, const model_core::SurfaceElementGeometry* __restrict geometries,
+                    const model_core::Transform* __restrict objectTransforms, const int* __restrict objectIds, const int numSurfaceElements) {
+    return nearestCollision(rayPosition, rayDirection, geometries, objectTransforms, objectIds, numSurfaceElements).has_value();
 }
 
 }  // namespace rayx::detail::kernel

@@ -71,4 +71,9 @@ ALPAKA_FN_ACC OptCollisionWithElement findCollisionWithElements(glm::dvec3 rayPo
                                                                 const model_core::Transform* __restrict objectTransforms,
                                                                 const int* __restrict objectIds, int numSurfaceElements, Rng& __restrict rng);
 
+/// whether a ray at `rayPosition` along `rayDirection`, both global, would hit any element ahead of it. Draws no random
+/// number
+ALPAKA_FN_ACC bool hitsAnyElement(glm::dvec3 rayPosition, glm::dvec3 rayDirection, const model_core::SurfaceElementGeometry* __restrict geometries,
+                                  const model_core::Transform* __restrict objectTransforms, const int* __restrict objectIds, int numSurfaceElements);
+
 }  // namespace rayx::detail::kernel

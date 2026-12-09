@@ -380,7 +380,11 @@ inline int toMaxEvents(const rayx::TraceMode& traceMode, size_t numObjects) {
     return std::visit(
         overload{
             [&](const rayx::TraceModeSequential&) { return static_cast<int>(numObjects); },
-            [&](const rayx::TraceModeNonSequential& nonSeq) { return nonSeq.maxEvents ? *nonSeq.maxEvents : static_cast<int>(8 + 2 * numObjects); },
+            [&](const rayx::TraceModeNonSequential& nonSeq) {
+                if (nonSeq.maxEvents && *nonSeq.maxEvents < 1)
+                    throw InvalidInputError() << "TraceModeNonSequential::maxEvents is " << *nonSeq.maxEvents << ", must be at least 1";
+                return nonSeq.maxEvents ? *nonSeq.maxEvents : static_cast<int>(8 + 2 * numObjects);
+            },
         },
         traceMode);
 }

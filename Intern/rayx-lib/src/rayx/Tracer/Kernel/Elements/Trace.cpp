@@ -76,7 +76,8 @@ void traceNonSequential(const int gid, const TraceKernelConstState& __restrict c
     // TODO: object_id from previous beamline is not correct for this beamline
     rayMatrixMult(constState.objectTransforms[ray.object_id].out, ray.position, ray.direction, ray.electric_field);
 
-    for (int hitIndex = 0; hitIndex < constState.maxEvents; ++hitIndex) {
+    // a path records at most maxEvents events, its emission included: the hits fill slots 1 to maxEvents - 1
+    for (int hitIndex = 0; hitIndex < constState.maxEvents - 1; ++hitIndex) {
         if (isRayTerminated(ray.event_type)) break;
 
         const auto col = findCollisionWithElements(ray.position, ray.direction, constState.surfaceElementGeometries, constState.objectTransforms,
@@ -98,11 +99,14 @@ void traceNonSequential(const int gid, const TraceKernelConstState& __restrict c
 
         behave(ray, col->point, constState.surfaceElementBehaviors[col->elementIndex], constState.materials);
 
-        // check if the number of events exceed capacity. if so, set event type to TooManyEvents
-        if (hitIndex == constState.maxEvents - 1 && !isRayTerminated(ray.event_type)) {
-            // still something to hit?
-            if (findCollisionWithElements(ray.position, ray.direction, constState.surfaceElementGeometries, constState.objectTransforms,
-                                          constState.surfaceElementObjectIds, constState.numSurfaceElements, ray.rng))
+        // the last slot: a ray that would still hit an element ends here, as TooManyEvents. The ray is in the element's frame
+        // here, the search needs the global one
+        if (hitIndex == constState.maxEvents - 2 && !isRayTerminated(ray.event_type)) {
+            auto position  = ray.position;
+            auto direction = ray.direction;
+            rayMatrixMult(transform.out, position, direction);
+            if (hitsAnyElement(position, direction, constState.surfaceElementGeometries, constState.objectTransforms,
+                               constState.surfaceElementObjectIds, constState.numSurfaceElements))
                 ray.event_type = EventType::TooManyEvents;
         }
 

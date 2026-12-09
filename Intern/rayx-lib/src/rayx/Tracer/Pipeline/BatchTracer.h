@@ -10,7 +10,6 @@
 #include <alpaka/alpaka.hpp>
 #include <utility>
 
-#include "rayx/Io/Error.h"
 #include "rayx/Tracer/Kernel/Elements/InvocationState.h"
 #include "rayx/Tracer/Kernel/Elements/Trace.h"
 #include "rayx/Tracer/Pipeline/Batch.h"
@@ -26,6 +25,16 @@ struct TraceSequentialKernel {
         const auto gid = static_cast<int>(alpaka::getIdx<alpaka::Grid, alpaka::Threads>(acc)[0]);
 
         if (gid < n) kernel::traceSequential(gid, constState, mutableState);
+    }
+};
+
+struct TraceNonSequentialKernel {
+    template <typename Acc>
+    ALPAKA_FN_ACC void operator()(const Acc& __restrict acc, const TraceKernelConstState constState, TraceKernelMutableState mutableState,
+                                  const int n) const {
+        const auto gid = static_cast<int>(alpaka::getIdx<alpaka::Grid, alpaka::Threads>(acc)[0]);
+
+        if (gid < n) kernel::traceNonSequential(gid, constState, mutableState);
     }
 };
 
@@ -46,17 +55,23 @@ class BatchTracer {
             .eventStoreFlags = alpaka::getPtrNative(*d_eventStoreFlags),
         };
 
+        const auto constState   = kernelConstState(core, batchIn, rays);
+        auto mutableState       = TraceKernelMutableState{
+                  .events          = events.events,
+                  .eventStoreFlags = events.eventStoreFlags,
+        };
+
         if (core.sequential)
-            traceBatchSequential(core, batchIn, rays, events);
+            execWithValidWorkDiv<Acc>(devAcc, q, batchIn.numRays, TraceSequentialKernel{}, constState, mutableState, batchIn.numRays);
         else
-            traceBatchNonSequential(core, batchIn, rays, events);
+            execWithValidWorkDiv<Acc>(devAcc, q, batchIn.numRays, TraceNonSequentialKernel{}, constState, mutableState, batchIn.numRays);
 
         return events;
     }
 
   private:
-    void traceBatchSequential(const model_core::TraceParams<Acc>& core, const BatchIn& batchIn, const RaysView rays, const SparseEvents& events) {
-        const auto constState = TraceKernelConstState{
+    static TraceKernelConstState kernelConstState(const model_core::TraceParams<Acc>& core, const BatchIn& batchIn, const RaysView rays) {
+        return TraceKernelConstState{
             .maxEvents                = core.maxEvents,
             .rays                     = rays,
             .objectTransforms         = alpaka::getPtrNative(core.transforms),
@@ -70,18 +85,6 @@ class BatchTracer {
             .attrRecordMask           = core.attrRecordMask,
             .outputEventsGridStride   = batchIn.eventsGridStride,
         };
-
-        auto mutableState = TraceKernelMutableState{
-            .events          = events.events,
-            .eventStoreFlags = events.eventStoreFlags,
-        };
-
-        execWithValidWorkDiv<Acc>(devAcc, q, batchIn.numRays, TraceSequentialKernel{}, constState, mutableState, batchIn.numRays);
-    }
-
-    void traceBatchNonSequential(const model_core::TraceParams<Acc>&, const BatchIn&, const RaysView, const SparseEvents&) {
-        // TODO: implement
-        throw UnimplementedError() << "non-sequential tracing, trace with TraceModeSequential instead";
     }
 
     TraceQueue<Acc> q;
