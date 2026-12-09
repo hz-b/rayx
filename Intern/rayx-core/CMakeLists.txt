@@ -226,7 +226,5 @@ if(RAYX_INSTALL)
     endif()
     install(DIRECTORY ${RAYX_SOURCE_DIR}/Data/nff
             DESTINATION ${INSTALL_DATA_DIR}/Data)
-    install(DIRECTORY ${RAYX_SOURCE_DIR}/Scripts
-            DESTINATION ${INSTALL_DATA_DIR})
 endif()
 # -----------------
