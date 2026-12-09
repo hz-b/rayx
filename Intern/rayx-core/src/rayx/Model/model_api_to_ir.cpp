@@ -5,6 +5,8 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <type_traits>
+#include <variant>
 #include <vector>
 
 #include "rayx/Io/Error.h"
@@ -305,21 +307,134 @@ model_ir::Curvature toIr(Context&, const model_api::CylinderCurvature& curv) {
     };
 }
 
-model_ir::Curvature toIr(Context& ctx, const model_api::Curvature& curv) {
-    return std::visit(
-        [&]<typename T>(const T& c) -> model_ir::Curvature {
-            if constexpr (variant_contains_v<T, model_ir::Curvature>)
-                return c;
-            else
-                return toIr(ctx, c);
-        },
-        curv);
+//////////////////////////////////////////////////////////////
+// one to one conversions
+//
+// model_api and model_ir are declared independently, and every type is converted here explicitly, so that the two
+// cannot drift apart unnoticed:
+// - the api value is taken apart with a structured binding: a field added to or removed from an api struct does not
+//   compile until it is converted
+// - the ir value is built with designated initializers: a field of an ir struct removed or renamed does not compile,
+//   one added and not set warns (-Wmissing-field-initializers, -Wmissing-designated-field-initializers)
+// - an empty struct cannot be taken apart, so both sides are asserted empty
+// - an enum is converted by a switch without default: an enumerator added to the api enum warns (-Wswitch)
+// - a variant is converted alternative by alternative through toIr: an api alternative without a conversion hits the
+//   deleted toIr above. The sizes of both variants are asserted, so that an alternative added to either side is
+//   looked at here
+//////////////////////////////////////////////////////////////
+
+double toIr(Context&, const double value) { return value; }
+
+model_ir::UnlimitedArea toIr(Context&, const model_api::UnlimitedArea&) {
+    static_assert(std::is_empty_v<model_api::UnlimitedArea> && std::is_empty_v<model_ir::UnlimitedArea>);
+    return {};
 }
 
+model_ir::RectArea toIr(Context&, const model_api::RectArea& area) {
+    const auto& [width, height] = area;
+    return model_ir::RectArea{.width = width, .height = height};
+}
+
+model_ir::EllipseArea toIr(Context&, const model_api::EllipseArea& area) {
+    const auto& [horizontalDiameter, verticalDiameter] = area;
+    return model_ir::EllipseArea{.horizontalDiameter = horizontalDiameter, .verticalDiameter = verticalDiameter};
+}
+
+model_ir::TrapezoidArea toIr(Context&, const model_api::TrapezoidArea& area) {
+    const auto& [topWidth, bottomWidth, height] = area;
+    return model_ir::TrapezoidArea{.topWidth = topWidth, .bottomWidth = bottomWidth, .height = height};
+}
+
+model_ir::Area toIr(Context& ctx, const model_api::Area& area) {
+    static_assert(std::variant_size_v<model_api::Area> == 4 && std::variant_size_v<model_ir::Area> == 4);
+    return std::visit([&](const auto& a) -> model_ir::Area { return toIr(ctx, a); }, area);
+}
+
+model_ir::DiffractiveArea toIr(Context& ctx, const model_api::DiffractiveArea& area) {
+    static_assert(std::variant_size_v<model_api::DiffractiveArea> == 2 && std::variant_size_v<model_ir::DiffractiveArea> == 2);
+    return std::visit([&](const auto& a) -> model_ir::DiffractiveArea { return toIr(ctx, a); }, area);
+}
+
+model_ir::FlatCurvature toIr(Context&, const model_api::FlatCurvature&) {
+    static_assert(std::is_empty_v<model_api::FlatCurvature> && std::is_empty_v<model_ir::FlatCurvature>);
+    return {};
+}
+
+model_ir::QuadricCurvature toIr(Context&, const model_api::QuadricCurvature& curv) {
+    const auto& [icurv, a11, a12, a13, a14, a22, a23, a24, a33, a34, a44] = curv;
+    return model_ir::QuadricCurvature{
+        .icurv = icurv,
+        .a11   = a11,
+        .a12   = a12,
+        .a13   = a13,
+        .a14   = a14,
+        .a22   = a22,
+        .a23   = a23,
+        .a24   = a24,
+        .a33   = a33,
+        .a34   = a34,
+        .a44   = a44,
+    };
+}
+
+model_ir::ToroidType toIr(const model_api::ToroidType type) {
+    switch (type) {
+        case model_api::ToroidType::Convex:
+            return model_ir::ToroidType::Convex;
+        case model_api::ToroidType::Concave:
+            return model_ir::ToroidType::Concave;
+    }
+    throw InvalidInputError() << "invalid ToroidType " << static_cast<int>(type);
+}
+
+model_ir::ToroidCurvature toIr(Context&, const model_api::ToroidCurvature& curv) {
+    const auto& [longRadius, shortRadius, toroidType] = curv;
+    return model_ir::ToroidCurvature{.longRadius = longRadius, .shortRadius = shortRadius, .toroidType = toIr(toroidType)};
+}
+
+model_ir::CubicCurvature toIr(Context&, const model_api::CubicCurvature& curv) {
+    const auto& [a11, a12, a13, a14, a22, a23, a24, a33, a34, a44, b12, b13, b21, b23, b31, b32, psi] = curv;
+    return model_ir::CubicCurvature{
+        .a11 = a11,
+        .a12 = a12,
+        .a13 = a13,
+        .a14 = a14,
+        .a22 = a22,
+        .a23 = a23,
+        .a24 = a24,
+        .a33 = a33,
+        .a34 = a34,
+        .a44 = a44,
+        .b12 = b12,
+        .b13 = b13,
+        .b21 = b21,
+        .b23 = b23,
+        .b31 = b31,
+        .b32 = b32,
+        .psi = psi,
+    };
+}
+
+model_ir::Curvature toIr(Context& ctx, const model_api::Curvature& curv) {
+    // the api has more curvatures than the ir: the rest are lowered to quadrics above
+    static_assert(std::variant_size_v<model_api::Curvature> == 9 && std::variant_size_v<model_ir::Curvature> == 4);
+    return std::visit([&](const auto& c) -> model_ir::Curvature { return toIr(ctx, c); }, curv);
+}
+
+model_ir::SlopeError toIr(Context&, const model_api::SlopeError& error) {
+    const auto& [saggitalRms, meridionalRms] = error;
+    return model_ir::SlopeError{.saggitalRms = saggitalRms, .meridionalRms = meridionalRms};
+}
+
+//////////////////////////////////////////////////////////////
+// behaviors
+//////////////////////////////////////////////////////////////
+
 model_ir::CoatingLayer toIr(Context& ctx, const model_api::CoatingLayer& layer) {
+    const auto& [material, thickness] = layer;
     return model_ir::CoatingLayer{
-        .thickness = layer.thickness,
-        .material  = ctx.registerMaterial(layer.material),
+        .thickness = thickness,
+        .material  = ctx.registerMaterial(material),
     };
 }
 
@@ -330,30 +445,82 @@ model_ir::Coating toIr(Context& ctx, const model_api::Coating& coating) {
     return result;
 }
 
-model_ir::Behavior toIr(Context& ctx, const model_api::FoilBehavior& behavior) {
-    return model_ir::FoilBehavior{
-        .substrate          = ctx.registerMaterial(behavior.substrate),
-        .substrateThickness = behavior.substrateThickness,
-        .coating            = toIr(ctx, behavior.coating),
+model_ir::DetectorBehavior toIr(Context&, const model_api::DetectorBehavior&) {
+    static_assert(std::is_empty_v<model_api::DetectorBehavior> && std::is_empty_v<model_ir::DetectorBehavior>);
+    return {};
+}
+
+model_ir::SlitBehavior toIr(Context& ctx, const model_api::SlitBehavior& behavior) {
+    const auto& [slitArea, beamstopArea] = behavior;
+    return model_ir::SlitBehavior{
+        .slitArea     = toIr(ctx, slitArea),
+        .beamstopArea = beamstopArea ? std::optional(toIr(ctx, *beamstopArea)) : std::nullopt,
     };
 }
 
-model_ir::Behavior toIr(Context& ctx, const model_api::MirrorBehavior& behavior) {
+model_ir::FoilBehavior toIr(Context& ctx, const model_api::FoilBehavior& behavior) {
+    const auto& [substrate, substrateThickness, coating] = behavior;
+    return model_ir::FoilBehavior{
+        .substrate          = ctx.registerMaterial(substrate),
+        .substrateThickness = substrateThickness,
+        .coating            = toIr(ctx, coating),
+    };
+}
+
+model_ir::MirrorBehavior toIr(Context& ctx, const model_api::MirrorBehavior& behavior) {
+    const auto& [substrate, coating] = behavior;
     return model_ir::MirrorBehavior{
-        .substrate = ctx.registerMaterial(behavior.substrate),
-        .coating   = toIr(ctx, behavior.coating),
+        .substrate = ctx.registerMaterial(substrate),
+        .coating   = toIr(ctx, coating),
+    };
+}
+
+model_ir::GratingBehavior toIr(Context&, const model_api::GratingBehavior& behavior) {
+    const auto& [orderOfDiffraction, lineDensity, vls] = behavior;
+    return model_ir::GratingBehavior{.orderOfDiffraction = orderOfDiffraction, .lineDensity = lineDensity, .vls = vls};
+}
+
+model_ir::RzpBehavior toIr(Context&, const model_api::RzpBehavior& behavior) {
+    const auto& [imageType, rzpType, derivationMethod, designOrderOfDiffraction, orderOfDiffraction, additionalOrder, designWavelength,
+                 fresnelZOffset, designSagittalEntranceArmLength, designSagittalExitArmLength, designMeridionalEntranceArmLength,
+                 designMeridionalExitArmLength, designAlphaAngle, designBetaAngle] = behavior;
+    return model_ir::RzpBehavior{
+        .imageType                         = imageType,
+        .rzpType                           = rzpType,
+        .derivationMethod                  = derivationMethod,
+        .designOrderOfDiffraction          = designOrderOfDiffraction,
+        .orderOfDiffraction                = orderOfDiffraction,
+        .additionalOrder                   = additionalOrder,
+        .designWavelength                  = designWavelength,
+        .fresnelZOffset                    = fresnelZOffset,
+        .designSagittalEntranceArmLength   = designSagittalEntranceArmLength,
+        .designSagittalExitArmLength       = designSagittalExitArmLength,
+        .designMeridionalEntranceArmLength = designMeridionalEntranceArmLength,
+        .designMeridionalExitArmLength     = designMeridionalExitArmLength,
+        .designAlphaAngle                  = designAlphaAngle,
+        .designBetaAngle                   = designBetaAngle,
+    };
+}
+
+model_ir::CrystalBehavior toIr(Context&, const model_api::CrystalBehavior& behavior) {
+    const auto& [dSpacing2, unitCellVolume, offsetAngle, structureFactorReF0, structureFactorImF0, structureFactorReFH, structureFactorImFH,
+                 structureFactorReFHC, structureFactorImFHC] = behavior;
+    return model_ir::CrystalBehavior{
+        .dSpacing2            = dSpacing2,
+        .unitCellVolume       = unitCellVolume,
+        .offsetAngle          = offsetAngle,
+        .structureFactorReF0  = structureFactorReF0,
+        .structureFactorImF0  = structureFactorImF0,
+        .structureFactorReFH  = structureFactorReFH,
+        .structureFactorImFH  = structureFactorImFH,
+        .structureFactorReFHC = structureFactorReFHC,
+        .structureFactorImFHC = structureFactorImFHC,
     };
 }
 
 model_ir::Behavior toIr(Context& ctx, const model_api::Behavior& behavior) {
-    return std::visit(
-        [&]<typename T>(const T& b) -> model_ir::Behavior {
-            if constexpr (variant_contains_v<T, model_ir::Behavior>)
-                return b;
-            else
-                return toIr(ctx, b);
-        },
-        behavior);
+    static_assert(std::variant_size_v<model_api::Behavior> == 7 && std::variant_size_v<model_ir::Behavior> == 7);
+    return std::visit([&](const auto& b) -> model_ir::Behavior { return toIr(ctx, b); }, behavior);
 }
 
 //////////////////////////////////////////////////////////////
@@ -361,60 +528,163 @@ model_ir::Behavior toIr(Context& ctx, const model_api::Behavior& behavior) {
 //////////////////////////////////////////////////////////////
 
 model_ir::SurfaceElement toIr(Context& ctx, const model_api::SurfaceElement& element) {
+    const auto& [globalTransform, area, curvature, slopeError, behavior] = element;
     return model_ir::SurfaceElement{
-        .globalTransform = element.globalTransform,
-        .area            = element.area,
-        .curvature       = toIr(ctx, element.curvature),
-        .slopeError      = element.slopeError,
-        .behavior        = toIr(ctx, element.behavior),
+        .globalTransform = globalTransform,
+        .area            = toIr(ctx, area),
+        .curvature       = toIr(ctx, curvature),
+        .slopeError      = toIr(ctx, slopeError),
+        .behavior        = toIr(ctx, behavior),
     };
+}
+
+//////////////////////////////////////////////////////////////
+// source building blocks
+//////////////////////////////////////////////////////////////
+
+model_ir::UniformDistribution toIr(Context&, const model_api::UniformDistribution& dist) {
+    const auto& [center, width] = dist;
+    return model_ir::UniformDistribution{.center = center, .width = width};
+}
+
+model_ir::GaussianDistribution toIr(Context&, const model_api::GaussianDistribution& dist) {
+    const auto& [mean, standardDeviation] = dist;
+    return model_ir::GaussianDistribution{.mean = mean, .standardDeviation = standardDeviation};
+}
+
+model_ir::WeightedValuesDistribution::Weights toIr(Context&, const model_api::WeightedValuesDistribution::Weights& weights) {
+    const auto& [values, smooth] = weights;
+    return model_ir::WeightedValuesDistribution::Weights{.values = values, .smooth = smooth};
+}
+
+model_ir::WeightedValuesDistribution toIr(Context& ctx, const model_api::WeightedValuesDistribution& dist) {
+    const auto& [values, weights] = dist;
+    return model_ir::WeightedValuesDistribution{
+        .values  = values,
+        .weights = weights ? std::optional(toIr(ctx, *weights)) : std::nullopt,
+    };
+}
+
+model_ir::Distribution toIr(Context& ctx, const model_api::Distribution& dist) {
+    static_assert(std::variant_size_v<model_api::Distribution> == 4 && std::variant_size_v<model_ir::Distribution> == 4);
+    return std::visit([&](const auto& d) -> model_ir::Distribution { return toIr(ctx, d); }, dist);
+}
+
+template <std::size_t N>
+std::array<model_ir::Distribution, N> toIr(Context& ctx, const std::array<model_api::Distribution, N>& dists) {
+    std::array<model_ir::Distribution, N> result;
+    for (std::size_t i = 0; i < N; ++i) result[i] = toIr(ctx, dists[i]);
+    return result;
+}
+
+/// a distribution of a product source, which steps along the source's dimension `dimension`. Its couplingId is
+/// resolved into `dimension` by productDimensions
+model_ir::ProductDistribution toIr(const model_api::ProductDistribution& dist, const int dimension) {
+    static_assert(std::variant_size_v<model_api::ProductDistribution> == 3 && std::variant_size_v<model_ir::ProductDistribution> == 3);
+    return std::visit(overload{
+                          [](const double d) -> model_ir::ProductDistribution { return d; },
+                          [&](const model_api::ValuesDistribution& d) -> model_ir::ProductDistribution {
+                              const auto& [couplingId, values] = d;
+                              return model_ir::ValuesDistribution{.values = values, .dimension = dimension};
+                          },
+                          [&](const model_api::LinSpaceDistribution& d) -> model_ir::ProductDistribution {
+                              const auto& [couplingId, from, to, numSamples] = d;
+                              return model_ir::LinSpaceDistribution{.from = from, .to = to, .numSamples = numSamples, .dimension = dimension};
+                          },
+                      },
+                      dist);
 }
 
 //////////////////////////////////////////////////////////////
 // sources
 //////////////////////////////////////////////////////////////
 
-model_ir::PointSource toIr(Context&, const model_api::PointSource& source) {
+model_ir::PointSource toIr(Context& ctx, const model_api::PointSource& source) {
+    const auto& [globalTransform, numRays, originShiftAlongDirection, rayOrigin, rayAngle, rayEnergy, polarization] = source;
     return model_ir::PointSource{
-        .globalTransform           = source.globalTransform,
-        .numRays                   = source.numRays,
-        .originShiftAlongDirection = source.originShiftAlongDirection,
-        .rayOrigin                 = source.rayOrigin,
-        .rayAngle                  = source.rayAngle,
-        .rayEnergy                 = source.rayEnergy,
-        .polarization              = source.polarization,
+        .globalTransform           = globalTransform,
+        .numRays                   = numRays,
+        .originShiftAlongDirection = originShiftAlongDirection,
+        .rayOrigin                 = toIr(ctx, rayOrigin),
+        .rayAngle                  = toIr(ctx, rayAngle),
+        .rayEnergy                 = toIr(ctx, rayEnergy),
+        .polarization              = polarization,
     };
-}
-
-/// a distribution of a product source, which steps along the source's dimension `dimension`
-model_ir::ProductDistribution toIr(const model_api::ProductDistribution& dist, const int dimension) {
-    return std::visit(overload{
-                          [](double d) -> model_ir::ProductDistribution { return d; },
-                          [&](const model_api::ValuesDistribution& d) -> model_ir::ProductDistribution {
-                              return model_ir::ValuesDistribution{.values = d.values, .dimension = dimension};
-                          },
-                          [&](const model_api::LinSpaceDistribution& d) -> model_ir::ProductDistribution {
-                              return model_ir::LinSpaceDistribution{.from = d.from, .to = d.to, .numSamples = d.numSamples, .dimension = dimension};
-                          },
-                      },
-                      dist);
 }
 
 /// resolves the couplings into dimensions, see model_api::ProductSource
 model_ir::ProductSource toIr(Context&, const model_api::ProductSource& source) {
+    const auto& [globalTransform, numRaysPerCombination, originShiftAlongDirection, rayOrigin, rayAngle, rayEnergy, polarization] = source;
     const auto dims = detail::productDimensions(source);
 
     return model_ir::ProductSource{
-        .globalTransform           = source.globalTransform,
-        .numRaysPerCombination     = source.numRaysPerCombination,
-        .originShiftAlongDirection = source.originShiftAlongDirection,
-        .rayOrigin                 = {toIr(source.rayOrigin[0], dims.dimensionOf[0]), toIr(source.rayOrigin[1], dims.dimensionOf[1]),
-                                      toIr(source.rayOrigin[2], dims.dimensionOf[2])},
-        .rayAngle                  = {toIr(source.rayAngle[0], dims.dimensionOf[3]), toIr(source.rayAngle[1], dims.dimensionOf[4])},
-        .rayEnergy                 = toIr(source.rayEnergy, dims.dimensionOf[5]),
-        .polarization              = source.polarization,
+        .globalTransform           = globalTransform,
+        .numRaysPerCombination     = numRaysPerCombination,
+        .originShiftAlongDirection = originShiftAlongDirection,
+        .rayOrigin                 = {toIr(rayOrigin[0], dims.dimensionOf[0]), toIr(rayOrigin[1], dims.dimensionOf[1]),
+                                      toIr(rayOrigin[2], dims.dimensionOf[2])},
+        .rayAngle                  = {toIr(rayAngle[0], dims.dimensionOf[3]), toIr(rayAngle[1], dims.dimensionOf[4])},
+        .rayEnergy                 = toIr(rayEnergy, dims.dimensionOf[5]),
+        .polarization              = polarization,
         .dimensionSizes            = dims.sizes,
         .numRays                   = source.numRays(),
+    };
+}
+
+model_ir::UndulatorSigmaType toIr(const model_api::UndulatorSigmaType type) {
+    switch (type) {
+        case model_api::UndulatorSigmaType::Standard:
+            return model_ir::UndulatorSigmaType::Standard;
+        case model_api::UndulatorSigmaType::Accurate:
+            return model_ir::UndulatorSigmaType::Accurate;
+    }
+    throw InvalidInputError() << "invalid UndulatorSigmaType " << static_cast<int>(type);
+}
+
+model_ir::SimpleUndulatorSource toIr(Context&, const model_api::SimpleUndulatorSource& source) {
+    const auto& [globalTransform, numRays, undulatorSigmaType, undulatorLength, electronSigmaX, electronSigmaXs, electronSigmaY, electronSigmaYs,
+                 depth, photonEnergy, polarization] = source;
+    return model_ir::SimpleUndulatorSource{
+        .globalTransform    = globalTransform,
+        .numRays            = numRays,
+        .undulatorSigmaType = toIr(undulatorSigmaType),
+        .undulatorLength    = undulatorLength,
+        .electronSigmaX     = electronSigmaX,
+        .electronSigmaXs    = electronSigmaXs,
+        .electronSigmaY     = electronSigmaY,
+        .electronSigmaYs    = electronSigmaYs,
+        .depth              = depth,
+        .photonEnergy       = photonEnergy,
+        .polarization       = polarization,
+    };
+}
+
+model_ir::ElectronEnergyOrientation toIr(const model_api::ElectronEnergyOrientation orientation) {
+    switch (orientation) {
+        case model_api::ElectronEnergyOrientation::Clockwise:
+            return model_ir::ElectronEnergyOrientation::Clockwise;
+        case model_api::ElectronEnergyOrientation::Counterclockwise:
+            return model_ir::ElectronEnergyOrientation::Counterclockwise;
+    }
+    throw InvalidInputError() << "invalid ElectronEnergyOrientation " << static_cast<int>(orientation);
+}
+
+model_ir::DipoleSource toIr(Context&, const model_api::DipoleSource& source) {
+    const auto& [globalTransform, numRays, bendingRadius, electronEnergyOrientation, width, height, electronEnergy, criticalEnergy, photonEnergy,
+                 verticalElectronBeamDivergence, energySpread, horizontalDivergence] = source;
+    return model_ir::DipoleSource{
+        .globalTransform                = globalTransform,
+        .numRays                        = numRays,
+        .bendingRadius                  = bendingRadius,
+        .electronEnergyOrientation      = toIr(electronEnergyOrientation),
+        .width                          = width,
+        .height                         = height,
+        .electronEnergy                 = electronEnergy,
+        .criticalEnergy                 = criticalEnergy,
+        .photonEnergy                   = photonEnergy,
+        .verticalElectronBeamDivergence = verticalElectronBeamDivergence,
+        .energySpread                   = energySpread,
+        .horizontalDivergence           = horizontalDivergence,
     };
 }
 
@@ -423,14 +693,8 @@ model_ir::ProductSource toIr(Context&, const model_api::ProductSource& source) {
 //////////////////////////////////////////////////////////////
 
 model_ir::Object toIr(Context& ctx, const model_api::Object& object) {
-    return std::visit(
-        [&]<typename T>(const T& o) -> model_ir::Object {
-            if constexpr (variant_contains_v<T, model_ir::Object>)
-                return o;
-            else
-                return toIr(ctx, o);
-        },
-        object);
+    static_assert(std::variant_size_v<model_api::Object> == 5 && std::variant_size_v<model_ir::Object> == 5);
+    return std::visit([&](const auto& o) -> model_ir::Object { return toIr(ctx, o); }, object);
 }
 
 //////////////////////////////////////////////////////////////
@@ -460,8 +724,9 @@ model_ir::Beamline toIr(const model_api::Beamline& beamline) {
     Context ctx;
 
     std::vector<model_ir::Object> objects;
-    objects.reserve(beamline.objects.size());
-    for (const auto& object : beamline.objects) objects.push_back(toIr(ctx, object));
+    const auto& [apiObjects] = beamline;
+    objects.reserve(apiObjects.size());
+    for (const auto& object : apiObjects) objects.push_back(toIr(ctx, object));
 
     auto bakedMaterialSet = toIr(std::move(ctx));
 

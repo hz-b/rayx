@@ -118,7 +118,7 @@ TEST_P(Analytic_SourceDistribution, UniformAndGaussian) {
 
 /**
  *  ValuesDistribution draws each of its values with equal probability; WeightedValuesDistribution with smooth = false
- *  draws only its values, each with probability proportional to its weight (documented in model_ir.h). Here energies
+ *  draws only its values, each with probability proportional to its weight (documented in model_api.h). Here energies
  *  {100, 200, 300} must come out 1/3 each and origins x in {-1, 0, 2} with weights {1, 2, 5} must come out 1/8, 2/8
  *  and 5/8, nothing else, to K_SIGMA standard errors of a fraction.
  */
@@ -149,7 +149,7 @@ TEST_P(Analytic_SourceDistribution, ValuesAndWeightedValues) {
 
 /**
  *  WeightedValuesDistribution with smooth = true: the weights sample a density at the values, linear in between, and
- *  any value from the first to the last can be drawn (model_ir.h). Values {0, 1, 3} with weights {0, 2, 1} give the
+ *  any value from the first to the last can be drawn (model_api.h). Values {0, 1, 3} with weights {0, 2, 1} give the
  *  density 2x on [0, 1] and 2 - (x - 1) / 2 on [1, 3], of total area 4. Its moments follow by integrating x^k over the
  *  two linear pieces: mean 19/12, sd 0.7312, and the excess kurtosis for the sd's standard error. The fraction below 1 is 1/4 and below 0.5 is 1/16.
  * All draws must lie in [0, 3]; moments and fractions to K_SIGMA standard errors.

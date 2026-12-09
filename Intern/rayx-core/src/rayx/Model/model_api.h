@@ -16,8 +16,9 @@
  *  - Fields are complex amplitudes of e^{i(k.r - omega t)}: in free space a ray's phase grows by +k times its optical
  *    path. Refractive indices are n = 1 - delta + i beta, beta >= 0 absorbing.
  *
- *  rules:
- *  - alias ir until it diverges
+ *  Every type here is declared in this header, independently of the internal model (model_ir.h), so that this is the
+ *  one place documenting what a user writes. model_api_to_ir.cpp converts it to the internal model, written so that the
+ *  two cannot drift apart unnoticed: a field added to or removed from either side fails to compile there, or warns.
  */
 
 #pragma once
@@ -34,11 +35,9 @@
 #include <vector>
 
 #include "rayx/BuildConfig.h"
+#include "rayx/ElectricField.h"
 #include "rayx/Material/Material.h"
-
-// TODO: decide wether we want to ship ir to the user or not. right now we do ship it
-// if we dont want to, then we have to define common enums in common.h and use no aliases here
-#include "rayx/Model/model_ir.h"
+#include "rayx/Misc.h"
 
 namespace rayx::model_api {
 
@@ -46,19 +45,97 @@ namespace rayx::model_api {
 // element building blocks
 //////////////////////////////////////////////////////////////
 
-using UnlimitedArea = rayx::detail::model_ir::UnlimitedArea;
-using RectArea      = rayx::detail::model_ir::RectArea;
-using EllipseArea   = rayx::detail::model_ir::EllipseArea;
-using TrapezoidArea = rayx::detail::model_ir::TrapezoidArea;
+/**
+ *  The areas bound an element's surface. They lie in the element's local xz plane, centred on its origin: a ray hitting
+ *  the surface outside the area misses the element.
+ */
 
-using Area            = rayx::detail::model_ir::Area;
-using DiffractiveArea = rayx::detail::model_ir::DiffractiveArea;
+/// no bound: the surface extends without end
+struct UnlimitedArea {};
 
-using ToroidType       = rayx::detail::model_ir::ToroidType;
-using FlatCurvature    = rayx::detail::model_ir::FlatCurvature;
-using QuadricCurvature = rayx::detail::model_ir::QuadricCurvature;
-using ToroidCurvature  = rayx::detail::model_ir::ToroidCurvature;
-using CubicCurvature   = rayx::detail::model_ir::CubicCurvature;
+/// a rectangle, `width` [mm] along local x and `height` [mm] along local z
+struct RectArea {
+    double width;
+    double height;
+};
+
+/// an ellipse, its diameters [mm] along local x (`horizontalDiameter`) and local z (`verticalDiameter`)
+struct EllipseArea {
+    double horizontalDiameter;
+    double verticalDiameter;
+};
+
+/**
+ *  a trapezoid, symmetric about local z, `height` [mm] along local z. `topWidth` [mm] is the width of its edge at
+ *  z = -height / 2, `bottomWidth` [mm] that of its edge at z = +height / 2.
+ */
+struct TrapezoidArea {
+    double topWidth;
+    double bottomWidth;
+    double height;
+};
+
+using Area = std::variant<UnlimitedArea, RectArea, EllipseArea, TrapezoidArea>;
+
+/// the areas a slit's opening and beamstop can take
+using DiffractiveArea = std::variant<RectArea, EllipseArea>;
+
+/// a plane: the local xz plane
+struct FlatCurvature {};
+
+/**
+ *  the quadric surface a11 x^2 + a22 y^2 + a33 z^2 + 2 a12 x y + 2 a13 x z + 2 a23 y z + 2 a14 x + 2 a24 y + 2 a34 z
+ *  + a44 = 0, in the element's local frame. `icurv` selects which of the two intersections of a ray with the quadric
+ *  counts as the hit.
+ */
+struct QuadricCurvature {
+    int icurv;
+    double a11;
+    double a12;
+    double a13;
+    double a14;
+    double a22;
+    double a23;
+    double a24;
+    double a33;
+    double a34;
+    double a44;
+};
+
+enum class ToroidType {
+    Convex,
+    Concave,
+};
+
+/// a toroid with radii [mm] `longRadius` (meridional, along local z) and `shortRadius` (sagittal, along local x)
+struct ToroidCurvature {
+    double longRadius;
+    double shortRadius;
+    ToroidType toroidType;
+};
+
+/// a cubic surface: the quadric coefficients a.., the cubic coefficients b.., rotated by `psi` [rad] about local x
+struct CubicCurvature {
+    double a11;
+    double a12;
+    double a13;
+    double a14;
+    double a22;
+    double a23;
+    double a24;
+    double a33;
+    double a34;
+    double a44;
+
+    double b12;
+    double b13;
+    double b21;
+    double b23;
+    double b31;
+    double b32;
+
+    double psi;
+};
 
 struct SphereCurvature {
     double radius;
@@ -109,7 +186,11 @@ struct CylinderCurvature {
 using Curvature = std::variant<FlatCurvature, SphereCurvature, EllipsoidCurvature, ParaboloidCurvature, ConeCurvature, CylinderCurvature,
                                QuadricCurvature, ToroidCurvature, CubicCurvature>;
 
-using SlopeError = rayx::detail::model_ir::SlopeError;
+/// random tilts of the surface normal, gaussian with these standard deviations [arcsec], sagittal and meridional
+struct SlopeError {
+    double saggitalRms;
+    double meridionalRms;
+};
 
 struct CoatingLayer {
     Material material;
@@ -123,11 +204,55 @@ struct CoatingLayer {
  */
 using Coating = std::vector<CoatingLayer>;
 
-using DetectorBehavior = rayx::detail::model_ir::DetectorBehavior;
-using SlitBehavior     = rayx::detail::model_ir::SlitBehavior;
-using GratingBehavior  = rayx::detail::model_ir::GratingBehavior;
-using RzpBehavior      = rayx::detail::model_ir::RzpBehavior;
-using CrystalBehavior  = rayx::detail::model_ir::CrystalBehavior;
+/// records the rays hitting it, and lets them pass unchanged
+struct DetectorBehavior {};
+
+/// a slit diffracts the rays passing its opening
+struct SlitBehavior {
+    DiffractiveArea slitArea;                     ///< the opening; a ray outside it is absorbed
+    std::optional<DiffractiveArea> beamstopArea;  ///< a stop inside the opening; a ray inside it is absorbed. nullopt for none
+};
+
+/**
+ *  a reflection grating, diffracting into order `orderOfDiffraction`. Its line density varies along local z as
+ *  lineDensity (1 + 2 vls[0] z + 3 vls[1] z^2 + ... + 7 vls[5] z^6).
+ */
+struct GratingBehavior {
+    int orderOfDiffraction;
+    double lineDensity;  ///< [lines/mm] at the element's origin
+    std::array<double, 6> vls;
+};
+
+/// a reflection zone plate, given by its design parameters
+struct RzpBehavior {
+    int imageType;
+    int rzpType;
+    int derivationMethod;
+    int designOrderOfDiffraction;
+    int orderOfDiffraction;
+    int additionalOrder;
+    double designWavelength;
+    double fresnelZOffset;
+    double designSagittalEntranceArmLength;
+    double designSagittalExitArmLength;
+    double designMeridionalEntranceArmLength;
+    double designMeridionalExitArmLength;
+    double designAlphaAngle;
+    double designBetaAngle;
+};
+
+/// a crystal, reflecting by Bragg diffraction
+struct CrystalBehavior {
+    double dSpacing2;       ///< twice the spacing of the diffracting lattice planes
+    double unitCellVolume;  ///< [nm^3]
+    double offsetAngle;     ///< [rad] the angle between the lattice planes and the surface
+    double structureFactorReF0;
+    double structureFactorImF0;
+    double structureFactorReFH;
+    double structureFactorImFH;
+    double structureFactorReFHC;
+    double structureFactorImFHC;
+};
 
 /**
  *  A foil transmits through the stack vacuum | coating | substrate | vacuum, the coating ordered from layer 0 down to
@@ -175,10 +300,33 @@ struct SurfaceElement {
  *  - GaussianDistribution{mean, standardDeviation}: normal.
  *  - WeightedValuesDistribution: see its own documentation.
  */
-using UniformDistribution        = rayx::detail::model_ir::UniformDistribution;
-using GaussianDistribution       = rayx::detail::model_ir::GaussianDistribution;
-using WeightedValuesDistribution = rayx::detail::model_ir::WeightedValuesDistribution;
-using Distribution               = rayx::detail::model_ir::Distribution;
+struct UniformDistribution {
+    double center;
+    double width;
+};
+
+struct GaussianDistribution {
+    double mean;
+    double standardDeviation;
+};
+
+/// draws from `values`, weighted by `weights`
+struct WeightedValuesDistribution {
+    struct Weights {
+        std::vector<double> values;  ///< one weight per value of the distribution, so the same size
+        /**
+         *  false: only the values themselves are drawn, each with probability proportional to its weight.
+         *  true: the weights are samples of a density at the values, which is linear in between, and any value from the
+         *  first to the last can be drawn. The values must then be sorted ascending.
+         */
+        bool smooth;
+    };
+
+    std::vector<double> values;
+    std::optional<Weights> weights;  ///< nullopt: all values weigh the same
+};
+
+using Distribution = std::variant<double, UniformDistribution, GaussianDistribution, WeightedValuesDistribution>;
 
 /**
  *  numSamples values evenly spaced from `from` to `to`, both included: the first value is exactly from, the last
@@ -286,11 +434,44 @@ struct ProductSource {
     RAYX_API bool isCoherent() const;
 };
 
-using UndulatorSigmaType    = rayx::detail::model_ir::UndulatorSigmaType;
-using SimpleUndulatorSource = rayx::detail::model_ir::SimpleUndulatorSource;
+/// the formulas for the size and divergence of an undulator's photon beam
+enum class UndulatorSigmaType { Standard, Accurate };
 
-using ElectronEnergyOrientation = rayx::detail::model_ir::ElectronEnergyOrientation;
-using DipoleSource              = rayx::detail::model_ir::DipoleSource;
+/// an undulator: a gaussian photon beam, folded with the electron beam's size and divergence
+struct SimpleUndulatorSource {
+    glm::dmat4 globalTransform;
+
+    int numRays;
+    UndulatorSigmaType undulatorSigmaType;
+    double undulatorLength;
+    double electronSigmaX;   ///< [um] the electron beam's size along x
+    double electronSigmaXs;  ///< [urad] the electron beam's divergence along x
+    double electronSigmaY;   ///< [um] the electron beam's size along y
+    double electronSigmaYs;  ///< [urad] the electron beam's divergence along y
+    double depth;
+    double photonEnergy;
+    LocalElectricField polarization;
+};
+
+/// the direction the electrons circulate in
+enum class ElectronEnergyOrientation { Clockwise, Counterclockwise };
+
+/// a bending magnet: synchrotron radiation from electrons on a circular arc
+struct DipoleSource {
+    glm::dmat4 globalTransform;
+
+    int numRays;
+    double bendingRadius;
+    ElectronEnergyOrientation electronEnergyOrientation;
+    double width;
+    double height;
+    double electronEnergy;
+    double criticalEnergy;  ///< [keV]
+    double photonEnergy;
+    double verticalElectronBeamDivergence;
+    double energySpread;
+    double horizontalDivergence;
+};
 
 // TODO:
 // struct FieldSource {

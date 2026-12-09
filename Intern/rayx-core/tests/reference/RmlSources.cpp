@@ -25,7 +25,7 @@
  *    rows "energy weight". loadDatFile.rml and loadDatFile2.rml differ only in the disabled energySpreadType: 0 (white
  *    band) in the first, 1 (soft edge) in the second. Read: white band draws the tabulated energies themselves, by their
  *    weights; soft edge asks for a continuous spectrum, which in rayx's model is a density linear between the tabulated
- *    points (WeightedValuesDistribution with smooth weights, model_ir.h), not a histogram of bins [E, E+1).
+ *    points (WeightedValuesDistribution with smooth weights, model_api.h), not a histogram of bins [E, E+1).
  *  - Dipole: sourceWidth and sourceHeight [mm] are the standard deviations of the electron beam's gaussian profile
  *    (an electron beam is gaussian). horDiv [mrad] is the full horizontal fan, emitted from the arc of radius
  *    bendingRadius [m]: a photon at horizontal angle phi starts at z = R sin(phi), within +-4350 mm * 0.5 mrad = 2.2 mm. The photon energy is

@@ -81,10 +81,10 @@ Beamline withEnergyThrough(const Distribution& energy, std::vector<SurfaceElemen
 
 std::vector<InvalidCase> invalidCases() {
     return {
-        // documented in model_ir.h: one weight per value
+        // documented in model_api.h: one weight per value
         {"WeightedValuesSizeMismatch", [] { return withEnergy(weighted({90, 100, 110}, {1, 1}, false)); }, {}},
         {"SmoothWeightedValuesSizeMismatch", [] { return withEnergy(weighted({90, 100, 110}, {1, 1, 1, 1}, true)); }, {}},
-        // documented in model_ir.h: a smooth distribution's values must be sorted ascending
+        // documented in model_api.h: a smooth distribution's values must be sorted ascending
         {"SmoothWeightedValuesUnsorted", [] { return withEnergy(weighted({100, 90, 110}, {1, 1, 1}, true)); }, {}},
         // assumed: weights are probabilities up to a factor, so a negative one, or all zero, or no values, are invalid
         {"WeightedValuesNegativeWeight", [] { return withEnergy(weighted({90, 100}, {1, -1}, false)); }, {}},

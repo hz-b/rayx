@@ -1,6 +1,9 @@
 /**
  *  @file
- *  @brief Lowered, intermediate representation of the model, used by both api and core.
+ *  @brief Lowered, intermediate representation of the model, between the api and the core.
+ *
+ *  Internal: model_api.h is declared independently of it and documents what the types mean; model_api_to_ir.cpp
+ *  converts one to the other. Documented here is only what lowering changes.
  *
  *  since, this model is not meant to be mutated by a user, it is allowed to be:
  *  - verbose
@@ -194,14 +197,10 @@ struct GaussianDistribution {
     double standardDeviation;
 };
 
+/// see model_api::WeightedValuesDistribution
 struct WeightedValuesDistribution {
     struct Weights {
-        std::vector<double> values;  // one weight per value of the distribution, so the same size
-        /**
-         *  false: only the values themselves are drawn, each with probability proportional to its weight.
-         *  true: the weights are samples of a density at the values, which is linear in between, and any value from the
-         *  first to the last can be drawn. The values must then be sorted ascending.
-         */
+        std::vector<double> values;
         bool smooth;
     };
 
