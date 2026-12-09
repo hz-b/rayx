@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.15 FATAL_ERROR)
+cmake_minimum_required(VERSION 3.24 FATAL_ERROR)
 
 # ---- for files compiled with cuda compiler, prepend -Xcompiler flags ----
 function(prepend_xcompiler FLAG_LIST PREPENDED_FLAG_LIST)
@@ -236,24 +236,24 @@ add_custom_command(
 )
 # -----------------
 
-# ---- CPack ----
-if(APPLE OR UNIX)
-    install(TARGETS ${PROJECT_NAME} 
-        RUNTIME DESTINATION bin
-        LIBRARY DESTINATION lib
-        ARCHIVE DESTINATION lib
-    )
-elseif(WIN32)
-    install(TARGETS ${PROJECT_NAME} 
-        RUNTIME DESTINATION .
-        LIBRARY DESTINATION .
-        ARCHIVE DESTINATION .
-    )
+# ---- Install ----
+if(RAYX_INSTALL)
+    if(APPLE OR UNIX)
+        install(TARGETS ${PROJECT_NAME}
+            RUNTIME DESTINATION bin
+            LIBRARY DESTINATION lib
+            ARCHIVE DESTINATION lib
+        )
+    elseif(WIN32)
+        install(TARGETS ${PROJECT_NAME}
+            RUNTIME DESTINATION .
+            LIBRARY DESTINATION .
+            ARCHIVE DESTINATION .
+        )
+    endif()
+    install(DIRECTORY ${RAYX_SOURCE_DIR}/Data/nff
+            DESTINATION ${INSTALL_DATA_DIR}/Data)
+    install(DIRECTORY ${RAYX_SOURCE_DIR}/Scripts
+            DESTINATION ${INSTALL_DATA_DIR})
 endif()
-install(DIRECTORY ${RAYX_SOURCE_DIR}/Data/nff
-        DESTINATION ${INSTALL_DATA_DIR}/Data)
-install(DIRECTORY ${RAYX_SOURCE_DIR}/Scripts
-        DESTINATION ${INSTALL_DATA_DIR})
-include(InstallRequiredSystemLibraries)
-include(CPack)
 # -----------------

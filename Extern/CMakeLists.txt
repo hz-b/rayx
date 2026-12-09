@@ -55,7 +55,8 @@ else() # setting could be cached so force it off
 endif()
 
 set(CMAKE_CUDA_RUNTIME_LIBRARY "Static")
-add_subdirectory(alpaka)
+# EXCLUDE_FROM_ALL: alpaka is only needed to build rayx-core, its install rules must not end up in an install
+add_subdirectory(alpaka EXCLUDE_FROM_ALL)
 
 # --- HDF5 --- (optional)
 if(RAYX_ENABLE_H5)
@@ -67,7 +68,7 @@ if(RAYX_ENABLE_H5)
         set(RAYX_HDF5_DEFINITIONS ${HDF5_DEFINITIONS} PARENT_SCOPE)
 
         set(HIGHFIVE_FIND_HDF5 OFF CACHE BOOL "" FORCE)
-        add_subdirectory(highfive)
+        add_subdirectory(highfive EXCLUDE_FROM_ALL)
     else()
         if(RAYX_REQUIRE_H5)
             message(FATAL_ERROR "Library 'HDF5' was not found CMake, but option 'RAYX_REQUIRE_H5' is set. Terminating.")

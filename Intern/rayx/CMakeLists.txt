@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.15 FATAL_ERROR)
+cmake_minimum_required(VERSION 3.24 FATAL_ERROR)
 
 # if(alpaka_ACC_GPU_CUDA_ENABLE)
 #     enable_language(CUDA)
@@ -41,13 +41,12 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 target_include_directories(${PROJECT_NAME} PRIVATE ${PROJECT_BINARY_DIR})
 # ----------------------
 
-# ---- CPack ----
-if(APPLE OR UNIX)
-  install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin)
-elseif(WIN32)
-  install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION .)
+# ---- Install ----
+if(RAYX_INSTALL)
+  if(APPLE OR UNIX)
+    install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin)
+  elseif(WIN32)
+    install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION .)
+  endif()
 endif()
-
-include(InstallRequiredSystemLibraries)
-include(CPack)
 # --------------
