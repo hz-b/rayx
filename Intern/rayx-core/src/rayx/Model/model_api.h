@@ -550,20 +550,3 @@ struct Beamline {
 };
 
 }  // namespace rayx::model_api
-
-namespace rayx::detail {
-
-/// the dimensions of a product source, see model_api::ProductSource
-struct ProductDimensions {
-    /// the dimension of each distribution, in the order origin x, y, z, angle phi, psi, energy. A fixed value has a
-    /// dimension of size 1, which changes neither the order nor the number of rays
-    std::array<int, 6> dimensionOf;
-    /// the number of values of each dimension, in their order
-    std::vector<int> sizes;
-};
-
-/// the dimensions of `source`'s distributions, see model_api::ProductSource. Does not validate: coupled distributions are
-/// assumed to have the same number of values
-ProductDimensions productDimensions(const model_api::ProductSource& source);
-
-}  // namespace rayx::detail

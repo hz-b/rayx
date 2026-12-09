@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "rayx/Misc.h"
+#include "rayx/Model/model_api_to_ir.h"
 
 namespace rayx::detail {
 
