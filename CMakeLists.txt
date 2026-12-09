@@ -81,6 +81,17 @@ if(RAYX_BUILD_RAYX_TESTS)
 endif()
 # ------------------
 
+# ---- Data ----
+# rayx_copy_data(<target>): copies rayx's data (Data/, the material tables) next to <target>'s file after each build,
+# where rayx finds it (see rayx/Io/Locate.h). For a project including rayx: call it for an executable linking
+# librayx-core statically, and for anything that is moved or packaged together with its data, e.g. a python module.
+function(rayx_copy_data target)
+    add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/Data $<TARGET_FILE_DIR:${target}>/Data
+        COMMENT "Copying rayx's data next to ${target}")
+endfunction()
+# ------------------
+
 # ---- Subdirectories ----
 add_subdirectory(Extern)
 add_subdirectory(Intern)

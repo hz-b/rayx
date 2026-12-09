@@ -1,5 +1,6 @@
 #include "rayx/Io/Locate.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <mutex>
 #include <optional>
@@ -85,7 +86,12 @@ std::vector<std::filesystem::path> dataDirectoryCandidates() {
         candidates.push_back(libraryDirectory.parent_path() / RAYX_DETAIL_DATA_DIR / "Data");
     }
     if (const auto executable = executablePath(); !executable.empty()) candidates.push_back(executable.parent_path() / "Data");
-    return candidates;
+
+    // linked statically, the library's file is the executable: drop what is listed twice, keeping the first
+    auto unique = std::vector<std::filesystem::path>();
+    for (const auto& candidate : candidates)
+        if (std::find(unique.begin(), unique.end(), candidate) == unique.end()) unique.push_back(candidate);
+    return unique;
 }
 
 bool holdsData(const std::filesystem::path& directory) {
@@ -108,9 +114,10 @@ std::filesystem::path dataDirectory() {
         }
     }
     if (!resolvedDataDirectory) {
-        auto error = InvalidInputError() << "cannot find rayx's data, the material tables in nff/. Searched:";
+        auto error = InvalidInputError() << "cannot find rayx's data, a directory holding nff/ with the material tables. Searched:";
         for (const auto& candidate : candidates) error << "\n  " << candidate.string();
-        throw std::move(error) << "\nAdd the directory with rayx::addDataDirectory.";
+        throw std::move(error) << "\nEither put rayx's Data/ at one of these places (in cmake, rayx_copy_data(<target>) copies it next to "
+                                  "<target>), or call rayx::addDataDirectory(<directory holding nff/>) before the first trace.";
     }
 
     RAYX_VERB << "reading rayx's data from " << *resolvedDataDirectory;

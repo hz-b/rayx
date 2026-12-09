@@ -131,9 +131,7 @@ function(rayx_core_setup_target target)
     # ---- Data ----
     # rayx finds its data next to the file its sources are compiled into (see rayx/Io/Locate.h): next to
     # librayx-core, and next to the test binary, which compiles them too
-    add_custom_command(TARGET ${target} POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory ${RAYX_SOURCE_DIR}/Data $<TARGET_FILE_DIR:${target}>/Data
-        COMMENT "Copying Data next to ${target}")
+    rayx_copy_data(${target})
     # dladdr, which finds the library's own file, lives in libdl on older glibc
     target_link_libraries(${target} PRIVATE ${CMAKE_DL_LIBS})
 

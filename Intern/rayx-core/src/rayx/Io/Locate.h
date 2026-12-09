@@ -21,6 +21,10 @@ namespace rayx {
  *    on Linux, for any <prefix> rayx was installed to
  *  - Data/ next to the running executable
  *
+ *  Building rayx puts Data/ next to librayx-core, and installing it puts it at <prefix>/share/RAYX/Data. A project
+ *  including rayx with cmake puts it next to its own targets with rayx_copy_data(<target>): needed for an executable
+ *  linking librayx-core statically, and for anything moved or packaged with its data.
+ *
  *  Add directories before the first trace: the data is read once, after which the directory is fixed and adding one
  *  throws InvalidInputError. If no directory holds nff/, the first trace throws InvalidInputError naming every directory
  *  searched.
