@@ -1,12 +1,18 @@
+# Debugging
 
-Rayx is written in C++.
+rayx is a library, so it is debugged through a program that uses it: one of your own, or the test binary
+`rayx-lib-tests`, built with `-DRAYX_BUILD_RAYX_TESTS=ON` and `-DCMAKE_BUILD_TYPE=Debug`.
 
-# Debugging the application's C++
-If you are using VS Code, you may create a new Debugging Setting to launch rayx through gdb. [More here](https://code.visualstudio.com/Docs/editor/debugging)
+With gdb:
 
-Once the setting file (launch.json) is ready, you can change and add arguments for VSCode/gdb to parse. 
-- set "program" : "${workspaceFolder}/build/bin/TerminalApp" (For TerminalApp)
-- set "args" : [arg1,arg2 etc.] (keep arguments between " " )
-- set "cwd" : "${workspaceFolder}/build/bin/"
+```bash
+gdb --args build/bin/debug/rayx-lib-tests --gtest_filter=Analytic_Foil*
+```
 
-If you are familiar with gdb, add more commands in setupCommands, eg. Disassembly Flavor for Intel 
+In VS Code, a launch configuration ([more here](https://code.visualstudio.com/Docs/editor/debugging)) with
+
+- `"program": "${workspaceFolder}/build/bin/debug/rayx-lib-tests"`
+- `"args": ["--gtest_filter=<suite>*"]`, to run only the tests of interest
+
+A Debug build also checks rayx's internal assertions (`RAYX_DETAIL_DEBUG_MODE`), and the test binary's
+`--rayx-verbose` turns on rayx's verbose log.

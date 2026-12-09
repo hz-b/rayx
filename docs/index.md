@@ -16,19 +16,19 @@ hide:
   </tr>
 </table>
 
-To simplify the usage of _rayx-lib_, the platform includes rayx, a command-line interface (CLI) tool designed for fast, one-shot tracing of beamlines. It provides comprehensive data on every ray-element intersection, making it especially valuable for generating large datasets efficiently. With its focus on ease of use, _rayx_ empowers users to quickly run simulations and retrieve detailed ray-tracing results.
+_rayx-lib_ is a C++ library: a program describes a beamline in code, or imports one designed in RAY-UI, traces it, and gets every interaction of every ray with the beamline's sources and elements. [Getting Started](https://hz-b.github.io/rayx/latest/Introduction/03-Getting-Started/) shows a first program. For Python, see the Python bindings below.
 
 ## RAYX vs RAY-UI
 
-RAYX offers several advanced features, including:
-- Global (not sequential) tracing of beamlines
-- GPU utilization for accelerated tracing performance
-- A dedicated mode for tracing multiple beamlines with ease
-- Objects in RAYX can be grouped for simplified group transformations
+RAYX offers, among others:
+- Tracing on the GPU with CUDA, and on all cores of the CPU with OpenMP
+- The electric field of every ray, with its phase and polarization, also through coatings of many layers
+- Import of RAY-UI's beamline files (.rml)
+- Every interaction of every ray, recorded and written to csv or hdf5 files
 
-## Installing or Building RAYX
+## Using or Building RAYX
 
-[![testUbuntu](https://github.com/hz-b/rayx/actions/workflows/testUbuntu.yml/badge.svg?branch=master)](https://github.com/hz-b/rayx/actions/workflows/testUbuntu.yml) [![testWindows](https://github.com/hz-b/rayx/actions/workflows/testWindows.yml/badge.svg?branch=master)](https://github.com/hz-b/rayx/actions/workflows/testWindows.yml) [![testUbuntuClang](https://github.com/hz-b/rayx/actions/workflows/testUbuntuClang.yml/badge.svg?branch=master)](https://github.com/hz-b/rayx/actions/workflows/testUbuntuClang.yml) [![MKDocsDeploy](https://github.com/hz-b/rayx/actions/workflows/mkdocsDeploy.yml/badge.svg)](https://github.com/hz-b/rayx/actions/workflows/mkdocsDeploy.yml)
+[![testNix](https://github.com/hz-b/rayx/actions/workflows/testNix.yml/badge.svg?branch=master)](https://github.com/hz-b/rayx/actions/workflows/testNix.yml) [![MKDocsDeploy](https://github.com/hz-b/rayx/actions/workflows/mkdocsDeploy.yml/badge.svg)](https://github.com/hz-b/rayx/actions/workflows/mkdocsDeploy.yml)
 
 
 For additional information, please visit our [Wiki](https://hz-b.github.io/rayx/) and read our latest [paper](https://pubs.aip.org/aip/rsi/article/96/6/061302/3348292/RAYX-An-optics-simulation-software-for-synchrotron), that introduces RAYX to the scientific community. We are committed to delivering stable releases, which can be found [here](https://github.com/hz-b/rayx/releases). Please note that the `master` branch and other branches might be unstable, and building RAYX from the source could lead to unstable software. We recommend this only for developers and experienced users. If you experience issues with our distributed binaries or API, do not hesitate to [open an issue](https://github.com/hz-b/rayx/issues/new/choose) or contact us directly at [rayx-support@helmholtz-berlin.de](mailto:rayx-support@helmholtz-berlin.de). We are keen to provide assistance and develop features as the need arises.

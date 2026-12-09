@@ -1,127 +1,80 @@
-# How to Install
+# Using rayx in your Project
 
-Welcome to the installation guide for RAYX! This section is a work in progress as we refine our release distribution. If you encounter any issues, we're here to help. Please open an issue on GitHub [here](https://github.com/hz-b/rayx/issues/new/choose). Your feedback helps us improve our documentation and installers based on real user experiences.
+rayx is a C++ library, built from source as part of the project using it. [Getting Started](03-Getting-Started.md)
+shows a first program; this page covers the build.
 
-## Releases
+For Python, the [rayx Python bindings](https://pypi.org/project/rayx/) are installed with `pip install rayx`.
 
-You can find the latest releases of RAYX [here](https://github.com/hz-b/rayx/releases/tag/v0.21.2). Each release includes:
+## Requirements
 
-- **rayx-lib**: The core library binary.
-- **rayx**: Command-Line Interface (CLI) application.
-- **Data Files**: Includes necessary data files, such as the material tables.
+- CMake 3.25 or newer and a C++23 compiler: GCC 14 and Clang 21 are tested
+- optional: OpenMP, for tracing on all cores of the CPU
+- optional: CUDA, for tracing on an NVIDIA GPU, with GCC as host compiler
+- optional: HDF5, for writing results to hdf5 files
 
-## Dependencies
+Without OpenMP and CUDA, rayx traces on a single CPU thread.
 
-There are some dependencies that might not be handled by every distributed package, installer or archive. We give a general overview of missing dependencies you might encounter here.
+## Including rayx
 
-### rayx-lib
+With `FetchContent`, which downloads rayx and its submodules at configure time:
 
-- [HDF5 Library](https://www.hdfgroup.org/download-hdf5/) for faster I/O operations.
+```cmake
+include(FetchContent)
+FetchContent_Declare(rayx
+    GIT_REPOSITORY https://github.com/hz-b/rayx.git
+    GIT_TAG        <a release tag or commit>)
+FetchContent_MakeAvailable(rayx)
 
-## Installation Instructions
-
-### Windows
-
-We provide the following options for Windows:
-
-- **Portable Version (.zip)**: No installation required. Just unzip and run.
-- **Installer (.exe)**: An NSIS installer that guides you through the setup process.
-
-**Note:** You may need to install the [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170).
-
-### Linux
-
-We offer several packages for Linux distributions:
-
-- **Debian Package (.deb)**: For Debian-based systems like Ubuntu.
-- **RPM Package (.rpm)**: For Red Hat-based systems like Fedora.
-- **Tarball (.tar.gz)**: For other Linux systems. Intended for experienced users comfortable with manual installations.
-
-#### Ubuntu (Debian-based Systems)
-
-To install RAYX on Ubuntu:
-
-1. **Download** the `.deb` package from the [releases page](https://github.com/hz-b/rayx/releases/tag/v0.21.2).
-
-2. **Install** the package using:
-
-   ```bash
-   sudo apt install ./RAYX-<version>-Linux.deb
-   ```
-
-   Replace `<version>` with the actual version number.
-
-3. **Install Dependencies**:
-
-   ```bash
-   sudo apt-get install libhdf5-dev
-   ```
-
-#### Fedora (Red Hat-based Systems)
-
-To install RAYX on Fedora:
-
-1. **Download** the `.rpm` package from the [releases page](https://github.com/hz-b/rayx/releases/tag/v0.21.2).
-
-2. **Install** the package using:
-
-   ```bash
-   sudo dnf install RAYX-<version>-Linux.rpm
-   ```
-
-   Replace `<version>` with the actual version number.
-
-3. **Install Dependencies**:
-
-   ```bash
-   sudo dnf install hdf5
-   ```
-
-#### Arch Linux
-
-While we don't provide a native package for Arch Linux, you can use the tarball or build from source.
-
-**Install Dependencies**:
-
-```bash
-sudo pacman -S hdf5
+target_link_libraries(my_program PRIVATE rayx::lib)
 ```
 
----
+Or as a git submodule (`git submodule add https://github.com/hz-b/rayx.git`, then `git submodule update --init
+--recursive`) with `add_subdirectory(rayx)` in place of the FetchContent lines.
 
-### Installing from Tarball (.tar.gz)
+Linking `rayx::lib` gives your target rayx's headers, `#include <rayx/rayx.h>`, and glm, whose vector and matrix types
+the api uses. Include only `rayx/rayx.h`: every other header is internal and may change.
 
-The tarball is intended for experienced users who prefer manual installation or are using a Linux distribution not directly supported by our `.deb` or `.rpm` packages.
+### Options
 
-**Steps**:
+Set them before `FetchContent_MakeAvailable` or `add_subdirectory`, e.g. `set(RAYX_ENABLE_CUDA OFF)`:
 
-1. **Download** the `.tar.gz` file from the [releases page](https://github.com/hz-b/rayx/releases) or use the provided tarball.
+| Option | Default | |
+|---|---|---|
+| `RAYX_ENABLE_OPENMP` | `ON` | trace on the CPU with OpenMP, if found |
+| `RAYX_REQUIRE_OPENMP` | `OFF` | fail the configuration if OpenMP is not found |
+| `RAYX_ENABLE_CUDA` | `ON` | trace on the GPU with CUDA, if found |
+| `RAYX_REQUIRE_CUDA` | `OFF` | fail the configuration if CUDA is not found |
+| `CMAKE_CUDA_ARCHITECTURES` | `all-major` | the GPU architectures to compile for |
+| `RAYX_ENABLE_H5` | `ON` | write hdf5 files, if HDF5 is found |
+| `RAYX_REQUIRE_H5` | `OFF` | fail the configuration if HDF5 is not found |
+| `RAYX_STATIC_LIB` | `OFF` | build `librayx.a` instead of the shared `librayx.so` / `rayx.dll` |
+| `RAYX_INSTALL` | `OFF` when included | add rayx's install rules to your install: the library and its data |
 
-2. **Extract** the tarball:
+Which backends a build has is visible to your code as `RAYX_OPENMP_ENABLED`, `RAYX_CUDA_ENABLED` and
+`RAYX_H5_ENABLED`.
 
-   ```bash
-   tar -xzf RAYX-<version>-Linux.tar.gz
-   ```
+### glm
 
-   This will create a directory named `RAYX-<version>-Linux`.
+rayx's api uses glm's types, so rayx and your project must use the same glm. If your project has its own glm, define
+the target `glm::glm` before including rayx, and rayx is compiled against it. Otherwise rayx brings its own as
+`glm::glm`, which your project can link too.
 
-3. **Move** the extracted files to a directory of your choice (e.g., `/opt/rayx`):
+## rayx's data
 
-   ```bash
-   sudo mv RAYX-<version>-Linux /opt/rayx
-   ```
+rayx reads the material tables from a directory `Data/` at runtime. It looks, in this order,
 
-4. **Add to PATH** (optional):
+1. in the directories added with `rayx::addDataDirectory`, before the first trace
+2. next to the rayx library, where building rayx puts them
+3. at `<prefix>/share/RAYX/Data` next to an installed `<prefix>/lib/librayx.so`
+4. next to the running executable
 
-   ```bash
-   echo 'export PATH=/opt/rayx/bin:$PATH' >> ~/.bashrc
-   source ~/.bashrc
-   ```
+With rayx as a shared library, this works without anything to do. Linked statically, rayx is part of your executable,
+so the data has to be next to that: `rayx_copy_data(my_program)` in your CMake copies it there after each build. The
+same goes for anything you move or package along with rayx, e.g. a python module.
 
-5. **Run RAYX** from the installation directory or after adding it to your PATH.
+If no directory holds the data, the first trace throws `rayx::InvalidInputError`, naming every directory it searched.
 
-**Note:** Installing from a tarball does not handle dependencies automatically. You need to ensure all required dependencies are present on your system. Look at the previous sections for guidance.
+## nix
 
----
-
-If you have any questions or run into issues during installation, please don't hesitate to [open an issue on GitHub](https://github.com/hz-b/rayx/issues/new/choose). Your input is invaluable in helping us enhance our tools and documentation.
+The repository's flake builds the library: `nix build git+https://github.com/hz-b/rayx` (or `...#rayx-cuda`) gives
+`lib/librayx.so` and `share/RAYX/Data`.

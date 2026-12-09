@@ -1,97 +1,91 @@
 # How to Build
 
-For building and running the project, we recommend using [Visual Studio Code](https://code.visualstudio.com/) (VSCode) as your IDE, along with the C/C++ and CMake Tools extensions. These extensions significantly simplify the building process. However, you are free to use any IDE of your choice. If you are on a UNIX-like system, the `compile.sh` script can be used for compilation (see [using compile.sh](#using-compilesh)).
-
-## CMake Options:
-
-| CMake Option                      | Default value | Description                                                                                   |
-| -                                 | -             | -                                                                                             |
-| `RAYX_ENABLE_OPENMP:BOOL`         | `ON`          | enable search for OpenMP on your system. If found, build with OpenMP for tracing on CPU       |
-| `RAYX_REQUIRES_OPENMP:BOOL`       | `OFF`         | require OpenMP to be found on your system. Otherwise throw an error                           |
-| `RAYX_ENABLE_CUDA:BOOL`           | `ON`          | enable search for Cuda on your system. If found, build with Cuda for tracing on GPU           |
-| `RAYX_REQUIRES_CUDA:BOOL`         | `OFF`         | require Cuda to be found on your system. Otherwise throw an error                             |
-| `RAYX_ENABLE_H5:BOOL`             | `ON`          | enable search for HDF5 on your system. If found, build with HDF5 for H5 file format support   |
-| `RAYX_REQUIRES_H5:BOOL`           | `OFF`         | require HDF5 to be found on your system. Otherwise throw an error                             |
-| `RAYX_STATIC_LIB:BOOL`            | `OFF`         | this option builds 'rayx-lib' as a static library                                            |
-| `CMAKE_CUDA_ARCHITECTURES:STRING` | `all-major`   | set the cuda device architectures to build for. by default, build for all major architectures |
+This page is for working on rayx itself. To use rayx in your own program, see
+[Using rayx in your project](02-How-to-install.md).
 
 ## Cloning the Repository
 
-Clone the git repository by running one of the following commands:
-
-- Using SSH:
-
-`git clone --recurse-submodules git@github.com:hz-b/rayx.git`
-
-- Using HTTPS:
-
 `git clone --recurse-submodules https://github.com/hz-b/rayx.git`
 
-## On Windows
+or with SSH: `git clone --recurse-submodules git@github.com:hz-b/rayx.git`
 
-### Prerequisites
-- Install [CMake](https://cmake.org/download/).
-- Install the [HDF5](https://www.hdfgroup.org/downloads/hdf5/) library.
-- Install Python3, python3-dev, and python3-matplotlib.
-- We recommend using the MSVC compiler for Windows, available through [Visual Studio](https://visualstudio.microsoft.com/downloads/) (2019 or newer).
-- Optional (required for Tracing on the GPU):
-    - Install [Cuda](https://developer.nvidia.com/Cuda-downloads?target_os=Windows).
-    Tested with Cuda version 12.5.1
-    - Add Cuda to your PATH.
+## Prerequisites
 
-### Building with VSCode
-- Open the project in VSCode. You will be prompted to select a build kit (e.g., gcc).
-- Allow the CMake Extension to configure the project.
-- You can then build the project using the build button in the bottom panel.
+- CMake 3.25 or newer, Ninja recommended
+- a C++23 compiler: GCC 14 and Clang 21 are the ones tested
+- optional: OpenMP, for tracing on all cores of the CPU
+- optional: CUDA, for tracing on an NVIDIA GPU. nvcc needs a GCC it supports as host compiler; Clang is not supported
+  as CUDA compiler
+- optional: HDF5, for the hdf5 file format
 
-To use a custom generator for CMake, such as Ninja for faster builds, you can set it in the `.vscode/settings.json` file. The following is an example configuration for the generator in VSCode:
-![](../res/vscode_ninja_config.png)
+### With nix
 
-### Building with Visual Studio
-- Open a terminal in the project folder.
-- Run the following command, replacing it with your version of Visual Studio:
+The flake provides one development shell per supported compiler, with every dependency:
 
-`cmake -S . -B build -G "Visual Studio 16 2019" -A x64 -DCMAKE_BUILD_TYPE=Release`
+```bash
+nix develop -i            # GCC 14
+nix develop -i .#clang21  # Clang 21
+nix develop -i .#gcc14-cuda  # GCC 14 with nvcc
+```
 
-see: [Cmake Options](#cmake-options)
-
-## On Linux
-
-### Prerequisites
-- Ensure cmake, gcc, gdb, and make are installed and up to date.
-- Install Python3, python3-dev, and python3-matplotlib.
-- The project leverages [libhdf5](https://github.com/BlueBrain/HighFive) for data management and uses libraries for linear algebra computations. Install the necessary libraries with the following command:
-- Optional (required for Tracing on the GPU):
-    - Install Cuda
-    - see [Determining Cuda and compiler version](#determining-cuda-and-compiler-version)
+`-i` keeps libraries installed on your system out of the shell, so that CMake does not mix them with the shell's.
 
 ### Ubuntu
-`apt update && apt -y install libblas-dev liblapack-dev libhdf5-dev`
-- Ensure the libraries are installed at `/usr/include/hdf5/serial` and `/usr/lib/x86_64-linux-gnu/hdf5/serial`.
 
-### Arch Linux
-Arch Linux users can obtain all necessary packages through pacman, yay, or other package managers. Specific instructions will be provided later.
+`sudo apt install cmake ninja-build g++ libhdf5-dev`
 
 ### Fedora
-To install the required packages on Fedora, run the following command:
 
-`sudo dnf install cmake gcc gdb hdf5-devel ninja-build gcc-c++ blas-devel lapack-devel boost`
+`sudo dnf install cmake ninja-build gcc-c++ hdf5-devel`
 
-### Determining Cuda and compiler version
-- GCC: Depending on the Cuda version, different versions of GCC may be supported.
-This projects is tested with Cuda version 12.4.1 and GCC version 13.3
-Please take a look at the supported versions of GCC for your Cuda installation:
-    - <https://stackoverflow.com/questions/6622454/Cuda-incompatible-with-my-gcc-version>
-    - <https://gist.github.com/ax3l/9489132>
-- Clang: Using clang as Cuda compiler is currently not supported.
+### Windows
+
+Install [CMake](https://cmake.org/download/), [Visual Studio](https://visualstudio.microsoft.com/downloads/) with its
+C++ compiler, and optionally [HDF5](https://www.hdfgroup.org/downloads/hdf5/) and
+[CUDA](https://developer.nvidia.com/cuda-downloads).
+
+## Building
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRAYX_BUILD_RAYX_TESTS=ON
+cmake --build build
+```
+
+The library lands in `build/lib/release/` (`build/lib/debug/` for a Debug build), the test binary in `build/bin/...`,
+each with the material data `Data/` beside it.
+
+### CMake options
+
+| Option | Default | |
+|---|---|---|
+| `RAYX_ENABLE_OPENMP` | `ON` | trace on the CPU with OpenMP, if found |
+| `RAYX_REQUIRE_OPENMP` | `OFF` | fail the configuration if OpenMP is not found |
+| `RAYX_ENABLE_CUDA` | `ON` | trace on the GPU with CUDA, if found |
+| `RAYX_REQUIRE_CUDA` | `OFF` | fail the configuration if CUDA is not found |
+| `CMAKE_CUDA_ARCHITECTURES` | `all-major` | the GPU architectures to compile for |
+| `RAYX_ENABLE_H5` | `ON` | the hdf5 file format, if HDF5 is found |
+| `RAYX_REQUIRE_H5` | `OFF` | fail the configuration if HDF5 is not found |
+| `RAYX_STATIC_LIB` | `OFF` | build `librayx.a` instead of the shared library |
+| `RAYX_BUILD_RAYX_TESTS` | `OFF` | build the test binary `rayx-lib-tests` |
+| `RAYX_INSTALL` | `ON` | install rules and CPack: the library and its data |
+| `RAYX_WERROR` | `OFF` | treat warnings as errors |
 
 ### Using compile.sh
 
-usage: `./compile.sh`
+On a UNIX-like system, `./compile.sh` configures `build/` with the tests and builds it:
 
-#### Options:
+- `--release`: build in Release mode (default: Debug)
+- `--cuda`: build with CUDA (default: without), e.g. `CXX=g++-14 ./compile.sh --cuda`
+- `--no-openmp`: build without OpenMP
+- `--clean`: delete the build directory first
+- `--target=NAME`: build only the target NAME, e.g. `--target=rayx-lib`
+- `--list-targets`: list the targets of an existing build directory
 
-- `--release` build in release mode (default: build in debug mode)
-- `--cuda` enable compilation with Cuda (default: build without Cuda)\
-see [Determining Cuda and compiler version](#determining-cuda-and-compiler-version) \
-example usage: `CXX=g++-13 ./compile.sh --cuda`
+## Testing
+
+```bash
+ctest --test-dir build
+```
+
+or run `rayx-lib-tests` directly. [The tests' README](https://github.com/hz-b/rayx/blob/master/Intern/rayx-lib/tests/README.md)
+describes the layers they are organized in and how to run one of them.
