@@ -1,6 +1,9 @@
 /**
  *  @file
  *  @brief The public header of rayx. Including this one is enough.
+ *
+ *  Include only this header. Every other header, and everything in rayx::detail, is internal and may change without
+ *  notice.
  */
 
 #pragma once

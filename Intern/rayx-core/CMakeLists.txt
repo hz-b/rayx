@@ -55,7 +55,7 @@ function(rayx_core_setup_target target)
     find_package(OpenMP)
 
     if(OpenMP_CXX_FOUND)
-        target_link_libraries(${target} PUBLIC OpenMP::OpenMP_CXX)
+        target_link_libraries(${target} PRIVATE OpenMP::OpenMP_CXX)
         prepend_xcompiler(OpenMP_CXX_FLAGS OpenMP_CUDA_FLAGS)
         target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:${OpenMP_CUDA_FLAGS}>)
     else()
@@ -119,9 +119,9 @@ function(rayx_core_setup_target target)
     # ---- H5 ----
 
     if(RAYX_H5_ENABLED)
-        target_link_libraries(${target} PUBLIC ${RAYX_HDF5_LIBRARIES})
-        target_include_directories(${target} SYSTEM PUBLIC ${RAYX_HDF5_INCLUDE_DIRS})
-        target_compile_definitions(${target} PUBLIC ${RAYX_HDF5_DEFINITIONS})
+        target_link_libraries(${target} PRIVATE ${RAYX_HDF5_LIBRARIES})
+        target_include_directories(${target} SYSTEM PRIVATE ${RAYX_HDF5_INCLUDE_DIRS})
+        target_compile_definitions(${target} PRIVATE ${RAYX_HDF5_DEFINITIONS})
         # public: tells users whether the h5 writer (rayx/Io/H5Writer.h) exists
         target_compile_definitions(${target} PUBLIC RAYX_H5_ENABLED)
     endif()
@@ -153,7 +153,7 @@ function(rayx_core_setup_target target)
 
     # public: tell users which backends this build of rayx was compiled with
     if(alpaka_ACC_GPU_CUDA_ENABLE)
-        target_include_directories(${target} PUBLIC ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})
+        target_include_directories(${target} PRIVATE ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})
         target_compile_definitions(${target} PUBLIC RAYX_CUDA_ENABLED)
     endif()
     if(alpaka_ACC_CPU_B_OMP2_T_SEQ_ENABLE)
@@ -165,15 +165,16 @@ function(rayx_core_setup_target target)
     # ---- Dependencies ----
     target_include_directories(${target} PRIVATE ${RAYX_CORE_SOURCE_DIR}/src)
     target_include_directories(${target} SYSTEM INTERFACE ${RAYX_CORE_SOURCE_DIR}/src)
-    target_include_directories(${target} SYSTEM PUBLIC
+    # private: rayx's public headers use neither, so its users do not see them
+    target_include_directories(${target} SYSTEM PRIVATE
         ${RAYX_CORE_SOURCE_DIR}/../../Extern/rapidxml/
         ${RAYX_CORE_SOURCE_DIR}/../../Extern/alpaka/include/
     )
     # public: the api uses glm's types
     target_link_libraries(${target} PUBLIC glm::glm)
-    target_link_libraries(${target} PUBLIC alpaka::alpaka)
+    target_link_libraries(${target} PRIVATE alpaka::alpaka)
     if(RAYX_H5_ENABLED)
-        target_link_libraries(${target} PUBLIC HighFive::HighFive)
+        target_link_libraries(${target} PRIVATE HighFive::HighFive)
     endif()
 
     # ------------------------
