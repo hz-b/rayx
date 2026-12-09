@@ -13,3 +13,6 @@
 [submodule "Extern/highfive"]
 	path = Extern/highfive
 	url = https://github.com/highfive-devs/highfive.git
+[submodule "Extern/rapidxml"]
+	path = Extern/rapidxml
+	url = https://github.com/Ext3h/rapidxml.git

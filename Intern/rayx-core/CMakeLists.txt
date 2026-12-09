@@ -156,7 +156,7 @@ function(rayx_core_setup_target target)
     target_include_directories(${target} SYSTEM INTERFACE ${RAYX_CORE_SOURCE_DIR}/src)
     target_include_directories(${target} SYSTEM PUBLIC
         ${RAYX_CORE_SOURCE_DIR}/../../Extern/glm/glm/
-        ${RAYX_CORE_SOURCE_DIR}/../../Extern/rapidxml-1.13/
+        ${RAYX_CORE_SOURCE_DIR}/../../Extern/rapidxml/
         ${RAYX_CORE_SOURCE_DIR}/../../Extern/alpaka/include/
     )
     target_link_libraries(${target} PUBLIC alpaka::alpaka)
