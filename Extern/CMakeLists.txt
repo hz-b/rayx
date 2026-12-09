@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.24 FATAL_ERROR)
+cmake_minimum_required(VERSION 3.25 FATAL_ERROR)
 include(CheckLanguage)
 
 # --- glm ---
@@ -19,15 +19,23 @@ endif()
 
 # --- alpaka ---
 
+# the backend switches are read by alpaka here and by rayx-core in Intern/: set them in this directory and its parent,
+# as normal variables, so that they do not end up in the cache of a project including rayx. alpaka declares them with
+# option(), which keeps a normal variable that is already set
+macro(rayx_set_backend name value)
+    set(${name} ${value})
+    set(${name} ${value} PARENT_SCOPE)
+endmacro()
+
 # alpaka serial backend: always part of the build, next to openmp when that is found, so the two cpu backends can be
 # compared within one build
-set(alpaka_ACC_CPU_B_SEQ_T_SEQ_ENABLE ON CACHE BOOL "" FORCE)
+rayx_set_backend(alpaka_ACC_CPU_B_SEQ_T_SEQ_ENABLE ON)
 
 # alpaka openmp backend
 if(RAYX_ENABLE_OPENMP)
     find_package(OpenMP COMPONENTS CXX)
     if(OpenMP_CXX_FOUND)
-       set(alpaka_ACC_CPU_B_OMP2_T_SEQ_ENABLE ON CACHE BOOL "" FORCE)
+       rayx_set_backend(alpaka_ACC_CPU_B_OMP2_T_SEQ_ENABLE ON)
     else()
         if(RAYX_REQUIRE_OPENMP)
             message(FATAL_ERROR "No OpenMP CXX compiler found by CMake, but 'RAYX_REQUIRE_OPENMP is set.'")
@@ -35,10 +43,10 @@ if(RAYX_ENABLE_OPENMP)
             message(WARNING "No OpenMP CXX compiler found by CMake. OpenMP support will be disabled.'")
         endif()
 
-        set(alpaka_ACC_CPU_B_OMP2_T_SEQ_ENABLE OFF CACHE BOOL "" FORCE)
+        rayx_set_backend(alpaka_ACC_CPU_B_OMP2_T_SEQ_ENABLE OFF)
     endif()
 else() # setting could be cached so force it off
-    set(alpaka_ACC_CPU_B_OMP2_T_SEQ_ENABLE OFF CACHE BOOL "" FORCE)
+    rayx_set_backend(alpaka_ACC_CPU_B_OMP2_T_SEQ_ENABLE OFF)
 endif()
 
 # alpaka cuda backend
@@ -55,9 +63,9 @@ if(RAYX_ENABLE_CUDA)
         endif()
         message(STATUS "Compiling device code for cuda architectures: \"${CMAKE_CUDA_ARCHITECTURES}\"")
 
-        set(alpaka_ACC_GPU_CUDA_ENABLE ON CACHE BOOL "" FORCE)
-        set(alpaka_RELOCATABLE_DEVICE_CODE ON CACHE BOOL "" FORCE)
-        set(alpaka_DISABLE_VENDOR_RNG ON CACHE BOOL "" FORCE)
+        rayx_set_backend(alpaka_ACC_GPU_CUDA_ENABLE ON)
+        rayx_set_backend(alpaka_RELOCATABLE_DEVICE_CODE ON)
+        rayx_set_backend(alpaka_DISABLE_VENDOR_RNG ON)
     else()
         if(RAYX_REQUIRE_CUDA)
             message(FATAL_ERROR "Cuda compiler was not found by CMake. Option 'RAYX_REQUIRE_CUDA' is set. Terminating.")
@@ -66,8 +74,8 @@ if(RAYX_ENABLE_CUDA)
         endif()
     endif()
 else() # setting could be cached so force it off
-    set(alpaka_ACC_GPU_CUDA_ENABLE OFF CACHE BOOL "" FORCE)
-    set(alpaka_RELOCATABLE_DEVICE_CODE OFF CACHE BOOL "" FORCE)
+    rayx_set_backend(alpaka_ACC_GPU_CUDA_ENABLE OFF)
+    rayx_set_backend(alpaka_RELOCATABLE_DEVICE_CODE OFF)
 endif()
 
 set(CMAKE_CUDA_RUNTIME_LIBRARY "Static")
@@ -83,7 +91,7 @@ if(RAYX_ENABLE_H5)
         set(RAYX_HDF5_INCLUDE_DIRS ${HDF5_INCLUDE_DIRS} PARENT_SCOPE)
         set(RAYX_HDF5_DEFINITIONS ${HDF5_DEFINITIONS} PARENT_SCOPE)
 
-        set(HIGHFIVE_FIND_HDF5 OFF CACHE BOOL "" FORCE)
+        set(HIGHFIVE_FIND_HDF5 OFF)
         add_subdirectory(highfive EXCLUDE_FROM_ALL)
     else()
         if(RAYX_REQUIRE_H5)
@@ -95,7 +103,9 @@ if(RAYX_ENABLE_H5)
 endif()
 
 if (RAYX_BUILD_RAYX_TESTS)
-    set(gtest_force_shared_crt ON CACHE BOOL "Always use msvcrt.dll" FORCE)
+    set(gtest_force_shared_crt ON)  # always use msvcrt.dll
+    set(INSTALL_GTEST OFF)
+    set(INSTALL_GMOCK OFF)
 
     add_subdirectory(googletest)
 endif()

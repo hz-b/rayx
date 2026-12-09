@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.24 FATAL_ERROR)
+cmake_minimum_required(VERSION 3.25 FATAL_ERROR)
 
 # if(alpaka_ACC_GPU_CUDA_ENABLE)
 #     enable_language(CUDA)

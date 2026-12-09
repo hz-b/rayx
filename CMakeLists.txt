@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.24 FATAL_ERROR)
+cmake_minimum_required(VERSION 3.25 FATAL_ERROR)
 
 # ---- Project ----
 project(RAYX VERSION 1.1.0)
@@ -57,10 +57,6 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY_DEBUG ${RAYX_BINARY_DIR}/lib/debug)
 # ---- Code Coverage ----
 set(CMAKE_MODULE_PATH ${RAYX_SOURCE_DIR}/Extern/cmake)
 # ------------------
-
-# Disable GoogleTest installation
-set(INSTALL_GTEST OFF CACHE BOOL "Disable installation of GoogleTest" FORCE)
-set(INSTALL_GMOCK OFF CACHE BOOL "Disable installation of GoogleMock" FORCE)
 
 # Install directories
 if(APPLE)
