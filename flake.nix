@@ -1,24 +1,20 @@
-# this flake is for building, running and developing rayx
+# this flake is for building and developing rayx
 #
 # overview of commands:
-# `nix build`     # build rayx from source and put result in ./result (symlink to nix store)
-# `nix run`       # run rayx (run `nix build` if necessary)
+# `nix build`     # build the rayx library from source and put result in ./result (symlink to nix store): lib/ with
+#                 # librayx-core, share/RAYX/Data with its data
 # `nix develop`   # development environment (provides build tools and dependencies)
-# `nix shell`     # production environment (provides rayx binary)
 #
 # usage (local):
-# nix (build|run|shell|develop) [path/to/rayx[#target]]
+# nix (build|develop) [path/to/rayx[#target]]
 # e.g.:
-# `nix run`                   # run rayx from current directory
-# `nix run .#rayx-cuda`       # run rayx with cuda support from current directory
-# `nix run path/to/rayx`      # run rayx from path/to/rayx
+# `nix build`                 # the library from the current directory
+# `nix build .#rayx-cuda`     # the library with cuda support
 #
 # usage (remote)
-# `nix (build|run|shell|develop) git+https://github.com/hz-b/rayx[?ref=(branchname|commithash)][#target]`
+# `nix (build|develop) git+https://github.com/hz-b/rayx[?ref=(branchname|commithash)][#target]`
 # e.g.:
-# `nix run git+https://github.com/hz-b/rayx`                        # run the latest main development branch
-# `nix run git+https://github.com/hz-b/rayx?ref=v1.2.0`             # run specific tagged release
-# `nix run git+https://github.com/hz-b/rayx?ref=v1.2.0#rayx-cuda`   # run specific tagged release with cuda support
+# `nix build git+https://github.com/hz-b/rayx?ref=v1.2.0#rayx-cuda`   # a specific tagged release with cuda support
 #
 # development:
 # `nix develop`                 # gcc 14, the toolchain the packages are built with
@@ -29,12 +25,6 @@
 # `nix develop -i .#clang21`
 # build type, cuda and openmp are cmake options, e.g. in a shell:
 # `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DRAYX_ENABLE_CUDA=OFF`
-#
-# you can also build docker images for rayx:
-# `nix build .#rayx-docker`               # build rayx docker image
-# `nix build .#rayx-cuda-docker`          # build rayx-cuda docker image
-# `docker load < result`                  # load the built image into docker
-# `docker run -it rayx-docker [ARG...]`   # run rayx docker image with args going to rayx
 
 {
   description = "RAYX - An optics simulation software for synchrotron applications";
@@ -70,7 +60,7 @@
           };
         });
     in {
-      # build rayx
+      # the rayx library
       # usage:
       # nix build
       # nix build .#rayx-cuda
@@ -78,7 +68,6 @@
         let
           src = self; # ./.
           pkgs = nixpkgsFor.${system};
-          unfreePkgs = unfreeNixpkgsFor.${system};
           inherit (toolchainsFor.${system}.gcc14) stdenv cudaPackages openmp;
 
           commonNativeBuildInputs = with pkgs; [
@@ -102,68 +91,13 @@
             -DRAYX_WERROR=OFF
           '';
 
-          commonDockerImageContents = [
-            pkgs.bash
-            pkgs.coreutils # cat mv, rm, cp, ls, etc.
-            pkgs.gnugrep # grep
-          ];
-
-          mkDockerImage = { name, tag, rayxPackage }:
-            pkgs.dockerTools.buildLayeredImage {
-              inherit name tag;
-              contents = [ rayxPackage ] ++ commonDockerImageContents;
-              config = {
-                Entrypoint = [ "${rayxPackage}/bin/rayx" ];
-              };
-            };
-        in
-        rec {
-          rayx = stdenv.mkDerivation {
-            pname = "rayx";
-            inherit version;
-            inherit src;
+          # the library, its headers' dependencies stay in the build: what cmake --install puts into a prefix, librayx-core
+          # and its data
+          mkRayx = { pname, cuda }: stdenv.mkDerivation {
+            inherit pname version src;
 
             nativeBuildInputs = commonNativeBuildInputs;
-            buildInputs = commonBuildInputs;
-
-            configurePhase = ''
-              cmake -S . -B build -G "Ninja" \
-                -DRAYX_ENABLE_CUDA=OFF \
-                -DRAYX_BUILD_RAYX_CLI=ON \
-                -DRAYX_BUILD_RAYX_TESTS=OFF \
-                -DCMAKE_SKIP_BUILD_RPATH=ON \
-                ${commonCmakeConfigureFlags}
-            '';
-
-            buildPhase = ''
-              cmake --build build --target rayx --verbose
-            '';
-
-            installPhase = ''
-              runHook preInstall
-
-              mkdir -p $out/bin $out/lib
-
-              cp -r build/bin/release/Data $out/bin/
-              cp build/bin/release/rayx $out/bin/
-              cp -r build/lib/release/* $out/lib/
-
-              runHook postInstall
-            '';
-
-            meta.description = "TODO"; # TODO: write description
-            meta.mainProgram = "rayx";
-          };
-
-          rayx-cuda = stdenv.mkDerivation {
-            pname = "rayx-cuda";
-            inherit version;
-            inherit src;
-
-            nativeBuildInputs = with unfreePkgs; [
-            ] ++ commonNativeBuildInputs;
-
-            buildInputs = [
+            buildInputs = pkgs.lib.optionals cuda [
               cudaPackages.cuda_cudart
               cudaPackages.cuda_nvcc
               cudaPackages.cuda_cccl
@@ -171,64 +105,30 @@
 
             configurePhase = ''
               cmake -S . -B build -G "Ninja" \
-                -DRAYX_ENABLE_CUDA=ON \
-                -DRAYX_BUILD_RAYX_CLI=ON \
+                -DRAYX_ENABLE_CUDA=${if cuda then "ON" else "OFF"} \
                 -DRAYX_BUILD_RAYX_TESTS=OFF \
                 -DCMAKE_SKIP_BUILD_RPATH=ON \
+                -DCMAKE_INSTALL_PREFIX=$out \
                 ${commonCmakeConfigureFlags}
             '';
 
             buildPhase = ''
-              cmake --build build --target rayx --verbose
+              cmake --build build --verbose
             '';
 
             installPhase = ''
               runHook preInstall
-
-              mkdir -p $out/bin $out/lib
-
-              cp -r build/bin/release/Data $out/bin/
-              cp build/bin/release/rayx $out/bin/
-              cp -r build/lib/release/* $out/lib/
-
+              cmake --install build
               runHook postInstall
             '';
 
-            meta.description = "TODO"; # TODO: write description
-            meta.mainProgram = "rayx";
+            meta.description = "rayx, a library for tracing beamlines at synchrotron light sources";
           };
-
-          rayx-docker = mkDockerImage {
-            name = "rayx";
-            tag = "untagged";
-            rayxPackage = rayx;
-          };
-
-          rayx-cuda-docker = mkDockerImage {
-            name = "rayx-cuda";
-            tag = "untagged";
-            rayxPackage = rayx-cuda;
-          };
-
-          default = rayx;
-        }
-      );
-
-      # run rayx
-      # usage:
-      # nix run
-      # nix run .#rayx-cuda
-      apps = forAllSystems (system:
-        let
-          pkgs = nixpkgsFor.${system};
         in
-        {
-          # running rayx works out of the box, but for rayx-cuda we need to specialize the command,
-          # because nix run tries to run the file rayx-cuda, but we want to run the file rayx instead
-          rayx-cuda = {
-            type = "app";
-            program = "${self.packages.${system}.rayx-cuda}/bin/rayx";
-          };
+        rec {
+          rayx = mkRayx { pname = "rayx"; cuda = false; };
+          rayx-cuda = mkRayx { pname = "rayx-cuda"; cuda = true; };
+          default = rayx;
         }
       );
 

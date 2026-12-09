@@ -65,12 +65,6 @@ if [ "$list_targets" -eq 1 ]; then
     if [ -d "$build" ]; then
         echo "Available targets in $build:"
         cmake --build "$build" --target help
-
-        echo
-        echo "Pseudo targets:"
-        echo "'rayx'"
-        echo "'rayx-core-tst'"
-        echo "'all'"
     else
         echo "No build directory found. Run a configure first."
     fi
@@ -90,15 +84,7 @@ else
     conf_args+=" -DRAYX_ENABLE_OPENMP=ON"
 fi
 
-if [ "$selected_target" == "rayx" ]; then
-    echo "building target rayx"
-    conf_args+=" -DRAYX_BUILD_RAYX_CLI=ON -DRAYX_BUILD_RAYX_TESTS=OFF"
-elif [ "$selected_target" == "rayx-core-tst" ]; then
-    echo "building target rayx-core-tst"
-    conf_args+=" -DRAYX_BUILD_RAYX_CLI=OFF -DRAYX_BUILD_RAYX_TESTS=ON"
-else # all
-    conf_args+=" -DRAYX_BUILD_RAYX_CLI=ON -DRAYX_BUILD_RAYX_TESTS=ON"
-fi
+conf_args+=" -DRAYX_BUILD_RAYX_TESTS=ON"
 
 echo "CMake configuration arguments: $conf_args"
 

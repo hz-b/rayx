@@ -12,8 +12,4 @@ endif()
 # ---- Subdirectories ----
 add_subdirectory(rayx-core)
 
-if(RAYX_BUILD_RAYX_CLI)
-    add_subdirectory(rayx)
-endif()
-
 # ------------------------

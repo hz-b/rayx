@@ -26,7 +26,6 @@ option(RAYX_ENABLE_OPENMP "This option enables the search for OPENMP. Project wi
 option(RAYX_REQUIRE_OPENMP "If option 'RAYX_ENABLE_OPENMP' is ON, this option will add the requirement that openmp must be found." OFF)
 option(RAYX_ENABLE_H5 "This option enables the search for HDF5. Project will be compiled without HDF5 if not found." ON)
 option(RAYX_REQUIRE_H5 "If option 'RAYX_ENABLE_H5' is ON, this option will add the requirement that HDF5 must be found." OFF)
-option(RAYX_BUILD_RAYX_CLI "This option builds the RAYX command line interface." OFF)
 option(RAYX_BUILD_RAYX_TESTS "This option builds the RAYX test suite." OFF)
 option(RAYX_STATIC_LIB "This option builds 'rayx-core' as a static library." OFF)
 # off by default: an instrumented program writes default.profraw into the directory it runs in

@@ -45,13 +45,6 @@ jobs:
       - name: Build
         run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
 
-      - name: Run
-        working-directory: ${{github.workspace}}
-        run: |
-          export RML=Intern/rayx-core/tests/input/METRIX_U41_G1_H1_318eV_PS_MLearn_v114.rml
-          ./build/bin/release/rayx -x -c -V -i $RML
-          valgrind --error-exitcode=42 ./build/bin/release/rayx -x -V -i $RML
-
       - name: Test
         working-directory: ${{github.workspace}}/build/bin/release
         run: ./rayx-core-tst -x

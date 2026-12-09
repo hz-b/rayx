@@ -15,9 +15,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  rml: Scripts/benchmark-inputs/METRIX_U41_G1_H1_318eV_PS_MLearn_v114.rml
-
 jobs:
   # build and test in the dev shell of each supported compiler. -i: without it cmake finds the libraries of the runner
   test:
@@ -50,7 +47,6 @@ jobs:
             -DCMAKE_CUDA_ARCHITECTURES=75 \
             -DRAYX_REQUIRE_OPENMP=ON \
             -DRAYX_REQUIRE_H5=ON \
-            -DRAYX_BUILD_RAYX_CLI=OFF \
             -DRAYX_BUILD_RAYX_TESTS=ON \
             -DRAYX_WERROR=OFF
 
@@ -69,7 +65,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [rayx, rayx-cuda, rayx-docker, rayx-cuda-docker]
+        target: [rayx, rayx-cuda]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -81,16 +77,3 @@ jobs:
 
       - name: build
         run: nix build -L .#${{ matrix.target }}
-
-      - name: run rayx (cli)
-        if: matrix.target == 'rayx' || matrix.target == 'rayx-cuda'
-        run: nix run .#${{ matrix.target }} -- -V ${{ env.rml }}
-
-      - name: tag docker images
-        if: matrix.target == 'rayx-docker' || matrix.target == 'rayx-cuda-docker'
-        run: |
-          docker load < result
-          image_name=${{ matrix.target }}
-          image_name=${image_name%-docker}
-          docker image tag "${image_name}:untagged" "rayx:${{ github.sha }}"
-          docker image tag "${image_name}:untagged" "rayx:latest"

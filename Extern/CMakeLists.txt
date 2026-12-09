@@ -114,18 +114,3 @@ if (RAYX_BUILD_RAYX_TESTS)
 
     add_subdirectory(googletest)
 endif()
-
-# --- CLI11 ---
-if (RAYX_BUILD_RAYX_CLI)
-    set(CLI11_SANITIZERS OFF)
-    set(CLI11_BUILD_DOCS OFF)
-    set(CLI11_BUILD_TESTS OFF)
-    set(CLI11_BUILD_EXAMPLES OFF)
-    set(CLI11_BUILD_EXAMPLES_JSON OFF)
-    set(CLI11_SINGLE_FILE_TESTS OFF)
-    set(CLI11_INSTALL OFF)
-    set(CLI11_FORCE_LIBCXX OFF)
-    set(CLI11_CUDA_TESTS OFF)
-    set(CLI11_CLANG_TIDY OFF)
-    add_subdirectory(CLI11)
-endif()
