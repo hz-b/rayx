@@ -17,7 +17,7 @@ foreach(layer ${RAYX_TEST_LAYERS})
     add_test(NAME rayx-core-${layer} COMMAND rayx-core-tests --gtest_filter=${layer}_*)
     set_tests_properties(rayx-core-${layer} PROPERTIES
         LABELS ${layer}
-        ENVIRONMENT "LLVM_PROFILE_FILE=${CMAKE_BINARY_DIR}/coverage/%p.profraw")
+        ENVIRONMENT "LLVM_PROFILE_FILE=${RAYX_BINARY_DIR}/coverage/%p.profraw")
 endforeach()
 # the validation layer does not exist yet; its tests are the specification for it
 set_tests_properties(rayx-core-Validation PROPERTIES DISABLED TRUE)

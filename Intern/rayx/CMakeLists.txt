@@ -17,7 +17,7 @@ find_package(Git)
 if(GIT_FOUND)
   execute_process(
     COMMAND ${GIT_EXECUTABLE} rev-parse --short HEAD
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    WORKING_DIRECTORY ${RAYX_SOURCE_DIR}
     OUTPUT_VARIABLE _build_version
     ERROR_QUIET
     OUTPUT_STRIP_TRAILING_WHITESPACE
@@ -40,6 +40,13 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 )
 target_include_directories(${PROJECT_NAME} PRIVATE ${PROJECT_BINARY_DIR})
 # ----------------------
+
+# ---- Scripts ----
+# plot.py plots the h5 files the cli writes
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy ${RAYX_SOURCE_DIR}/Scripts/plot.py $<TARGET_FILE_DIR:${PROJECT_NAME}>/Scripts/plot.py
+  COMMENT "Copying plot.py next to ${PROJECT_NAME}")
+# --------------
 
 # ---- Install ----
 if(RAYX_INSTALL)

@@ -36,19 +36,21 @@ set(RAYX_CUSTOM_DATA_DIR "" CACHE PATH "This option overrides the directory the 
 # ------------------
 
 
-# ---- Build options ----
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE ${CMAKE_BINARY_DIR}/bin/release)
-set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_RELEASE ${CMAKE_BINARY_DIR}/lib/release)
-set(CMAKE_LIBRARY_OUTPUT_DIRECTORY_RELEASE ${CMAKE_BINARY_DIR}/lib/release)
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG ${CMAKE_BINARY_DIR}/bin/debug)
-set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_DEBUG ${CMAKE_BINARY_DIR}/lib/debug)
-set(CMAKE_LIBRARY_OUTPUT_DIRECTORY_DEBUG ${CMAKE_BINARY_DIR}/lib/debug)
-# ------------------
-
-
 # ---- RAYX directory ----
-
+# rayx's own source and build directories. Never CMAKE_SOURCE_DIR or CMAKE_BINARY_DIR: those are the including
+# project's when rayx is a subproject
 set(RAYX_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+set(RAYX_BINARY_DIR ${CMAKE_CURRENT_BINARY_DIR})
+# ------------------------
+
+# ---- Build options ----
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE ${RAYX_BINARY_DIR}/bin/release)
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_RELEASE ${RAYX_BINARY_DIR}/lib/release)
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY_RELEASE ${RAYX_BINARY_DIR}/lib/release)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG ${RAYX_BINARY_DIR}/bin/debug)
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_DEBUG ${RAYX_BINARY_DIR}/lib/debug)
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY_DEBUG ${RAYX_BINARY_DIR}/lib/debug)
+# ------------------
 
 # ------------------------
 
