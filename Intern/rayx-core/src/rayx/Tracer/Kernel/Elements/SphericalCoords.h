@@ -12,7 +12,7 @@
 #pragma once
 
 #include <alpaka/core/Common.hpp>
-#include <glm.hpp>
+#include <glm/glm.hpp>
 
 namespace rayx::detail::kernel {
 

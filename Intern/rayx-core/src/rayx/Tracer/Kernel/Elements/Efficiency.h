@@ -8,7 +8,7 @@
 
 #include <alpaka/core/Common.hpp>
 #include <cmath>
-#include <glm.hpp>
+#include <glm/glm.hpp>
 
 #include "rayx/Tracer/Kernel/Complex.h"
 #include "rayx/Tracer/Kernel/Constants.h"

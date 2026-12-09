@@ -16,7 +16,7 @@
 #include <array>
 #include <complex>
 #include <cstdint>
-#include <glm.hpp>
+#include <glm/glm.hpp>
 #include <optional>
 #include <variant>
 #include <vector>

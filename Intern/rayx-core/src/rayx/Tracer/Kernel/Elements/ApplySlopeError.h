@@ -6,7 +6,7 @@
 #pragma once
 
 #include <alpaka/core/Common.hpp>
-#include <glm.hpp>
+#include <glm/glm.hpp>
 
 #include "rayx/Tracer/Kernel/Rng.h"
 #include "rayx/Tracer/model_core.h"

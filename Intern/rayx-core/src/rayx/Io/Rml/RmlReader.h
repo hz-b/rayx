@@ -6,7 +6,7 @@
 #pragma once
 
 #include <filesystem>
-#include <glm.hpp>
+#include <glm/glm.hpp>
 #include <optional>
 #include <rapidxml.hpp>
 #include <set>

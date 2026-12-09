@@ -13,7 +13,7 @@
 #pragma once
 
 #include <alpaka/core/Common.hpp>
-#include <glm.hpp>
+#include <glm/glm.hpp>
 #include <optional>
 
 #include "rayx/Tracer/Kernel/Rng.h"

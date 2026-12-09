@@ -30,7 +30,7 @@
 #include <alpaka/math/Complex.hpp>
 #include <cmath>
 #include <complex>
-#include <glm.hpp>
+#include <glm/glm.hpp>
 #include <type_traits>
 
 #include "rayx/Tracer/Kernel/Constants.h"

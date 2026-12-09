@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <glm.hpp>
+#include <glm/glm.hpp>
 #include <utility>
 
 #include "rayx/Tracer/Kernel/Constants.h"

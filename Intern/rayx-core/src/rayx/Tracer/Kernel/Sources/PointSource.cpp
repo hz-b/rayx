@@ -1,6 +1,6 @@
 #include "rayx/Tracer/Kernel/Sources/PointSource.h"
 
-#include <glm.hpp>
+#include <glm/glm.hpp>
 #include <utility>
 #include <variant>
 

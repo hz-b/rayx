@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include <glm.hpp>
+#include <glm/glm.hpp>
 #include <optional>
 
 #include "rayx/Io/Rml/RmlReader.h"

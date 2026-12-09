@@ -1,6 +1,6 @@
 #include "rayx/Tracer/Kernel/Elements/Diffraction.h"
 
-#include <glm.hpp>
+#include <glm/glm.hpp>
 
 #include "rayx/Tracer/Kernel/Constants.h"
 #include "rayx/Tracer/Kernel/Elements/Approx.h"

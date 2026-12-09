@@ -1,6 +1,22 @@
 cmake_minimum_required(VERSION 3.24 FATAL_ERROR)
 include(CheckLanguage)
 
+# --- glm ---
+# rayx's api uses glm's types, so rayx and a project including it must share one glm. A project that has its own glm
+# defines glm::glm before including rayx, and rayx is compiled against that one; it has to be a glm rayx compiles with,
+# which is tested only for the submodule's version. Otherwise rayx adds the submodule, header only, as glm::glm, which
+# the project can link too.
+if(NOT TARGET glm::glm)
+    set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)  # let the variables below set glm's options
+    set(GLM_BUILD_LIBRARY OFF)
+    set(GLM_BUILD_TESTS OFF)
+    set(GLM_BUILD_INSTALL OFF)
+    # glm requires cmake 3.6, which cmake 4 warns about on every configure; treat it as 3.10, the oldest without
+    set(CMAKE_POLICY_VERSION_MINIMUM 3.10)
+    add_subdirectory(glm EXCLUDE_FROM_ALL)
+    unset(CMAKE_POLICY_VERSION_MINIMUM)
+endif()
+
 # --- alpaka ---
 
 # alpaka serial backend: always part of the build, next to openmp when that is found, so the two cpu backends can be

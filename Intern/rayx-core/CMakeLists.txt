@@ -146,8 +146,8 @@ function(rayx_core_setup_target target)
         PRIVATE RAYX_DETAIL_DATA_DIR="${INSTALL_DATA_DIR}"
         PRIVATE $<$<CONFIG:Debug>:RAYX_DETAIL_DEBUG_MODE>
         PRIVATE $<$<CONFIG:RelWithDebInfo>:RAYX_DETAIL_DEBUG_MODE>
-        PUBLIC GLM_ENABLE_EXPERIMENTAL
-        # glm::tvec/tmat over a complex scalar are only default constructible without the swizzle unions
+        # glm::tvec/tmat over a complex scalar are only default constructible without the swizzle unions. public: it
+        # changes how glm defines its vectors, whose types cross the api, so rayx and its users must agree on it
         PUBLIC GLM_FORCE_XYZW_ONLY
     )
 
@@ -166,10 +166,11 @@ function(rayx_core_setup_target target)
     target_include_directories(${target} PRIVATE ${RAYX_CORE_SOURCE_DIR}/src)
     target_include_directories(${target} SYSTEM INTERFACE ${RAYX_CORE_SOURCE_DIR}/src)
     target_include_directories(${target} SYSTEM PUBLIC
-        ${RAYX_CORE_SOURCE_DIR}/../../Extern/glm/glm/
         ${RAYX_CORE_SOURCE_DIR}/../../Extern/rapidxml/
         ${RAYX_CORE_SOURCE_DIR}/../../Extern/alpaka/include/
     )
+    # public: the api uses glm's types
+    target_link_libraries(${target} PUBLIC glm::glm)
     target_link_libraries(${target} PUBLIC alpaka::alpaka)
     if(RAYX_H5_ENABLED)
         target_link_libraries(${target} PUBLIC HighFive::HighFive)
