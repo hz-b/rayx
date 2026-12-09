@@ -52,7 +52,6 @@ using EllipseArea   = rayx::detail::model_ir::EllipseArea;
 using TrapezoidArea = rayx::detail::model_ir::TrapezoidArea;
 
 using Area            = rayx::detail::model_ir::Area;
-using LimitedArea     = rayx::detail::model_ir::LimitedArea;
 using DiffractiveArea = rayx::detail::model_ir::DiffractiveArea;
 
 using ToroidType       = rayx::detail::model_ir::ToroidType;
@@ -125,7 +124,6 @@ struct CoatingLayer {
 using Coating = std::vector<CoatingLayer>;
 
 using DetectorBehavior = rayx::detail::model_ir::DetectorBehavior;
-using ApertureBehavior = rayx::detail::model_ir::ApertureBehavior;
 using SlitBehavior     = rayx::detail::model_ir::SlitBehavior;
 using GratingBehavior  = rayx::detail::model_ir::GratingBehavior;
 using RzpBehavior      = rayx::detail::model_ir::RzpBehavior;
@@ -152,7 +150,7 @@ struct MirrorBehavior {
 };
 
 using Behavior =
-    std::variant<DetectorBehavior, ApertureBehavior, SlitBehavior, FoilBehavior, MirrorBehavior, GratingBehavior, RzpBehavior, CrystalBehavior>;
+    std::variant<DetectorBehavior, SlitBehavior, FoilBehavior, MirrorBehavior, GratingBehavior, RzpBehavior, CrystalBehavior>;
 
 //////////////////////////////////////////////////////////////
 // elements

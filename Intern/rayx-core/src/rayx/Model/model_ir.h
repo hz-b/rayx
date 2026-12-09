@@ -47,7 +47,6 @@ struct TrapezoidArea {
 };
 
 using Area            = std::variant<UnlimitedArea, RectArea, EllipseArea, TrapezoidArea>;
-using LimitedArea     = std::variant<RectArea, EllipseArea, TrapezoidArea>;
 using DiffractiveArea = std::variant<RectArea, EllipseArea>;
 
 struct FlatCurvature {};
@@ -115,10 +114,6 @@ using Coating = std::vector<CoatingLayer>;
 
 struct DetectorBehavior {};
 
-struct ApertureBehavior {
-    LimitedArea apertureArea;
-};
-
 struct SlitBehavior {
     DiffractiveArea slitArea;                     ///< the opening; a ray outside it is absorbed
     std::optional<DiffractiveArea> beamstopArea;  ///< a stop inside the opening; a ray inside it is absorbed. nullopt for none
@@ -171,7 +166,7 @@ struct CrystalBehavior {
 };
 
 using Behavior =
-    std::variant<DetectorBehavior, ApertureBehavior, SlitBehavior, FoilBehavior, MirrorBehavior, GratingBehavior, RzpBehavior, CrystalBehavior>;
+    std::variant<DetectorBehavior, SlitBehavior, FoilBehavior, MirrorBehavior, GratingBehavior, RzpBehavior, CrystalBehavior>;
 
 //////////////////////////////////////////////////////////////
 // elements

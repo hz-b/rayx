@@ -273,15 +273,12 @@ void behaveFoil(Ray& __restrict ray, const model_core::FoilBehavior& __restrict 
     ray.order          = 0;
 }
 
-// TODO: the semantics of an aperture are not decided yet. until then a ray passes it unchanged.
-ALPAKA_FN_ACC void behaveAperture(Ray& __restrict, const model_core::ApertureBehavior& __restrict) {}
-
 ALPAKA_FN_ACC void behaveDetector(Ray& __restrict ray) { ray.order = 0; }
 
 ALPAKA_FN_ACC
 void behave(Ray& __restrict ray, const CollisionPoint& __restrict col, const model_core::Behavior& __restrict behavior,
             const model_core::MaterialTable& __restrict materials) {
-    static_assert(std::variant_size_v<model_core::Behavior> == 8, "behave handles every Behavior alternative");
+    static_assert(std::variant_size_v<model_core::Behavior> == 7, "behave handles every Behavior alternative");
 
     if (const auto* mirror = std::get_if<model_core::MirrorBehavior>(&behavior)) {
         behaveMirror(ray, *mirror, col, materials);
@@ -297,8 +294,6 @@ void behave(Ray& __restrict ray, const CollisionPoint& __restrict col, const mod
         behaveDetector(ray);
     } else if (const auto* foil = std::get_if<model_core::FoilBehavior>(&behavior)) {
         behaveFoil(ray, *foil, col, materials);
-    } else if (const auto* aperture = std::get_if<model_core::ApertureBehavior>(&behavior)) {
-        behaveAperture(ray, *aperture);
     } else {
         RAYX_DETAIL_KERNEL_THROW("invalid behavior type!");
     }

@@ -30,7 +30,6 @@ using RectArea        = model_ir::RectArea;
 using EllipseArea     = model_ir::EllipseArea;
 using TrapezoidArea   = model_ir::TrapezoidArea;
 using Area            = model_ir::Area;
-using LimitedArea     = model_ir::LimitedArea;
 using DiffractiveArea = model_ir::DiffractiveArea;
 
 using FlatCurvature    = model_ir::FlatCurvature;
@@ -51,7 +50,6 @@ struct Coating {
 };
 
 using DetectorBehavior = model_ir::DetectorBehavior;
-using ApertureBehavior = model_ir::ApertureBehavior;
 
 struct SlitBehavior {
     DiffractiveArea slitArea;
@@ -75,7 +73,7 @@ using RzpBehavior     = model_ir::RzpBehavior;
 using CrystalBehavior = model_ir::CrystalBehavior;
 
 using Behavior =
-    std::variant<DetectorBehavior, ApertureBehavior, SlitBehavior, FoilBehavior, MirrorBehavior, GratingBehavior, RzpBehavior, CrystalBehavior>;
+    std::variant<DetectorBehavior, SlitBehavior, FoilBehavior, MirrorBehavior, GratingBehavior, RzpBehavior, CrystalBehavior>;
 
 //////////////////////////////////////////////////////////////
 // elements

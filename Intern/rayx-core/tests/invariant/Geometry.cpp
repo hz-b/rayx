@@ -282,38 +282,8 @@ bool insideRect(const glm::dvec3 p, const double w, const double h) { return std
 }  // namespace
 
 /**
- *  An aperture passes the rays inside its opening undeflected and stops the others. Geometric optics: an aperture
- *  only removes rays, it has no optical power.
- *  Assumption: apertureArea is the opening (the element's own area, unlimited here, is the plate around it), centred
- *  on the local origin, width along local x (horizontal), height along local z (vertical on a screen).
- */
-TEST_P(Invariant_Transmission, ApertureStopsOutsideAndDoesNotDeflect) {
-    const double w = 4.0, h = 2.0;
-    const auto run   = traceThrough(screenAt({0, 0, 1000}), ApertureBehavior{RectArea{w, h}}, 0.01, GetParam());
-    const auto& rays = run.rays;
-    int passed = 0, stopped = 0;
-    for (const auto& [id, events] : groupPaths(rays)) {
-        const auto ray      = emitted(rays, run.transforms, events);
-        const auto expected = hitOnLocalPlane(ray, run.transforms[1]);
-        ASSERT_TRUE(expected.has_value());
-        const int d = eventAt(rays, events, 2);
-        if (insideRect(*expected, w, h)) {
-            ++passed;
-            ASSERT_GE(d, 0) << "path " << id << " passes the opening and must reach the detector";
-            ASSERT_NEAR(glm::length(globalDirection(rays, run.transforms, d) - ray.direction), 0.0, DIR_TOL) << "path " << id;
-        } else {
-            ++stopped;
-            ASSERT_LT(d, 0) << "path " << id << " hits the aperture plate at x = " << expected->x << ", z = " << expected->z
-                            << " and must not continue";
-        }
-    }
-    EXPECT_GT(passed, NUM_RAYS / 10);
-    EXPECT_GT(stopped, NUM_RAYS / 10);
-}
-
-/**
  *  A slit stops every ray outside its opening, and every ray inside it continues (diffracted, so its direction is not
- *  checked). Assumption as for the aperture: slitArea is the opening, centred, width along x, height along z.
+ *  checked). Assumption: slitArea is the opening, centred, width along x, height along z.
  */
 TEST_P(Invariant_Transmission, SlitStopsOutsideOpening) {
     const double w = 4.0, h = 2.0;

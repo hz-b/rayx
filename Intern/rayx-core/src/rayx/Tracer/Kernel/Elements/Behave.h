@@ -31,7 +31,6 @@ ALPAKA_FN_ACC void behaveMirror(Ray& __restrict ray, const model_core::MirrorBeh
                                 const model_core::MaterialTable& __restrict materials);
 ALPAKA_FN_ACC void behaveFoil(Ray& __restrict ray, const model_core::FoilBehavior& __restrict foil, const CollisionPoint& __restrict col,
                               const model_core::MaterialTable& __restrict materials);
-ALPAKA_FN_ACC void behaveAperture(Ray& __restrict ray, const model_core::ApertureBehavior& __restrict aperture);
 ALPAKA_FN_ACC void behaveDetector(Ray& __restrict ray);
 ALPAKA_FN_ACC void behave(Ray& __restrict ray, const CollisionPoint& __restrict col, const model_core::Behavior& __restrict behavior,
                           const model_core::MaterialTable& __restrict materials);
