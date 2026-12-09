@@ -55,4 +55,4 @@ jobs:
 
       - name: Test
         working-directory: ${{github.workspace}}/build/bin/release
-        run: ./rayx-core-tst -x
+        run: ./rayx-lib-tests -x

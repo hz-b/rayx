@@ -21,10 +21,10 @@ plugins:
       # debug: False
       # ignore-errors: False
       projects:
-        rayxCore: # using rayx-core as project name resulted in errors when using snippets
-          src-dirs: Intern/rayx-core/src
+        rayxLib: # using rayx-lib as project name resulted in errors when using snippets
+          src-dirs: Intern/rayx-lib/src
           full-doc: True
-          # doxy-cfg-file: Intern/rayx-core/doc/doxyfile
+          # doxy-cfg-file: Intern/rayx-lib/doc/doxyfile
           doxy-cfg:
             FILE_PATTERNS: "*.h"
             RECURSIVE: True

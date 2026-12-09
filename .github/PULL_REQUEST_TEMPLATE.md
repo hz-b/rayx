@@ -28,7 +28,7 @@ Please complete each item before requesting a review.
 - [ ] All existing tests pass
 - [ ] Resolved `TODO` Comments (prefer new issues instead)
 - [ ] Documentation, if applicable, including:
-    - Doxygen comments for any new rayx-core API functions
+    - Doxygen comments for any new rayx-lib API functions
     - Helpful inline comments where needed for clarity
     - Wiki pages, e.g. updated build instructions, new Element etc.
 - [ ] Commits:

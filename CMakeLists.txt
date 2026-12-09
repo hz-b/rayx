@@ -13,7 +13,7 @@ set(CMAKE_CUDA_STANDARD_REQUIRED ON)
 
 # ---- Options ----
 # installing and packaging rayx: on when rayx is built on its own, off when another project includes it (FetchContent,
-# add_subdirectory), which can turn it on to ship librayx-core and its data with its own install
+# add_subdirectory), which can turn it on to ship librayx and its data with its own install
 option(RAYX_INSTALL "This option adds rayx's install rules and its CPack configuration." ${PROJECT_IS_TOP_LEVEL})
 option(RAYX_WERROR "add -Werror option. Warning will be treated as errors." OFF) # inactive per default
 if (RAYX_WERROR)
@@ -27,7 +27,7 @@ option(RAYX_REQUIRE_OPENMP "If option 'RAYX_ENABLE_OPENMP' is ON, this option wi
 option(RAYX_ENABLE_H5 "This option enables the search for HDF5. Project will be compiled without HDF5 if not found." ON)
 option(RAYX_REQUIRE_H5 "If option 'RAYX_ENABLE_H5' is ON, this option will add the requirement that HDF5 must be found." OFF)
 option(RAYX_BUILD_RAYX_TESTS "This option builds the RAYX test suite." OFF)
-option(RAYX_STATIC_LIB "This option builds 'rayx-core' as a static library." OFF)
+option(RAYX_STATIC_LIB "This option builds 'rayx-lib' as a static library." OFF)
 # off by default: an instrumented program writes default.profraw into the directory it runs in
 option(RAYX_ENABLE_COVERAGE "This option instruments Clang Debug builds for llvm-cov code coverage." OFF)
 option(RAYX_KERNEL_DEBUG "This option makes nvcc report register and memory use per kernel, and adds line info for profiling device code." OFF)
@@ -81,7 +81,7 @@ endif()
 # ---- Data ----
 # rayx_copy_data(<target>): copies rayx's data (Data/, the material tables) next to <target>'s file after each build,
 # where rayx finds it (see rayx/Io/Locate.h). For a project including rayx: call it for an executable linking
-# librayx-core statically, and for anything that is moved or packaged together with its data, e.g. a python module.
+# librayx statically, and for anything that is moved or packaged together with its data, e.g. a python module.
 function(rayx_copy_data target)
     add_custom_command(TARGET ${target} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/Data $<TARGET_FILE_DIR:${target}>/Data

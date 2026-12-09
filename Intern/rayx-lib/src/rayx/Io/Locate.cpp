@@ -28,7 +28,7 @@ std::mutex dataDirectoryMutex;
 std::vector<std::filesystem::path> addedDataDirectories;     ///< by rayx::addDataDirectory, in the order added
 std::optional<std::filesystem::path> resolvedDataDirectory;  ///< fixed by the first dataDirectory()
 
-/// an object inside librayx-core, whose address tells which file the library was loaded from
+/// an object inside librayx, whose address tells which file the library was loaded from
 const char libraryAnchor = 0;
 
 /// the running executable, empty if unknown
@@ -52,7 +52,7 @@ std::filesystem::path executablePath() {
 #endif
 }
 
-/// the file librayx-core was loaded from: the shared library, or the executable it is linked into statically. Empty if
+/// the file librayx was loaded from: the shared library, or the executable it is linked into statically. Empty if
 /// unknown
 std::filesystem::path libraryPath() {
 #if defined(_WIN32)

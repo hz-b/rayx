@@ -12,7 +12,7 @@ For building and running the project, we recommend using [Visual Studio Code](ht
 | `RAYX_REQUIRES_CUDA:BOOL`         | `OFF`         | require Cuda to be found on your system. Otherwise throw an error                             |
 | `RAYX_ENABLE_H5:BOOL`             | `ON`          | enable search for HDF5 on your system. If found, build with HDF5 for H5 file format support   |
 | `RAYX_REQUIRES_H5:BOOL`           | `OFF`         | require HDF5 to be found on your system. Otherwise throw an error                             |
-| `RAYX_STATIC_LIB:BOOL`            | `OFF`         | this option builds 'rayx-core' as a static library                                            |
+| `RAYX_STATIC_LIB:BOOL`            | `OFF`         | this option builds 'rayx-lib' as a static library                                            |
 | `CMAKE_CUDA_ARCHITECTURES:STRING` | `all-major`   | set the cuda device architectures to build for. by default, build for all major architectures |
 
 ## Cloning the Repository

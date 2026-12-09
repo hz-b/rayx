@@ -44,11 +44,11 @@ endif()
 # -----------------------
 
 # ---- Target setup ----
-# Everything a target compiled from rayx-core's sources needs: the library itself, and the test binary, which builds
+# Everything a target compiled from rayx-lib's sources needs: the library itself, and the test binary, which builds
 # the same sources so that it can reach the internals the shared library hides.
-set(RAYX_CORE_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+set(RAYX_LIB_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 
-function(rayx_core_setup_target target)
+function(rayx_lib_setup_target target)
     alpaka_target(${target})
 
     # -----OpenMP--------
@@ -130,7 +130,7 @@ function(rayx_core_setup_target target)
 
     # ---- Data ----
     # rayx finds its data next to the file its sources are compiled into (see rayx/Io/Locate.h): next to
-    # librayx-core, and next to the test binary, which compiles them too
+    # librayx, and next to the test binary, which compiles them too
     rayx_copy_data(${target})
     # dladdr, which finds the library's own file, lives in libdl on older glibc
     target_link_libraries(${target} PRIVATE ${CMAKE_DL_LIBS})
@@ -161,12 +161,12 @@ function(rayx_core_setup_target target)
     # -----------------
 
     # ---- Dependencies ----
-    target_include_directories(${target} PRIVATE ${RAYX_CORE_SOURCE_DIR}/src)
-    target_include_directories(${target} SYSTEM INTERFACE ${RAYX_CORE_SOURCE_DIR}/src)
+    target_include_directories(${target} PRIVATE ${RAYX_LIB_SOURCE_DIR}/src)
+    target_include_directories(${target} SYSTEM INTERFACE ${RAYX_LIB_SOURCE_DIR}/src)
     # private: rayx's public headers use neither, so its users do not see them
     target_include_directories(${target} SYSTEM PRIVATE
-        ${RAYX_CORE_SOURCE_DIR}/../../Extern/rapidxml/
-        ${RAYX_CORE_SOURCE_DIR}/../../Extern/alpaka/include/
+        ${RAYX_LIB_SOURCE_DIR}/../../Extern/rapidxml/
+        ${RAYX_LIB_SOURCE_DIR}/../../Extern/alpaka/include/
     )
     # public: the api uses glm's types
     target_link_libraries(${target} PUBLIC glm::glm)
@@ -181,7 +181,7 @@ endfunction()
 # ----------------------
 
 # ---- Project ----
-project(rayx-core VERSION ${RAYX_VERSION})
+project(rayx-lib VERSION ${RAYX_VERSION})
 file(GLOB_RECURSE SOURCE ${PROJECT_SOURCE_DIR}/src/*.cpp)
 # The translation units nvcc compiles. Everything under Tracer/ and nothing else: that is the
 # boundary the kernel lives behind, and the only place alpaka::Complex and the device-side variant
@@ -197,9 +197,12 @@ if(RAYX_STATIC_LIB)
 else()
     add_library(${PROJECT_NAME} SHARED ${SOURCE})
 endif()
+# linked as rayx::lib; the file is librayx.so, rayx.dll or librayx.a
+add_library(rayx::lib ALIAS ${PROJECT_NAME})
+set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME rayx)
 
 alpaka_source(${ALPAKA_SOURCE})
-rayx_core_setup_target(${PROJECT_NAME})
+rayx_lib_setup_target(${PROJECT_NAME})
 # -----------------
 
 # ---- Tests ----

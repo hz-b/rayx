@@ -1,12 +1,12 @@
-# rayx-core tests
+# rayx-lib tests
 
-One binary, `rayx-core-tests`, built from rayx-core's own sources plus the tests, with the library's flags. It reaches
+One binary, `rayx-lib-tests`, built from rayx-lib's own sources plus the tests, with the library's flags. It reaches
 the internals the shared library hides. Build it with `-DRAYX_BUILD_RAYX_TESTS=ON`; it lands next to the library, with
 the material data (`Data/`) beside it.
 
-    ./rayx-core-tests                          # everything
-    ./rayx-core-tests --gtest_filter=Pipeline_*  # one layer
-    ./rayx-core-tests --rayx-verbose           # with rayx's verbose log
+    ./rayx-lib-tests                          # everything
+    ./rayx-lib-tests --gtest_filter=Pipeline_*  # one layer
+    ./rayx-lib-tests --rayx-verbose           # with rayx's verbose log
     ctest -L Invariant                         # one layer through ctest
 
 ## Principles

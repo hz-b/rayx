@@ -5,8 +5,8 @@
 bin/
 bin-int/
 build/
-Intern/rayx-core/doc/*/
-Intern/rayx-core/tests/output/**
+Intern/rayx-lib/doc/*/
+Intern/rayx-lib/tests/output/**
 out/
 cmake-build-debug/
 cmake-build-release/

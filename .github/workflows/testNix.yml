@@ -51,12 +51,12 @@ jobs:
             -DRAYX_WERROR=OFF
 
       - name: build
-        run: nix develop -i .#${{ matrix.shell }} -c cmake --build build --target rayx-core-tests
+        run: nix develop -i .#${{ matrix.shell }} -c cmake --build build --target rayx-lib-tests
 
       - name: test
         run: |
           type=${{ matrix.type }}
-          nix develop -i .#${{ matrix.shell }} -c build/bin/${type,,}/rayx-core-tests
+          nix develop -i .#${{ matrix.shell }} -c build/bin/${type,,}/rayx-lib-tests
 
   # build what users get
   package:

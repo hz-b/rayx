@@ -10,6 +10,6 @@ endif()
 # -----------------------
 
 # ---- Subdirectories ----
-add_subdirectory(rayx-core)
+add_subdirectory(rayx-lib)
 
 # ------------------------

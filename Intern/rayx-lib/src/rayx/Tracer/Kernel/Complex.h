@@ -56,7 +56,7 @@ using cvec2 = glm::tvec2<complex::Complex>;
 using cvec3 = glm::tvec3<complex::Complex>;
 using cmat3 = glm::tmat3x3<complex::Complex>;
 
-// GLM_FORCE_XYZW_ONLY (Intern/rayx-core/CMakeLists.txt) is what makes these default constructible:
+// GLM_FORCE_XYZW_ONLY (Intern/rayx-lib/CMakeLists.txt) is what makes these default constructible:
 // glm's swizzle unions would otherwise hold a scalar with a non-trivial constructor.
 static_assert(std::is_default_constructible_v<cvec2>);
 static_assert(std::is_default_constructible_v<cvec3>);

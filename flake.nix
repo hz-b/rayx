@@ -2,7 +2,7 @@
 #
 # overview of commands:
 # `nix build`     # build the rayx library from source and put result in ./result (symlink to nix store): lib/ with
-#                 # librayx-core, share/RAYX/Data with its data
+#                 # librayx, share/RAYX/Data with its data
 # `nix develop`   # development environment (provides build tools and dependencies)
 #
 # usage (local):
@@ -91,7 +91,7 @@
             -DRAYX_WERROR=OFF
           '';
 
-          # the library, its headers' dependencies stay in the build: what cmake --install puts into a prefix, librayx-core
+          # the library, its headers' dependencies stay in the build: what cmake --install puts into a prefix, librayx
           # and its data
           mkRayx = { pname, cuda }: stdenv.mkDerivation {
             inherit pname version src;

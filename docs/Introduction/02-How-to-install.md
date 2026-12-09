@@ -6,7 +6,7 @@ Welcome to the installation guide for RAYX! This section is a work in progress a
 
 You can find the latest releases of RAYX [here](https://github.com/hz-b/rayx/releases/tag/v0.21.2). Each release includes:
 
-- **rayx-core**: The core library binary.
+- **rayx-lib**: The core library binary.
 - **rayx**: Command-Line Interface (CLI) application.
 - **Data Files**: Includes necessary data files, such as the material tables.
 
@@ -14,7 +14,7 @@ You can find the latest releases of RAYX [here](https://github.com/hz-b/rayx/rel
 
 There are some dependencies that might not be handled by every distributed package, installer or archive. We give a general overview of missing dependencies you might encounter here.
 
-### rayx-core
+### rayx-lib
 
 - [HDF5 Library](https://www.hdfgroup.org/download-hdf5/) for faster I/O operations.
 

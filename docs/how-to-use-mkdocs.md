@@ -184,12 +184,12 @@ You can include parts of the API documentation as Snippets into the written guid
 
 === "Tag Syntax"
     ```yaml
-    ::: doxy.rayxCore.class.method
+    ::: doxy.rayxLib.class.method
     name: rayx::BeamlineNode
     method: glm::mat4 getOrientation()
     ``` 
 === "Resulting Snippet"
-::: doxy.rayxCore.Class.Method
+::: doxy.rayxLib.Class.Method
 name: rayx::BeamlineNode
 method: glm::dmat4 getOrientation()
 indent_level: 4 

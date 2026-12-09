@@ -6,7 +6,7 @@
  *  these print and trap instead. `printf` and `assert` are both available in CUDA device code.
  *  See other/Diagnostics.md for which to reach for.
  *
- *  `RAYX_DETAIL_DEBUG_MODE` comes from Intern/rayx-core/CMakeLists.txt and is set for the Debug and
+ *  `RAYX_DETAIL_DEBUG_MODE` comes from Intern/rayx-lib/CMakeLists.txt and is set for the Debug and
  *  RelWithDebInfo configurations, so the `RAYX_DETAIL_KERNEL_DEBUG_*` forms vanish in a release build.
  *
  *  TODO: these report a bug in rayx, but a kernel also needs to report a broken *beamline* -- bad

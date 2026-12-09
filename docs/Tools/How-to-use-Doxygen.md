@@ -9,11 +9,11 @@ Note GraphViz installation: On windows you can install graphviz via MSYS2 since 
 
 ## Configuration
 
-1.  Open the Doxyfile in Intern/rayx-core/doc/ with Doxywizard
+1.  Open the Doxyfile in Intern/rayx-lib/doc/ with Doxywizard
 2.  Under Wizard->Diagrams check "Use dot tool from the GraphViz package"
 3.  Change the DOT_PATH in "Expert \\(\rightarrow\\) Dot" to the bin-directory in your GraphViz-Folder (where you installed it). This is usually the doxygen/bin folder.
 4.  Click on the "Run"-tab and click "Run doxygen" (this will take a while, depending on your cpu performance)
-5.  After completion click "Show HTML output" in the Doxywizard or open the Index.html in Intern/rayx-core/doc/html/
+5.  After completion click "Show HTML output" in the Doxywizard or open the Index.html in Intern/rayx-lib/doc/html/
 
 ## Class Diagram
 
@@ -44,7 +44,7 @@ std::vector<RenderObject> triangulateObjects(const std::vector<RAYX::OpticalElem
 
 /**
  * @brief Generates visual representations of rays based on bundle history and optical elements.
- * @param bundleHist RAYX-Core type, providing details of ray interactions in the beamline.
+ * @param bundleHist RAYX-Lib type, providing details of ray interactions in the beamline.
  * @param elements A vector of optical elements used for coordinate conversions.
  * @return A vector of lines, which visually represents the paths of rays in the beamline.
  */
