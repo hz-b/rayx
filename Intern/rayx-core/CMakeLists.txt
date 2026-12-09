@@ -128,6 +128,17 @@ function(rayx_core_setup_target target)
 
     # -------------
 
+    # ---- Data ----
+    # rayx finds its data next to the file its sources are compiled into (see rayx/Io/Locate.h): next to
+    # librayx-core, and next to the test binary, which compiles them too
+    add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory ${RAYX_SOURCE_DIR}/Data $<TARGET_FILE_DIR:${target}>/Data
+        COMMENT "Copying Data next to ${target}")
+    # dladdr, which finds the library's own file, lives in libdl on older glibc
+    target_link_libraries(${target} PRIVATE ${CMAKE_DL_LIBS})
+
+    # -----------------
+
     # ---- Defines ----
     # RAYX_DETAIL_* are for building rayx only and stay private; the public ones are part of the api.
     target_compile_definitions(${target}
@@ -197,25 +208,6 @@ if(RAYX_BUILD_RAYX_TESTS)
 endif()
 
 # ---------------
-
-# ---- Data ----
-# Define the source and destination paths
-set(DATA_SRC_DIR "${RAYX_SOURCE_DIR}/Data")
-# Set the destination directory for the Data directory based on the build type
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    set(DATA_DST_DIR "${CMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG}/Data")
-else()
-    set(DATA_DST_DIR "${CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE}/Data")
-endif()
-
-# Copy the Data directory to the binary output directory after building
-message(STATUS "Copying Data directory from ${DATA_SRC_DIR} to ${DATA_DST_DIR}")
-add_custom_command(
-    TARGET ${PROJECT_NAME} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${DATA_SRC_DIR} ${DATA_DST_DIR}
-    COMMENT "Copying Data directory to build output directory..."
-)
-# -----------------
 
 # ---- Scripts ----
 # Define the source and destination paths

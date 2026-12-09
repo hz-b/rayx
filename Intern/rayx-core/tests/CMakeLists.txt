@@ -10,8 +10,6 @@ target_include_directories(rayx-core-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(rayx-core-tests PRIVATE gtest)
 # the RAY-UI beamlines and exports of the Reference tests, read from the source tree
 target_compile_definitions(rayx-core-tests PRIVATE RAYX_TEST_REFERENCE_INPUT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/reference/input")
-# the library copies Data/ next to the binaries, where the tests find the material tables
-add_dependencies(rayx-core-tests rayx-core)
 
 # one ctest entry per layer, see README.md. coverage profiles go to the build directory, not to wherever ctest runs.
 set(RAYX_TEST_LAYERS Component Invariant Pipeline Analytic Validation Reference)

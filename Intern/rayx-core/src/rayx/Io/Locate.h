@@ -1,39 +1,37 @@
+/**
+ *  @file
+ *  @brief Where rayx reads its data from: the material tables.
+ */
+
 #pragma once
 
 #include <filesystem>
-#include <mutex>
-#include <shared_mutex>
-#include <string>
-#include <vector>
 
 #include "rayx/BuildConfig.h"
 
 namespace rayx {
 
-class RAYX_API ResourceHandler {
-  public:
-    static ResourceHandler& getInstance() {
-        static ResourceHandler instance;
-        return instance;
-    }
-
-    // Platform-specific implementations for resource path search
-    std::filesystem::path getExecutablePath();
-
-    // Retrieves a resource file's full path based on the relative path
-    std::filesystem::path getResourcePath(const std::filesystem::path& relativePath);
-
-    // Adds a new lookup path where the handler will search for resources
-    void addLookUpPath(const std::filesystem::path& path);
-
-  private:
-    ResourceHandler() = default;
-    bool fileExists(const std::string& path);
-    bool fileExists(const std::filesystem::path& path);
-    std::filesystem::path getFullPath(const std::filesystem::path& baseDir, const std::filesystem::path& relativePath);
-
-    std::vector<std::filesystem::path> lookUpPaths;  // Maintains insertion order
-    mutable std::shared_mutex m_lookUpPathsMutex;
-};
+/**
+ *  Adds a directory to search for rayx's data, a directory holding nff/ with the material tables.
+ *
+ *  Optional. rayx takes the first directory that holds nff/, searching those added here in the order they were added,
+ *  then
+ *  - Data/ next to librayx-core, where building rayx puts it
+ *  - the Data/ of an installed rayx, relative to librayx-core: <prefix>/share/RAYX/Data for <prefix>/lib/librayx-core.so
+ *    on Linux, for any <prefix> rayx was installed to
+ *  - Data/ next to the running executable
+ *
+ *  Add directories before the first trace: the data is read once, after which the directory is fixed and adding one
+ *  throws InvalidInputError. If no directory holds nff/, the first trace throws InvalidInputError naming every directory
+ *  searched.
+ */
+RAYX_API void addDataDirectory(const std::filesystem::path& directory);
 
 }  // namespace rayx
+
+namespace rayx::detail {
+
+/// the directory holding rayx's data, searched as documented on rayx::addDataDirectory. The first call fixes it
+std::filesystem::path dataDirectory();
+
+}  // namespace rayx::detail

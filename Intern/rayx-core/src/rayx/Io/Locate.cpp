@@ -1,128 +1,132 @@
 #include "rayx/Io/Locate.h"
 
-#include <algorithm>
 #include <filesystem>
-#include <iostream>
+#include <mutex>
+#include <optional>
+#include <system_error>
 #include <vector>
 
 #if defined(_WIN32)
 #include <windows.h>
-#elif defined(__APPLE__)
-#include <cassert>
-#else
+#elif defined(__linux__)
+#include <dlfcn.h>
 #include <limits.h>
 #include <unistd.h>
+#else
+static_assert(false, "macOS support is not implemented yet");
 #endif
 
+#include "rayx/Io/Error.h"
 #include "rayx/Io/Logging.h"
+
+namespace rayx::detail {
+
+namespace {
+
+std::mutex dataDirectoryMutex;
+std::vector<std::filesystem::path> addedDataDirectories;     ///< by rayx::addDataDirectory, in the order added
+std::optional<std::filesystem::path> resolvedDataDirectory;  ///< fixed by the first dataDirectory()
+
+/// an object inside librayx-core, whose address tells which file the library was loaded from
+const char libraryAnchor = 0;
+
+/// the running executable, empty if unknown
+std::filesystem::path executablePath() {
+#if defined(_WIN32)
+    std::vector<wchar_t> buffer(MAX_PATH);
+    while (true) {
+        const DWORD size = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+        if (size == 0) return {};
+        if (size < buffer.size()) return std::filesystem::path(std::wstring(buffer.data(), size));
+        buffer.resize(buffer.size() * 2);
+    }
+#else
+    std::vector<char> buffer(PATH_MAX);
+    while (true) {
+        const ssize_t count = readlink("/proc/self/exe", buffer.data(), buffer.size());
+        if (count == -1) return {};
+        if (count < static_cast<ssize_t>(buffer.size())) return std::filesystem::path(std::string(buffer.data(), static_cast<size_t>(count)));
+        buffer.resize(buffer.size() * 2);
+    }
+#endif
+}
+
+/// the file librayx-core was loaded from: the shared library, or the executable it is linked into statically. Empty if
+/// unknown
+std::filesystem::path libraryPath() {
+#if defined(_WIN32)
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&libraryAnchor), &module))
+        return {};
+    std::vector<wchar_t> buffer(MAX_PATH);
+    while (true) {
+        const DWORD size = GetModuleFileNameW(module, buffer.data(), static_cast<DWORD>(buffer.size()));
+        if (size == 0) return {};
+        if (size < buffer.size()) return std::filesystem::path(std::wstring(buffer.data(), size));
+        buffer.resize(buffer.size() * 2);
+    }
+#else
+    Dl_info info{};
+    if (dladdr(&libraryAnchor, &info) == 0 || info.dli_fname == nullptr) return {};
+    return std::filesystem::path(info.dli_fname);
+#endif
+}
+
+/// the directories searched for the data, in order, as documented on rayx::addDataDirectory
+std::vector<std::filesystem::path> dataDirectoryCandidates() {
+    auto candidates = addedDataDirectories;
+    auto error      = std::error_code();
+
+    if (const auto library = libraryPath(); !library.empty()) {
+        const auto libraryDirectory = std::filesystem::absolute(library, error).parent_path();
+        candidates.push_back(libraryDirectory / "Data");
+        // the install layout: the library in <prefix>/lib (<prefix> on Windows), the data in <prefix>/<data dir>/Data
+        candidates.push_back(libraryDirectory.parent_path() / RAYX_DETAIL_DATA_DIR / "Data");
+    }
+    if (const auto executable = executablePath(); !executable.empty()) candidates.push_back(executable.parent_path() / "Data");
+    return candidates;
+}
+
+bool holdsData(const std::filesystem::path& directory) {
+    auto error = std::error_code();
+    return std::filesystem::is_directory(directory / "nff", error);
+}
+
+}  // namespace
+
+std::filesystem::path dataDirectory() {
+    const auto lock = std::lock_guard(dataDirectoryMutex);
+    if (resolvedDataDirectory) return *resolvedDataDirectory;
+
+    const auto candidates = dataDirectoryCandidates();
+    for (const auto& candidate : candidates) {
+        RAYX_VERB << "looking for rayx's data in " << candidate;
+        if (holdsData(candidate)) {
+            resolvedDataDirectory = candidate;
+            break;
+        }
+    }
+    if (!resolvedDataDirectory) {
+        auto error = InvalidInputError() << "cannot find rayx's data, the material tables in nff/. Searched:";
+        for (const auto& candidate : candidates) error << "\n  " << candidate.string();
+        throw std::move(error) << "\nAdd the directory with rayx::addDataDirectory.";
+    }
+
+    RAYX_VERB << "reading rayx's data from " << *resolvedDataDirectory;
+    return *resolvedDataDirectory;
+}
+
+}  // namespace rayx::detail
 
 namespace rayx {
 
-// Adds a new lookup path where the handler will search for resources
-void ResourceHandler::addLookUpPath(const std::filesystem::path& path) {
-    std::unique_lock lock(m_lookUpPathsMutex);
-
-    // Check if the path is already in the lookUpPaths
-    auto it = std::find(lookUpPaths.begin(), lookUpPaths.end(), path);
-    if (it == lookUpPaths.end()) {
-        // Insert at the beginning to prioritize newly added paths
-        lookUpPaths.insert(lookUpPaths.begin(), path);
-        RAYX_VERB << "adding lookup path for resources " << path;
-    }
-}
-
-// Check if a file exists
-bool ResourceHandler::fileExists(const std::string& path) { return std::filesystem::exists(path); }
-bool ResourceHandler::fileExists(const std::filesystem::path& path) { return std::filesystem::exists(path); }
-
-std::filesystem::path ResourceHandler::getExecutablePath() {
-#if defined(_WIN32)
-    // Start with a reasonable buffer size
-    std::vector<char> buffer(MAX_PATH);
-    while (true) {
-        // Try to get the module filename
-        DWORD size = GetModuleFileNameA(NULL, buffer.data(), buffer.size());
-        if (size == 0) { return std::filesystem::path(); }
-        // If the buffer was large enough, we're done
-        if (size < buffer.size()) { break; }
-        // Otherwise, increase buffer size and try again
-        buffer.resize(buffer.size() * 2);
-    }
-#elif defined(__linux__)
-    // Start with a reasonable buffer size, then grow dynamically if needed
-    std::vector<char> buffer(PATH_MAX);
-    ssize_t count;
-    while (true) {
-        count = readlink("/proc/self/exe", buffer.data(), buffer.size());
-        if (count == -1) { return std::filesystem::path(); }
-        if (count < static_cast<ssize_t>(buffer.size())) {
-            buffer[count] = '\0';  // Null-terminate
-            break;
-        }
-        // If the buffer was too small, increase size and retry
-        buffer.resize(buffer.size() * 2);
-    }
-
-#else
-    static_assert(false, "macOS support is not implemented yet");
-#endif
-    return std::filesystem::path(buffer.data());
-}
-
-// General method to get the full path based on the base directory (e.g., data or font directory)
-std::filesystem::path ResourceHandler::getFullPath(const std::filesystem::path& baseDir, const std::filesystem::path& relativePath) {
-    RAYX_VERB << "locating file: " << relativePath;
-    auto found = [](std::filesystem::path path) {
-        RAYX_VERB << "\t\tfound!";
-        return path;
-    };
-
-    {
-        std::shared_lock lock(m_lookUpPathsMutex);  // lock lookUpPaths
-        // First, check in user-defined lookup paths
-        for (const auto& lookupPath : lookUpPaths) {
-            std::filesystem::path path = lookupPath / baseDir / relativePath;
-            RAYX_VERB << "\tlooking at " << path;
-            if (fileExists(path)) { return found(path); }
-        }
-    }
-
-#if defined(__linux__)
-    // Check next to the executable (built from source)
-    std::filesystem::path execDir = getExecutablePath().parent_path();
-    std::filesystem::path path    = execDir / relativePath;
-    RAYX_VERB << "\tlooking at " << path;
-    if (fileExists(path)) return found(path);
-
-    // Check in /usr (package install)
-    path = std::filesystem::path("/usr") / baseDir / relativePath;
-    RAYX_VERB << "\tlooking at " << path;
-    if (fileExists(path)) return found(path);
-
-    // Check in /usr/local (make install)
-    path = std::filesystem::path("/usr/local") / baseDir / relativePath;
-    RAYX_VERB << "\tlooking at " << path;
-    if (fileExists(path)) return found(path);
-
-#elif defined(_WIN32)
-    // On Windows, only look next to the executable
-    std::filesystem::path execDir = getExecutablePath().parent_path();
-    std::filesystem::path path    = execDir / relativePath;
-    RAYX_VERB << "\tlooking at " << path;
-    if (fileExists(path)) return found(path);
-
-#elif defined(__APPLE__)
-    static_assert(false, "macOS support is not implemented yet");
-
-#endif
-    // Not found -> empty path
-    RAYX_VERB << "\tfailed to locate file: " << relativePath;
-    return std::filesystem::path();
-}
-
-// Retrieve the full path of a resource based on the platform
-std::filesystem::path ResourceHandler::getResourcePath(const std::filesystem::path& relativePath) {
-    return getFullPath(RAYX_DETAIL_DATA_DIR, relativePath);
+void addDataDirectory(const std::filesystem::path& directory) {
+    const auto lock = std::lock_guard(detail::dataDirectoryMutex);
+    if (detail::resolvedDataDirectory)
+        throw InvalidInputError() << "rayx::addDataDirectory: the data is already being read from '" << detail::resolvedDataDirectory->string()
+                                  << "'; add directories before the first trace";
+    detail::addedDataDirectories.push_back(directory);
 }
 
 }  // namespace rayx
