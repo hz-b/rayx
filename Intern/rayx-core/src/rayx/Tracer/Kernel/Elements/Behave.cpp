@@ -67,7 +67,6 @@ void behaveCrystal(Ray& __restrict ray, const model_core::CrystalBehavior& __res
 // Reviews of Modern Physics, 36(3), 681-717. https://doi.org/10.1103/RevModPhys.36.681
 ALPAKA_FN_ACC
 void behaveSlit(Ray& __restrict ray, const model_core::SlitBehavior& __restrict slit) {
-    // slit lies in x-y plane instead of x-z plane as other elements
     const auto& openingArea = slit.slitArea;
     bool withinOpening      = inArea(toArea(openingArea), ray.position.x, ray.position.z);
     bool withinBeamstop     = slit.hasBeamstop && inArea(toArea(slit.beamstopArea), ray.position.x, ray.position.z);
