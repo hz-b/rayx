@@ -3,13 +3,18 @@
 #include <memory>
 
 #include "rayx/Model/model_api.h"
+#include "rayx/Rays.h"
 #include "rayx/Tracer/DeviceConfig.h"
-#include "rayx/Tracer/ITracerImpl.h"
+
+namespace rayx::detail {
+// the backend behind a Tracer. declared only, so that this header does not pull in rayx's internal model
+class ITracerImpl;
+}  // namespace rayx::detail
 
 namespace rayx {
 
 //////////////////////////////////////////////////////////////
-// tacing
+// tracing
 //////////////////////////////////////////////////////////////
 
 /**
