@@ -84,7 +84,12 @@ add_subdirectory(alpaka EXCLUDE_FROM_ALL)
 
 # --- HDF5 --- (optional)
 if(RAYX_ENABLE_H5)
-    find_package(HDF5 GLOBAL REQUIRED COMPONENTS C)
+    # REQUIRED only on request: without it, a missing HDF5 disables the h5 format below instead of failing
+    if(RAYX_REQUIRE_H5)
+        find_package(HDF5 GLOBAL REQUIRED COMPONENTS C)
+    else()
+        find_package(HDF5 GLOBAL COMPONENTS C)
+    endif()
     if(HDF5_FOUND)
         set(RAYX_H5_ENABLED ON PARENT_SCOPE)
         set(RAYX_HDF5_LIBRARIES ${HDF5_LIBRARIES} PARENT_SCOPE)
