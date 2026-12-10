@@ -1,5 +1,7 @@
-name: testUbuntu
+name: testUbuntuGccCudaOpenmpHdf5
 
+# gcc 14 with cuda and openmp, both required. the runner has no gpu: this checks that the cuda build compiles, and tests
+# on the cpu
 on:
   push:
     branches:
@@ -23,14 +25,10 @@ jobs:
         with:
           submodules: 'recursive'
 
-      - name: Update Repositories to Ubuntu 24.04
+      - name: Install gcc 14, cmake, ninja, hdf5
         run: |
-          sudo sed -i 's/jammy/lunar/g' /etc/apt/sources.list /etc/apt/sources.list.d/*.list
-          sudo apt update
-
-      - name: Install cmake, hdf5, boost, valgrind
-        run: |
-          sudo apt-get install --yes cmake libhdf5-dev libboost-dev valgrind
+          sudo apt-get update
+          sudo apt-get install --yes g++-14 cmake ninja-build libhdf5-dev
 
       - name: Install Cuda
         uses: Jimver/cuda-toolkit@master
@@ -40,14 +38,25 @@ jobs:
           method: 'network'
 
       - name: Configure CMake
-        run: cmake -B ${{github.workspace}}/build -DRAYX_WERROR=ON -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DRAYX_REQUIRE_CUDA=ON
+        env:
+          CC: gcc-14
+          CXX: g++-14
+          CUDAHOSTCXX: g++-14
+        run: |
+          cmake -S . -B ${{github.workspace}}/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} \
+            -DCMAKE_CUDA_ARCHITECTURES=75 \
+            -DRAYX_REQUIRE_CUDA=ON \
+            -DRAYX_REQUIRE_OPENMP=ON \
+            -DRAYX_REQUIRE_H5=ON \
+            -DRAYX_BUILD_TESTS=ON \
+            -DRAYX_WERROR=ON
 
       - name: Build
-        run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
+        run: cmake --build ${{github.workspace}}/build
 
       - name: Test
-        working-directory: ${{github.workspace}}/build/bin/release
-        run: ./rayx-lib-tests -x
+        run: ctest --test-dir ${{github.workspace}}/build --output-on-failure
 
       - name: CPack
         working-directory: ${{github.workspace}}/build
@@ -58,4 +67,3 @@ jobs:
         with:
           name: RAYX
           path: ${{github.workspace}}/build/RAYX-*.*.*-Linux.deb
-

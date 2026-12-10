@@ -1,0 +1,54 @@
+name: testUbuntuClangOpenmpHdf5
+
+# clang 21 with openmp required, without cuda
+on:
+  push:
+    branches:
+      - '**'     # Run on all branches
+    tags-ignore:
+      - 'v*'     # Ignore tag pushes matching 'v*'
+  pull_request:
+    branches:
+      - '**'     # Run for all pull requests
+
+env:
+  BUILD_TYPE: Release
+
+jobs:
+  build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: 'recursive'
+
+      - name: Install clang 21 with openmp, cmake, ninja, hdf5
+        run: |
+          wget https://apt.llvm.org/llvm.sh
+          chmod u+x llvm.sh
+          sudo ./llvm.sh 21
+          sudo apt-get install --yes libomp-21-dev cmake ninja-build libhdf5-dev
+
+      - name: Print Versions
+        run: clang-21 --version
+
+      - name: Configure CMake
+        env:
+          CC: clang-21
+          CXX: clang++-21
+        run: |
+          cmake -S . -B ${{github.workspace}}/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} \
+            -DRAYX_ENABLE_CUDA=OFF \
+            -DRAYX_REQUIRE_OPENMP=ON \
+            -DRAYX_REQUIRE_H5=ON \
+            -DRAYX_BUILD_TESTS=ON \
+            -DRAYX_WERROR=OFF
+
+      - name: Build
+        run: cmake --build ${{github.workspace}}/build
+
+      - name: Test
+        run: ctest --test-dir ${{github.workspace}}/build --output-on-failure
