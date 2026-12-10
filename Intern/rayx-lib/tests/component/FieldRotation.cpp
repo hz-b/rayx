@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-#include "rayx/Tracer/Kernel/ElectricField.h"
+#include "rayx/detail/Tracer/Kernel/ElectricField.h"
 #include "support/Backends.h"
 #include "support/DeviceRun.h"
 

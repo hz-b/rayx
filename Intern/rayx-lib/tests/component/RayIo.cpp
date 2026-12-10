@@ -12,10 +12,10 @@
 #include <string>
 #include <vector>
 
-#include "rayx/Io/CsvWriter.h"
-#include "rayx/Io/Error.h"
-#include "rayx/Io/H5Writer.h"
-#include "rayx/Rays.h"
+#include "rayx/detail/Io/CsvWriter.h"
+#include "rayx/detail/Io/Error.h"
+#include "rayx/detail/Io/H5Writer.h"
+#include "rayx/detail/Rays.h"
 
 namespace fs = std::filesystem;
 using rayx::RayAttrMask;

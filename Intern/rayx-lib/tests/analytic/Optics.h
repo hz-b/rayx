@@ -16,7 +16,7 @@
 #include <map>
 #include <vector>
 
-#include "rayx/Material/Nff.h"
+#include "rayx/detail/Material/Nff.h"
 #include "rayx/rayx.h"
 #include "support/Beamline.h"
 

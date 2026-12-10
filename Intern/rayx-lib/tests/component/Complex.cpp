@@ -1,4 +1,4 @@
-#include "rayx/Tracer/Kernel/Complex.h"
+#include "rayx/detail/Tracer/Kernel/Complex.h"
 
 #include <gtest/gtest.h>
 

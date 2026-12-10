@@ -1,4 +1,4 @@
-#include "rayx/Material/Materials.h"
+#include "rayx/detail/Material/Materials.h"
 
 #include <gtest/gtest.h>
 
@@ -9,9 +9,9 @@
 #include <string>
 #include <vector>
 
-#include "rayx/Io/Error.h"
-#include "rayx/Material/Nff.h"
-#include "rayx/Material/ScatteringFactorDatabase.h"
+#include "rayx/detail/Io/Error.h"
+#include "rayx/detail/Material/Nff.h"
+#include "rayx/detail/Material/ScatteringFactorDatabase.h"
 
 using rayx::Material;
 using rayx::detail::getBuiltinScatteringFactorDatabase;

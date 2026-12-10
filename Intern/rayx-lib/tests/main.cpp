@@ -2,7 +2,7 @@
 
 #include <cstring>
 
-#include "rayx/Io/Logging.h"
+#include "rayx/detail/Io/Logging.h"
 
 // --rayx-verbose turns on rayx's verbose log, everything else goes to googletest
 int main(int argc, char** argv) {

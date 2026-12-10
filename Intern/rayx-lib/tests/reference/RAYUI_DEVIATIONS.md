@@ -44,6 +44,6 @@ compares there, matches within the normal tolerances. Why Ray-UI writes another 
 The importer reads RAY-UI's `circularPol` as S3 = 2 Im(Ex conj(Ey)), the opposite sign of the textbook
 V = 2 Im(conj(Ex) Ey) that rayx's Stokes parameters follow. Which convention RAY-UI uses is unknown, and no test can
 tell: every RML here has `circularPol` 0. If RAY-UI follows the textbook, an imported `circularPol` of +1 has the wrong
-handedness, and the fix is the sign of the phase in `readPolarization` (`src/rayx/Io/Rml/RmlSources.cpp`). A Ray-UI
+handedness, and the fix is the sign of the phase in `readPolarization` (`src/rayx/detail/Io/Rml/RmlSources.cpp`). A Ray-UI
 beamline with circular polarization, a reflection with a phase shift and an export of the Stokes parameters would
 settle it.

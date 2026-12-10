@@ -20,7 +20,7 @@ a file with the same columns, named as below. An event is a ray emitted at a sou
 - **event_type**: what happened, see [Events](../Model/07_Events.md)
 - **rng_ctr**: the state of the ray's random numbers
 
-`rayx/Rays.h` documents each of them.
+`rayx/detail/Rays.h` documents each of them.
 
 ## csv
 

@@ -26,7 +26,9 @@ target_link_libraries(my_beamline PRIVATE rayx::lib)
 A git submodule with `add_subdirectory(rayx)` works the same way. [Using rayx in your project](02-How-to-install.md)
 lists the options, how rayx finds its data, and what to do for a static build.
 
-Include only `rayx/rayx.h`; every other header is internal.
+Include only `rayx/rayx.h`. Every other header lives under `rayx/detail/` and may move or change; those headers do
+document the api, though: `rayx/detail/Model/model_api.h` the beamline, `rayx/detail/Tracer/Tracer.h` tracing,
+`rayx/detail/Rays.h` the result.
 
 ## A first beamline
 
@@ -119,7 +121,7 @@ the mode rayx implements, takes exactly one source, first.
   normal along local +y. The columns of a `globalTransform` are the object's local x, y and z axes, then its position,
   in global coordinates.
 
-`rayx/Model/model_api.h` documents every field: its unit, its valid range and its rules. Keeping to them is up to your
+`rayx/detail/Model/model_api.h` documents every field: its unit, its valid range and its rules. Keeping to them is up to your
 program, rayx does not validate its input yet.
 
 A beamline designed in RAY-UI can be imported instead:
@@ -145,7 +147,7 @@ with OpenMP, else a single CPU thread. `rayx::DeviceConfig` selects another. `Tr
 
 `rayx::Rays` holds the recorded events, one column per attribute (`rays.positionX[i]`, `rays.energy[i]`, ...). An
 event is a ray emitted at a source or hitting an element; `objectId` is the object's index in the beamline, and
-positions and directions are in that object's own frame. `rayx/Rays.h` documents every attribute.
+positions and directions are in that object's own frame. `rayx/detail/Rays.h` documents every attribute.
 
 `rayx::writeCsv` writes them to a csv file, `rayx::writeH5` to an hdf5 file when rayx is built with HDF5; see
 [rayx output](06-How-to-analyse_rayx_output.md).

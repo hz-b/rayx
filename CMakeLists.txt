@@ -80,7 +80,7 @@ endif()
 
 # ---- Data ----
 # rayx_copy_data(<target>): copies rayx's data (Data/, the material tables) next to <target>'s file after each build,
-# where rayx finds it (see rayx/Io/Locate.h). For a project including rayx: call it for an executable linking
+# where rayx finds it (see rayx/detail/Io/Locate.h). For a project including rayx: call it for an executable linking
 # librayx statically, and for anything that is moved or packaged together with its data, e.g. a python module.
 function(rayx_copy_data target)
     add_custom_command(TARGET ${target} POST_BUILD

@@ -23,9 +23,9 @@
 #include <type_traits>
 #include <vector>
 
-#include "rayx/Tracer/Backends.h"
-#include "rayx/Tracer/DeviceConfig.h"
-#include "rayx/Tracer/Pipeline/Device.h"
+#include "rayx/detail/Tracer/Backends.h"
+#include "rayx/detail/Tracer/DeviceConfig.h"
+#include "rayx/detail/Tracer/Pipeline/Device.h"
 
 namespace rayx::test {
 

@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-#include "rayx/Tracer/DeviceConfig.h"
+#include "rayx/detail/Tracer/DeviceConfig.h"
 
 namespace rayx::test {
 

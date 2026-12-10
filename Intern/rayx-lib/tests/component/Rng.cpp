@@ -1,4 +1,4 @@
-#include "rayx/Tracer/Kernel/Rng.h"
+#include "rayx/detail/Tracer/Kernel/Rng.h"
 
 #include <gtest/gtest.h>
 

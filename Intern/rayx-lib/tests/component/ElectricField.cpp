@@ -1,4 +1,4 @@
-#include "rayx/Tracer/Kernel/ElectricField.h"
+#include "rayx/detail/Tracer/Kernel/ElectricField.h"
 
 #include <gtest/gtest.h>
 

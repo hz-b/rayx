@@ -122,14 +122,14 @@ function(rayx_lib_setup_target target)
         target_link_libraries(${target} PRIVATE ${RAYX_HDF5_LIBRARIES})
         target_include_directories(${target} SYSTEM PRIVATE ${RAYX_HDF5_INCLUDE_DIRS})
         target_compile_definitions(${target} PRIVATE ${RAYX_HDF5_DEFINITIONS})
-        # public: tells users whether the h5 writer (rayx/Io/H5Writer.h) exists
+        # public: tells users whether the h5 writer (rayx/detail/Io/H5Writer.h) exists
         target_compile_definitions(${target} PUBLIC RAYX_H5_ENABLED)
     endif()
 
     # -------------
 
     # ---- Data ----
-    # rayx finds its data next to the file its sources are compiled into (see rayx/Io/Locate.h): next to
+    # rayx finds its data next to the file its sources are compiled into (see rayx/detail/Io/Locate.h): next to
     # librayx, and next to the test binary, which compiles them too
     rayx_copy_data(${target})
     # dladdr, which finds the library's own file, lives in libdl on older glibc
@@ -190,7 +190,7 @@ file(GLOB_RECURSE SOURCE ${PROJECT_SOURCE_DIR}/src/*.cpp)
 # dispatch may appear. Note one nvcc TU instantiates the tracer for every compiled backend, so code
 # in here must be device safe even for the OpenMP backend.
 file(GLOB_RECURSE ALPAKA_SOURCE
-    ${PROJECT_SOURCE_DIR}/src/rayx/Tracer/*.cpp
+    ${PROJECT_SOURCE_DIR}/src/rayx/detail/Tracer/*.cpp
 )
 
 if(RAYX_STATIC_LIB)

@@ -2,22 +2,23 @@
  *  @file
  *  @brief The public header of rayx. Including this one is enough.
  *
- *  Include only this header. Every other header, and everything in rayx::detail, is internal and may change without
- *  notice.
+ *  Include only this header. Every other header lives under rayx/detail/: include none of them directly, they may move
+ *  or change without notice. They do document the api this header declares, though: Model/model_api.h the beamline,
+ *  Tracer/Tracer.h tracing, Rays.h the result. Everything in the namespace rayx::detail is internal.
  */
 
 #pragma once
 
-#include "rayx/Io/CsvWriter.h"
-#include "rayx/Io/Error.h"
-#include "rayx/Io/H5Writer.h"
-#include "rayx/Io/Locate.h"
-#include "rayx/Io/Logging.h"
-#include "rayx/Io/Rml.h"
-#include "rayx/Material/Materials.h"
-#include "rayx/Model/model_api.h"
-#include "rayx/Tracer/DeviceConfig.h"
-#include "rayx/Tracer/Tracer.h"
+#include "rayx/detail/Io/CsvWriter.h"
+#include "rayx/detail/Io/Error.h"
+#include "rayx/detail/Io/H5Writer.h"
+#include "rayx/detail/Io/Locate.h"
+#include "rayx/detail/Io/Logging.h"
+#include "rayx/detail/Io/Rml.h"
+#include "rayx/detail/Material/Materials.h"
+#include "rayx/detail/Model/model_api.h"
+#include "rayx/detail/Tracer/DeviceConfig.h"
+#include "rayx/detail/Tracer/Tracer.h"
 
 namespace rayx {
 
