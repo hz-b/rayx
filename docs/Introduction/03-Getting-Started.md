@@ -5,13 +5,13 @@ trace recorded. This page shows each, with a complete program you can build and 
 
 ## Adding rayx to your project
 
-rayx is built from source as part of your project, with CMake (3.25 or newer) and a C++23 compiler. With
+rayx is built from source as part of your project, with CMake (3.25 or newer) and a C++20 compiler. With
 `FetchContent`:
 
 ```cmake
 cmake_minimum_required(VERSION 3.25)
 project(my_beamline CXX)
-set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD 20)
 
 include(FetchContent)
 FetchContent_Declare(rayx

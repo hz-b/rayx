@@ -7,7 +7,7 @@ For Python, the [rayx Python bindings](https://pypi.org/project/rayx/) are insta
 
 ## Requirements
 
-- CMake 3.25 or newer and a C++23 compiler: GCC 14 and Clang 21 are tested
+- CMake 3.25 or newer and a C++20 compiler: GCC 14 and Clang 21 are tested
 - optional: OpenMP, for tracing on all cores of the CPU
 - optional: CUDA, for tracing on an NVIDIA GPU, with GCC as host compiler
 - optional: HDF5, for writing results to hdf5 files

@@ -168,6 +168,8 @@ function(rayx_lib_setup_target target)
         ${RAYX_LIB_SOURCE_DIR}/../../Extern/rapidxml/
         ${RAYX_LIB_SOURCE_DIR}/../../Extern/alpaka/include/
     )
+    # public: rayx's headers need c++20, so a target linking rayx compiles with at least that
+    target_compile_features(${target} PUBLIC cxx_std_20)
     # public: the api uses glm's types
     target_link_libraries(${target} PUBLIC glm::glm)
     target_link_libraries(${target} PRIVATE alpaka::alpaka)

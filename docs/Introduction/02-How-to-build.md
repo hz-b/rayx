@@ -12,7 +12,7 @@ or with SSH: `git clone --recurse-submodules git@github.com:hz-b/rayx.git`
 ## Prerequisites
 
 - CMake 3.25 or newer, Ninja recommended
-- a C++23 compiler: GCC 14 and Clang 21 are the ones tested
+- a C++20 compiler: GCC 14 and Clang 21 are the ones tested
 - optional: OpenMP, for tracing on all cores of the CPU
 - optional: CUDA, for tracing on an NVIDIA GPU. nvcc needs a GCC it supports as host compiler; Clang is not supported
   as CUDA compiler
