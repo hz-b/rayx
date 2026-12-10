@@ -58,12 +58,28 @@ Rays traceNonSequential(const Beamline& beamline, const DeviceType device, Trace
     return trace(beamline, device, options);
 }
 
-/// traces `beamline` in both modes and expects the same events; returns the sequential trace for further checks
+/// expects every event of `rays` to have source_id `sourceId`
+void expectSourceId(const Rays& rays, const int sourceId, const char* what) {
+    ASSERT_EQ(static_cast<int>(rays.sourceId.size()), rays.size()) << what << ": source_id not recorded";
+    int wrong = 0, firstWrong = -1;
+    for (int i = 0; i < rays.size(); ++i)
+        if (rays.sourceId[i] != sourceId && wrong++ == 0) firstWrong = i;
+    EXPECT_EQ(wrong, 0) << what << ": " << wrong << " events with source_id != " << sourceId << ", e.g. path " << rays.pathId[firstWrong]
+                        << " event " << rays.pathEventId[firstWrong] << " has " << rays.sourceId[firstWrong];
+}
+
+/**
+ *  traces `beamline` in both modes and expects the same events; returns the sequential trace for further checks.
+ *  Rays.h: source_id is the index in Beamline::objects of the source that emitted the ray, the same for every event of
+ *  a path; the source of every beamline here is at index 0, so every event of either trace has source_id 0.
+ */
 Rays expectModesAgree(const Beamline& beamline, const DeviceType device, const uint64_t seed) {
     const auto sequential    = trace(beamline, device, {.seed = seed});
     const auto nonSequential = traceNonSequential(beamline, device, {.seed = seed});
     EXPECT_TRUE(nonSequential.isValid());
     EXPECT_EQ(firstDifference(sequential, nonSequential, MODE_TOLERANCE), "");
+    expectSourceId(sequential, 0, "sequential");
+    expectSourceId(nonSequential, 0, "non-sequential");
     return sequential;
 }
 
@@ -340,7 +356,8 @@ TEST_P(Pipeline_NonSequential, ElementsAreHitInOrderOfDistance) {
 /**
  *  "The order of the objects does not matter", for the random beamline: listing it detector, mirror, source gives
  *  the same events as source, mirror, detector, with the object ids renumbered. With one source the path ids, and so
- *  the random draws, are the same. source_id's meaning is not documented, so it is not compared; the rest within
+ *  the random draws, are the same. source_id is an index into Beamline::objects (Rays.h), so it is renumbered like
+ *  object_id: 0 for every event of the forward trace, 2 for every event of the reversed one. The rest within
  *  MODE_TOLERANCE.
  */
 TEST_P(Pipeline_NonSequential, ObjectOrderDoesNotMatter) {
@@ -348,9 +365,12 @@ TEST_P(Pipeline_NonSequential, ObjectOrderDoesNotMatter) {
     const auto forward = traceNonSequential(randomBeamline(source), GetParam(), {.seed = 31});
     const auto reversed =
         traceNonSequential(Beamline{{detectorBehindMirror(), goldMirror(), asObject(source)}}, GetParam(), {.seed = 31});
+    expectSourceId(forward, 0, "forward");
+    expectSourceId(reversed, 2, "reversed");
     auto renumbered = reversed;
     for (auto& id : renumbered.objectId) id = 2 - id;
-    EXPECT_EQ(firstDifference(forward, renumbered, MODE_TOLERANCE, RayAttrMask::SourceId), "");
+    for (auto& id : renumbered.sourceId) id = 2 - id;
+    EXPECT_EQ(firstDifference(forward, renumbered, MODE_TOLERANCE), "");
     EXPECT_GT(eventsAt(forward, 2).size(), 150u);
 }
 
@@ -551,7 +571,9 @@ TEST_P(Pipeline_NonSequential, MaxEventsBelowOneThrows) {
  *  origin emitting along +z (object 1, 30 rays), detector D2 at z = 300 (object 2), source S2 at z = 400 emitting along
  *  -z (object 3, 20 rays). S1's rays: emission at object 1, D1, D2. S2's rays: emission at object 3, D2 (from its back
  *  face), D1 (from its back face). Each detector hit at local (x0, 0, 0). Rays.h: path_id numbers the sources' rays one
- *  after another in beamline order, so S1's rays are paths 0 .. 29 and S2's 30 .. 49.
+ *  after another in beamline order, so S1's rays are paths 0 .. 29 and S2's 30 .. 49. source_id is the index in
+ *  Beamline::objects of the source that emitted the ray, the same for every event of the path: 1 for S1's paths, 3 for
+ *  S2's, and the emission's object_id ("at the emission, the source") equals it.
  */
 TEST_P(Pipeline_NonSequential, SeveralSourcesAnywhere) {
     const int n1 = 30, n2 = 20;
@@ -568,6 +590,8 @@ TEST_P(Pipeline_NonSequential, SeveralSourcesAnywhere) {
         const int e      = events.at(0);
         EXPECT_EQ(rays.objectId[e], first ? 1 : 3);
         EXPECT_EQ(rays.eventType[e], EventType::Emitted);
+        EXPECT_EQ(rays.sourceId[e], rays.objectId[e]) << "the emission is at the source that emitted the ray";
+        for (const auto& [eventId, i] : events) EXPECT_EQ(rays.sourceId[i], first ? 1 : 3) << "event " << eventId;
         const double x0 = rays.positionX[e];  // both sources' local x is the global x
         const int expectedObject[] = {first ? 0 : 2, first ? 2 : 0};
         for (int k = 1; k <= 2; ++k) {

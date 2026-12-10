@@ -45,7 +45,6 @@ inline std::ostream& operator<<(std::ostream& os, const EventType eventType) {
 
 // clang-format off
 //    snake                upper_snake          camel              pascal             type
-// TODO: object_id and source_id are kinda missleading. what do they mean? be more explicit!
 #define RAYX_RAY_ATTRS(X)                                                                                             \
     X(path_id,             PATH_ID,             pathId,            PathId,            int32_t)              \
     X(path_event_id,       PATH_EVENT_ID,       pathEventId,       PathEventId,       int32_t)              \
@@ -143,9 +142,12 @@ inline std::ostream& operator<<(std::ostream& os, const RayAttrMask mask) {
  *  - path_id: a running number over the rays of a trace, the sources' rays one after another in beamline order, each
  *    source's rays in its own order. In sequential tracing there is one source, so it is the ray's index there.
  *  - path_event_id: counts the events of a path up from 0, without gaps. Event 0 is the emission at the source
- *    (EventType::Emitted), then one event per element hit. A ray that misses the next element ends there, and
- *    nothing is recorded for the miss. Absorbed ends a path.
- *  - object_id: the index of the object in Beamline::objects.
+ *    (EventType::Emitted), then one event per element hit. A ray ends when it hits no more element: in sequential
+ *    tracing at the first element it misses, in non-sequential tracing when no element is ahead of it. Nothing is
+ *    recorded for the miss. Absorbed ends a path.
+ *  - object_id: the index in Beamline::objects of the object the event happened at; at the emission, the source.
+ *  - source_id: the index in Beamline::objects of the source that emitted the ray, wherever it is among the objects.
+ *    The same for every event of a path.
  *  - position, direction, electric_field: in the frame of the object the event happened at. The direction is a unit
  *    vector, the one the ray leaves with, and the field is transverse to it (see ElectricField.h for its convention).
  *  - optical_path_length [mm]: grows by the distance travelled between events.
