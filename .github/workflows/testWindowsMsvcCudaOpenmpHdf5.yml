@@ -35,9 +35,9 @@ jobs:
       - name: Setup CUDA Toolkit
         id: cuda-toolkit
         shell: pwsh
-        run: .\Scripts\setup-cuda.ps1
+        run: .\.github\scripts\setup-cuda.ps1
         env:
-          # if you want to change the cuda version, go to Scripts/setup-cuda.ps1 and add a download link for the new version there.
+          # if you want to change the cuda version, go to .github/scripts/setup-cuda.ps1 and add a download link for the new version there.
           INPUT_CUDA_VERSION: 12.9.1
 
       - name: Configure CMake

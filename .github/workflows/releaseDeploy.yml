@@ -38,7 +38,7 @@ jobs:
         if: matrix.os == 'windows-2022'
         id: cuda-toolkit
         shell: pwsh
-        run: .\Scripts\setup-cuda.ps1
+        run: .\.github\scripts\setup-cuda.ps1
         env:
             INPUT_CUDA_VERSION: 12.9.1
 

@@ -62,8 +62,8 @@ def main():
         # Update CMakeLists.txt and commit changes
         update_cmake_version(new_version.strip('v'))
         
-        # Stage changes
-        subprocess.run(["git", "add", "."], check=True)
+        # Stage the version bump and the changelog, nothing else of the working tree
+        subprocess.run(["git", "add", "CMakeLists.txt", "CHANGELOG.md"], check=True)
         
         # Commit changes
         commit_message = f"Update version to {new_version}"
