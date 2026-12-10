@@ -206,7 +206,7 @@ rayx_lib_setup_target(${PROJECT_NAME})
 # -----------------
 
 # ---- Tests ----
-if(RAYX_BUILD_RAYX_TESTS)
+if(RAYX_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
 

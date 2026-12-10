@@ -107,7 +107,7 @@ if(RAYX_ENABLE_H5)
     endif()
 endif()
 
-if (RAYX_BUILD_RAYX_TESTS)
+if (RAYX_BUILD_TESTS)
     set(gtest_force_shared_crt ON)  # always use msvcrt.dll
     set(INSTALL_GTEST OFF)
     set(INSTALL_GMOCK OFF)

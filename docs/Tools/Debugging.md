@@ -1,7 +1,7 @@
 # Debugging
 
 rayx is a library, so it is debugged through a program that uses it: one of your own, or the test binary
-`rayx-lib-tests`, built with `-DRAYX_BUILD_RAYX_TESTS=ON` and `-DCMAKE_BUILD_TYPE=Debug`.
+`rayx-lib-tests`, built with `-DRAYX_BUILD_TESTS=ON` and `-DCMAKE_BUILD_TYPE=Debug`.
 
 With gdb:
 

@@ -1,6 +1,6 @@
 # Testing
 
-rayx's tests are one binary, `rayx-lib-tests`, built with `-DRAYX_BUILD_RAYX_TESTS=ON`:
+rayx's tests are one binary, `rayx-lib-tests`, built with `-DRAYX_BUILD_TESTS=ON`:
 
 ```bash
 ctest --test-dir build          # every layer

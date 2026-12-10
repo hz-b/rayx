@@ -1,7 +1,7 @@
 # rayx-lib tests
 
 One binary, `rayx-lib-tests`, built from rayx-lib's own sources plus the tests, with the library's flags. It reaches
-the internals the shared library hides. Build it with `-DRAYX_BUILD_RAYX_TESTS=ON`; it lands in `bin/release/` (or
+the internals the shared library hides. Build it with `-DRAYX_BUILD_TESTS=ON`; it lands in `bin/release/` (or
 `bin/debug/`) of the build directory, with the material data (`Data/`) beside it.
 
     ./rayx-lib-tests                          # everything

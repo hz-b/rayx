@@ -4,7 +4,7 @@ Coverage is measured with Clang's source-based coverage (llvm-cov), for the test
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Debug \
-    -DRAYX_BUILD_RAYX_TESTS=ON -DRAYX_ENABLE_COVERAGE=ON
+    -DRAYX_BUILD_TESTS=ON -DRAYX_ENABLE_COVERAGE=ON
 cmake --build build
 ctest --test-dir build
 ```

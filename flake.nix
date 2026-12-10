@@ -106,7 +106,7 @@
             configurePhase = ''
               cmake -S . -B build -G "Ninja" \
                 -DRAYX_ENABLE_CUDA=${if cuda then "ON" else "OFF"} \
-                -DRAYX_BUILD_RAYX_TESTS=OFF \
+                -DRAYX_BUILD_TESTS=OFF \
                 -DCMAKE_SKIP_BUILD_RPATH=ON \
                 -DCMAKE_INSTALL_PREFIX=$out \
                 ${commonCmakeConfigureFlags}

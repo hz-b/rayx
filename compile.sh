@@ -84,7 +84,7 @@ else
     conf_args+=" -DRAYX_ENABLE_OPENMP=ON"
 fi
 
-conf_args+=" -DRAYX_BUILD_RAYX_TESTS=ON"
+conf_args+=" -DRAYX_BUILD_TESTS=ON"
 
 echo "CMake configuration arguments: $conf_args"
 

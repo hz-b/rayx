@@ -47,7 +47,7 @@ C++ compiler, and optionally [HDF5](https://www.hdfgroup.org/downloads/hdf5/) an
 ## Building
 
 ```bash
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRAYX_BUILD_RAYX_TESTS=ON
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRAYX_BUILD_TESTS=ON
 cmake --build build
 ```
 
@@ -66,7 +66,7 @@ each with the material data `Data/` beside it.
 | `RAYX_ENABLE_H5` | `ON` | the hdf5 file format, if HDF5 is found |
 | `RAYX_REQUIRE_H5` | `OFF` | fail the configuration if HDF5 is not found |
 | `RAYX_STATIC_LIB` | `OFF` | build `librayx.a` instead of the shared library |
-| `RAYX_BUILD_RAYX_TESTS` | `OFF` | build the test binary `rayx-lib-tests` |
+| `RAYX_BUILD_TESTS` | `OFF` | build the test binary `rayx-lib-tests` |
 | `RAYX_INSTALL` | `ON` | install rules and CPack: the library and its data |
 | `RAYX_WERROR` | `OFF` | treat warnings as errors |
 

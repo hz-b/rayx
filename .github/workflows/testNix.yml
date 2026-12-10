@@ -47,7 +47,7 @@ jobs:
             -DCMAKE_CUDA_ARCHITECTURES=75 \
             -DRAYX_REQUIRE_OPENMP=ON \
             -DRAYX_REQUIRE_H5=ON \
-            -DRAYX_BUILD_RAYX_TESTS=ON \
+            -DRAYX_BUILD_TESTS=ON \
             -DRAYX_WERROR=OFF
 
       - name: build
