@@ -1,5 +1,8 @@
 #include "SimpleUndulatorSource.h"
 
+#include <cmath>
+#include <stdexcept>
+
 #include "Design/DesignSource.h"
 #include "Shader/Utils.h"
 
@@ -55,8 +58,14 @@ double getSourceHeight(const double electronSigmaY, const double undulatorSigma)
 SimpleUndulatorSource::SimpleUndulatorSource(const DesignSource& dSource) : LightSourceBase(dSource) {
     const auto sigmaType       = dSource.getSigmaType();
     const auto undulatorLength = dSource.getUndulatorLength();
-    // const auto photonEnergy = dSource.getEnergy();
-    const auto photonWaveLength = energyToWaveLength(m_photonEnergy);
+    double photonWaveLength = 0.0;
+    if (sigmaType == SigmaType::ST_STANDARD || sigmaType == SigmaType::ST_ACCURATE) {
+        const auto photonEnergy = dSource.getEnergy();
+        if (!std::isfinite(photonEnergy) || photonEnergy <= 0 || !std::isfinite(undulatorLength) || undulatorLength <= 0) {
+            throw std::invalid_argument("Simple Undulator requires positive finite photon energy and undulator length");
+        }
+        photonWaveLength = energyToWaveLength(photonEnergy);
+    }
     const auto electronSigmaX   = dSource.getElectronSigmaX();
     const auto electronSigmaXs  = dSource.getElectronSigmaXs();
     const auto electronSigmaY   = dSource.getElectronSigmaY();

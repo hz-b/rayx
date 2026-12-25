@@ -271,7 +271,8 @@ MaterialTables Group::calcMinimalMaterialTables() const {
             }
         } else if (coating.is<detail::CoatingTypes::MultilayerCoating>()) {
             auto mlCoating = coating.get<detail::CoatingTypes::MultilayerCoating>();
-            for (const auto& mat : mlCoating.material) {
+            for (int layer = 0; layer < mlCoating.numLayers; ++layer) {
+                const auto mat = mlCoating.material[layer];
                 if (mat >= 1 && mat <= 133) {
                     relevantMaterials[mat - 1] = true;
                 }

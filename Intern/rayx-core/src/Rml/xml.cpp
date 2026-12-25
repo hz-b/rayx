@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "xml.h"
 
 #include <cstdio>
@@ -216,20 +217,21 @@ bool paramVls(const rapidxml::xml_node<>* node, std::array<double, 6>* out) {
 }
 
 
-double Parser::parseThicknessCoating() const { 
-    if(!xml::paramDouble(node, "thicknessCoating", nullptr)) {
-        return Parser::parseDouble("thicknessCoating1"); 
+double Parser::parseThicknessCoating() const {
+    double thickness = 0;
+    if (paramDouble(node, "thicknessCoating", &thickness) || paramDouble(node, "thicknessCoating1", &thickness)) {
+        return thickness;
     }
-    return Parser::parseDouble("thicknessCoating"); 
+    throw std::runtime_error("A single coating requires a thickness");
 }
 
-double Parser::parseRoughnessCoating() const { 
-    if(!xml::paramDouble(node, "roughnessCoating", nullptr)) {
-        return Parser::parseDouble("roughnessCoating1"); 
+double Parser::parseRoughnessCoating() const {
+    double roughness = 0;
+    if (!paramDouble(node, "roughnessCoating", &roughness)) {
+        paramDouble(node, "roughnessCoating1", &roughness);
     }
-    return Parser::parseDouble("roughnessCoating"); 
+    return roughness;
 }
-
 
 bool paramRAYUICoating(const rapidxml::xml_node<>* node, Coating::MultilayerCoating* out) {
     if (!node || !out) { return false; }
@@ -240,6 +242,7 @@ bool paramRAYUICoating(const rapidxml::xml_node<>* node, Coating::MultilayerCoat
     if (!paramInt(node, "numberLayer", &numberLayer)) {
         return false;
     }
+    if (numberLayer <= 0 || numberLayer > 1000) { return false; }
     out->numLayers = numberLayer;
 
     for (int i = 0; i < numberLayer; ++i) {
@@ -266,8 +269,11 @@ bool paramRAYUICoating(const rapidxml::xml_node<>* node, Coating::MultilayerCoat
         }
     }
 
+    int coatingType = 0;
+    paramInt(node, "surfaceCoating", &coatingType);
     const char* materialTopLayer = nullptr;
-    if (!paramStr(node, "materialTopLayer", &materialTopLayer)) {
+    if (coatingType == 3 && paramStr(node, "materialTopLayer", &materialTopLayer)) {
+        if (numberLayer >= 1000) { return false; }
         Material material;
         materialFromString(materialTopLayer, &material);
         out->material[numberLayer] = static_cast<int>(material);
@@ -283,6 +289,11 @@ bool paramRAYUICoating(const rapidxml::xml_node<>* node, Coating::MultilayerCoat
         }
         out->numLayers += 1;
     }
+    // RAY-UI numbers films from substrate outward. The shader consumes them
+    // from vacuum inward, including the optional outermost top layer.
+    std::reverse(out->material, out->material + out->numLayers);
+    std::reverse(out->thickness, out->thickness + out->numLayers);
+    std::reverse(out->roughness, out->roughness + out->numLayers);
     return true;
 }
 
@@ -309,7 +320,7 @@ bool paramCoating(const rapidxml::xml_node<>* node, Coating::MultilayerCoating* 
         numLayers = definedCoatings;  // if not given, use the number of defined layers.
     }
 
-    if (numLayers <= 0) {
+    if (numLayers <= 0 || numLayers > 1000 || definedCoatings <= 0 || definedCoatings > numLayers) {
         RAYX_VERB << "Number of layers must be positive.";
         return false;
     }
@@ -481,8 +492,20 @@ Material Parser::parseMaterial() const {
     return m;
 }
 
+Material Parser::parseMaterialCoating() const {
+    const char* name = nullptr;
+    if (!paramStr(node, "materialCoating", &name) && !paramStr(node, "materialCoating1", &name)) {
+        throw std::runtime_error("A single coating requires a coating material");
+    }
+    Material material;
+    if (!materialFromString(name, &material)) {
+        throw std::runtime_error("Unknown single-coating material");
+    }
+    return material;
+}
+
 Coating::MultilayerCoating Parser::parseCoating() const {
-    Coating::MultilayerCoating m;
+    Coating::MultilayerCoating m{};
     // get children from param Coating
 
     if (!paramCoating(node, &m) && !paramRAYUICoating(node, &m)) { RAYX_EXIT << "parseCoating failed"; }

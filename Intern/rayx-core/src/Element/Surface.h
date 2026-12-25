@@ -22,6 +22,7 @@ struct SurfaceTypes {
 
     struct Quadric {
         int m_icurv;
+        bool m_limitToDesignBranch = false;
         double m_a11;
         double m_a12;
         double m_a13;

@@ -125,6 +125,7 @@ void behaveRZP(detail::Ray& __restrict ray, const Behaviour::RZP& __restrict rzp
 
 RAYX_FN_ACC
 void behaveGrating(detail::Ray& __restrict ray, const Behaviour::Grating& __restrict grating, const CollisionPoint& __restrict col) {
+    const auto incident = ray.direction;
     // vls parameters passed in q.elementParams
     double WL                 = energyToWaveLength(ray.energy);
     double lineDensity        = grating.m_lineDensity;
@@ -137,6 +138,10 @@ void behaveGrating(detail::Ray& __restrict ray, const Behaviour::Grating& __rest
 
     // refraction
     refrac2D(ray, col.normal, adjustedLinedensity, 0);
+    // Diffraction transports the transverse field without applying a groove
+    // efficiency model. The geometric-only comparison disables that in RAY-UI.
+    const auto unity = ComplexFresnelCoeffs{{1, 0}, {1, 0}};
+    ray.electric_field = calcPolaririzationMatrix(incident, ray.direction, col.normal, unity) * ray.electric_field;
 }
 
 RAYX_FN_ACC
@@ -147,13 +152,21 @@ void behaveMirror(detail::Ray& __restrict ray, const CollisionPoint& __restrict 
     const auto reflect_vec  = glm::reflect(incident_vec, col.normal);
     ray.direction           = reflect_vec;
 
+    if (material == -2) {
+        const auto amplitudes = ComplexFresnelCoeffs{{-1, 0}, {1, 0}};
+        ray.electric_field = calcPolaririzationMatrix(incident_vec, reflect_vec, col.normal, amplitudes) * ray.electric_field;
+        ray.order = 0;
+        return;
+    }
+
     if (coating.is<Coating::SubstrateOnly>()) {
         if (material != -2) {
             constexpr int vacuum_material = -1;
             const auto vacuum_ior         = getRefractiveIndex(ray.energy, vacuum_material, materialIndices, materialTable);
             const auto substrate_ior      = getRefractiveIndex(ray.energy, material, materialIndices, materialTable);
 
-            const auto reflect_field = interceptReflect(ray.electric_field, incident_vec, reflect_vec, col.normal, vacuum_ior, substrate_ior);
+            const auto reflect_field = interceptReflect(ray.electric_field, incident_vec, reflect_vec, col.normal, vacuum_ior, substrate_ior,
+                coating.get<Coating::SubstrateOnly>().roughness, energyToWaveLength(ray.energy));
 
             ray.electric_field = reflect_field;
             ray.order          = 0;
@@ -172,7 +185,7 @@ void behaveMirror(detail::Ray& __restrict ray, const CollisionPoint& __restrict 
         const double wavelength = energyToWaveLength(ray.energy);
 
         const auto amplitude =
-            computeSingleCoatingReflectance(incidentAngle, wavelength, oneCoating.thickness, vacuum_ior, coating_ior, substrate_ior);
+            computeSingleCoatingReflectance(incidentAngle, wavelength, oneCoating.thickness, vacuum_ior, coating_ior, substrate_ior, oneCoating.roughness, oneCoating.substrateRoughness);
 
         const auto polmat  = calcPolaririzationMatrix(incident_vec, reflect_vec, col.normal, amplitude);
         ray.electric_field = polmat * ray.electric_field;
@@ -195,7 +208,7 @@ void behaveMirror(detail::Ray& __restrict ray, const CollisionPoint& __restrict 
 
         const double wavelength = energyToWaveLength(ray.energy);
 
-        const auto amplitude = computeMultilayerReflectance(incidentAngle, wavelength, n, mlCoating.thickness, iors);
+        const auto amplitude = computeMultilayerReflectance(incidentAngle, wavelength, n, mlCoating.thickness, iors, mlCoating.roughness, mlCoating.substrateRoughness);
 
         const auto polmat  = calcPolaririzationMatrix(incident_vec, reflect_vec, col.normal, amplitude);
         ray.electric_field = polmat * ray.electric_field;

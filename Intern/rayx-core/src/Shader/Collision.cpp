@@ -122,6 +122,10 @@ OptCollisionPoint getQuadricCollision(const glm::dvec3& __restrict rayPosition, 
 
     double fx  = 2 * q.m_a14 + 2 * q.m_a11 * x + 2 * q.m_a12 * y + 2 * q.m_a13 * z;
     double fy  = 2 * q.m_a24 + 2 * q.m_a12 * x + 2 * q.m_a22 * y + 2 * q.m_a23 * z;
+    // Both sides of an ellipsoid can project into the same XZ aperture.
+    // At fixed (x,z), dF/dy has opposite signs at the two roots. Keep the
+    // branch through the design origin, where dF/dy = 2*a24.
+    if (q.m_limitToDesignBranch && fy * q.m_a24 < 0.0) return std::nullopt;
     double fz  = 2 * q.m_a34 + 2 * q.m_a13 * x + 2 * q.m_a23 * y + 2 * q.m_a33 * z;
     col.normal = normalize(glm::dvec3(fx, fy, fz));
     return col;

@@ -86,13 +86,21 @@ TEST_F(TestSuite, testParaboloidQuad) {
     CHECK_EQ(0, parabo.m_a12);
     CHECK_EQ(0, parabo.m_a13);
     CHECK_EQ(0, parabo.m_a14);
-    CHECK_EQ(1, parabo.m_a22);
-    CHECK_EQ(0, parabo.m_a23);
-    CHECK_EQ(-3765.641, parabo.m_a24, 0.001);
-    CHECK_EQ(0, parabo.m_a33);
-    CHECK_EQ(663.984, parabo.m_a34, 0.001);
-    CHECK_EQ(-2.3283e-10, parabo.m_a44, 0.001);
+    CHECK_EQ(0.9698463104, parabo.m_a22, 1e-9);
+    CHECK_EQ(0.1710100717, parabo.m_a23, 1e-9);
+    CHECK_EQ(-3823.7328722, parabo.m_a24, 1e-6);
+    CHECK_EQ(0.0301536896, parabo.m_a33, 1e-9);
+    CHECK_EQ(0, parabo.m_a34);
+    CHECK_EQ(0, parabo.m_a44, 1e-6);
     CHECK_EQ(1, parabo.m_icurv);
+
+    DesignElement custom;
+    custom.setArmLength(11010);
+    custom.setGrazingIncAngle(Deg(10).toRad());
+    custom.setParameterP(-663.9842451471486);
+    custom.setParameterPType(1);
+    custom.setParameterA11(0.25);
+    CHECK_EQ(0.25, makeParaboloid(custom).get<Surface::Quadric>().m_a11);
 }
 
 TEST_F(TestSuite, testSphereQuad) {

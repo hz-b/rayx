@@ -24,7 +24,6 @@ class RAYX_API SimpleUndulatorSource : public LightSourceBase {
 
     // double m_undulatorSigma;
     // double m_undulatorSigmaS;
-    double m_photonEnergy;
     // double m_photonWaveLength;
 
     // SourcePulseType m_sourceDistributionType;  // TODO unused.

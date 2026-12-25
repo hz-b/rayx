@@ -525,16 +525,18 @@ void DesignElement::setMultilayerCoating(const Coating::MultilayerCoating& coati
 Coating DesignElement::getCoating() const {  // 0 = substrate only, 1 = one coating, 2 = multiple coatings
     SurfaceCoatingType type = getSurfaceCoatingType();
     if (type == SurfaceCoatingType::SubstrateOnly) {
-        return Coating::SubstrateOnly{};
+        return Coating::SubstrateOnly{getRoughnessSubstrate()};
     } else if (type == SurfaceCoatingType::OneCoating) {
         Coating::OneCoating oneCoating;
         oneCoating.material  = static_cast<int>(getMaterialCoating());
         oneCoating.thickness = getThicknessCoating();
         oneCoating.roughness = getRoughnessCoating();
+        oneCoating.substrateRoughness = getRoughnessSubstrate();
         return Coating::OneCoating{oneCoating};
     } else if (type == SurfaceCoatingType::MultipleCoatings) {
-        Coating::MultilayerCoating mlCoating;
+        Coating::MultilayerCoating mlCoating{};
         mlCoating.numLayers = m_elementParameters["numLayers"].as_int();
+        mlCoating.substrateRoughness = getRoughnessSubstrate();
         for (int i = 0; i < mlCoating.numLayers; ++i) {
             std::string layerKey = "layer" + std::to_string(i + 1);
             try {
@@ -543,13 +545,13 @@ Coating DesignElement::getCoating() const {  // 0 = substrate only, 1 = one coat
                 mlCoating.roughness[i] = m_elementParameters["coating"][layerKey]["roughness"].as_double();
             } catch (const std::exception& e) { std::cerr << "Error deserializing layer " << layerKey << ": " << e.what() << std::endl; }
         }
-        if (0 > mlCoating.material[0] || mlCoating.material[0] > 97) {
+        if (0 > mlCoating.material[0] || mlCoating.material[0] > 133) {
             std::cerr << "Warning: No coating layers found in DesignElement." << std::endl;
-            return Coating::SubstrateOnly{};  // Default case if no layers are found
+            return Coating::SubstrateOnly{getRoughnessSubstrate()};  // Default case if no layers are found
         }
         return Coating::MultilayerCoating{mlCoating};
     } else {
-        return Coating::SubstrateOnly{};  // Placeholder for multiple coatings, needs implementation
+        return Coating::SubstrateOnly{getRoughnessSubstrate()};  // Placeholder for multiple coatings, needs implementation
     }
 }
 

@@ -99,12 +99,10 @@ inline cmat3 calcPolaririzationMatrix(const glm::dvec3 incidentVec, const glm::d
     // we dont need the lenght of the vector resulting from the cross product, but only the direciton.
     // this may could be done by calculation angles instead of a vector.
     // fixing this removes the check in interceptReflect, that specializes for normal incidence
-    glm::dvec3 s0;
-    if (incidentVec == glm::dvec3(0.0, 0.0, 1.0)) {
-        s0 = glm::dvec3(1.0, 0.0, 0.0);  // beliebig orthogonal zu (0,0,-1)
-    } else {
-        s0 = glm::normalize(glm::cross(incidentVec, -normalVec));
-    }
+    const auto perpendicular = glm::cross(incidentVec, -normalVec);
+    const auto s0 = glm::length(perpendicular) > 1e-12
+        ? glm::normalize(perpendicular)
+        : forwardVectorToBaseConvention(incidentVec).right;
     const auto s1 = s0;
     const auto p0 = glm::cross(incidentVec, s0);
     const auto p1 = glm::cross(reflectOrRefractVec, s0);
@@ -152,12 +150,23 @@ inline cmat3 calcReflectPolarizationMatrixAtNormalIncidence(const ComplexFresnel
     };
 }
 
+// Nevot-Croce attenuation for the interface between two adjoining media.
+RAYX_FN_ACC
+inline ComplexFresnelCoeffs roughInterface(ComplexFresnelCoeffs reflection,
+                                          complex::Complex normalI, complex::Complex normalT,
+                                          double wavelength, double roughness) {
+    const double waveNumber = 2.0 * PI / wavelength;
+    const auto attenuation = complex::exp(-2.0 * waveNumber * waveNumber * normalI * normalT * roughness * roughness);
+    return {reflection.s * attenuation, reflection.p * attenuation};
+}
+
 // Berechnet die komplexe Reflexionsamplitude für eine einzelne dünne Schicht (ohne Rauigkeit)
 RAYX_FN_ACC
 inline ComplexFresnelCoeffs computeSingleCoatingReflectance(const complex::Complex incidentAngle, const double wavelength, const double thickness,
                                                             const complex::Complex iorI,  // n0: z. B. Vakuum
                                                             const complex::Complex iorC,  // n1: Beschichtung
-                                                            const complex::Complex iorS   // n2: Substrat
+                                                            const complex::Complex iorS,  // n2: Substrat
+                                                            double roughness = 0, double substrateRoughness = 0
 ) {
     // Winkel in der Beschichtung und im Substrat
     const auto theta1 = calcRefractAngle(incidentAngle, iorI, iorC);
@@ -166,6 +175,9 @@ inline ComplexFresnelCoeffs computeSingleCoatingReflectance(const complex::Compl
     // Fresnel‑Reflexion an beiden Grenzflächen
     auto r01 = calcReflectAmplitude(incidentAngle, theta1, iorI, iorC);
     auto r12 = calcReflectAmplitude(theta1, theta2, iorC, iorS);
+
+    r01 = roughInterface(r01, iorI * complex::cos(incidentAngle), iorC * complex::cos(theta1), wavelength, roughness);
+    r12 = roughInterface(r12, iorC * complex::cos(theta1), iorS * complex::cos(theta2), wavelength, substrateRoughness);
 
     // Phasenverschiebung im Film
     const auto delta = (2.0 * PI / wavelength) * iorC * complex::cos(theta1) * thickness;
@@ -182,9 +194,10 @@ RAYX_FN_ACC
 inline ComplexFresnelCoeffs computeMultilayerReflectance(
     const complex::Complex incidentAngle, const double wavelength, int numLayers,
     const double* __restrict thicknesses,    // Längen: numLayers
-    const complex::Complex* __restrict iors  // Längen: numLayers + 2 (Vakuum + Schichten + Substrat)
+    const complex::Complex* __restrict iors, // Vacuum, films, substrate
+    const double* roughnesses = nullptr, double substrateRoughness = 0
 ) {
-    constexpr int MAX_ANGLES = 18;  // unterstützt bis zu 16 Schichten
+    constexpr int MAX_ANGLES = 1002;  // At most 1000 films plus vacuum and substrate
     complex::Complex thetas[MAX_ANGLES];
 
     // Einfallswinkel in den einzelnen Schichten
@@ -194,12 +207,17 @@ inline ComplexFresnelCoeffs computeMultilayerReflectance(
     // Startwert: Reflexion an Substratgrenze
     ComplexFresnelCoeffs r = calcReflectAmplitude(thetas[numLayers], thetas[numLayers + 1], iors[numLayers], iors[numLayers + 1]);
 
+    r = roughInterface(r, iors[numLayers] * complex::cos(thetas[numLayers]),
+                       iors[numLayers + 1] * complex::cos(thetas[numLayers + 1]), wavelength, substrateRoughness);
+
     // Parratt-Rekursion von unten nach oben
     for (int j = numLayers - 1; j >= 0; --j) {
         const auto delta = (2.0 * PI / wavelength) * iors[j + 1] * complex::cos(thetas[j + 1]) * thicknesses[j];
         const auto phase = complex::exp(complex::Complex(0.0, 2.0) * delta);
 
-        const auto r_j = calcReflectAmplitude(thetas[j], thetas[j + 1], iors[j], iors[j + 1]);
+        auto r_j = calcReflectAmplitude(thetas[j], thetas[j + 1], iors[j], iors[j + 1]);
+        r_j = roughInterface(r_j, iors[j] * complex::cos(thetas[j]), iors[j + 1] * complex::cos(thetas[j + 1]),
+                             wavelength, roughnesses ? roughnesses[j] : 0);
 
         r.s = (r_j.s + r.s * phase) / (complex::Complex(1.0) + r_j.s * r.s * phase);
         r.p = (r_j.p + r.p * phase) / (complex::Complex(1.0) + r_j.p * r.p * phase);
@@ -210,11 +228,13 @@ inline ComplexFresnelCoeffs computeMultilayerReflectance(
 
 RAYX_FN_ACC
 inline ElectricField interceptReflect(const ElectricField incidentElectricField, const glm::dvec3 incidentVec, const glm::dvec3 reflectVec,
-                                      const glm::dvec3 normalVec, const complex::Complex iorI, const complex::Complex iorT) {
+                                      const glm::dvec3 normalVec, const complex::Complex iorI, const complex::Complex iorT,
+                                      double roughness = 0, double wavelength = 1) {
     const auto incidentAngle = complex::Complex(angleBetweenUnitVectors(incidentVec, -normalVec), 0);
     const auto refractAngle  = calcRefractAngle(incidentAngle, iorI, iorT);
 
-    const auto reflectAmplitude = calcReflectAmplitude(incidentAngle, refractAngle, iorI, iorT);
+    const auto reflectAmplitude = roughInterface(calcReflectAmplitude(incidentAngle, refractAngle, iorI, iorT),
+        iorI * complex::cos(incidentAngle), iorT * complex::cos(refractAngle), wavelength, roughness);
 
     // TODO: make this more robust
     const auto isNormalIncidence         = incidentVec == -normalVec;

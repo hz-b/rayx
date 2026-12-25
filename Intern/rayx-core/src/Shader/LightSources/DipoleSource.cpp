@@ -214,20 +214,18 @@ PsiAndStokes calcDipoleFold(double psi, double photonEnergy, double sigpsi, doub
 }
 
 double calcMaxIntensity(double photonEnergy, double verDivergence, double electronEnergy, double criticalEnergy,
-                        ElectronEnergyOrientation electronEnergyOrientation, Rand& __restrict rand) {
-    double smax = 0.0;
-    double psi  = -verDivergence;
-
-    for (int i = 1; i < 250; i++) {
-        psi    = psi + 0.05;
-        auto S = calcDipoleFold(psi, photonEnergy, 1.0, electronEnergy, criticalEnergy, electronEnergyOrientation, rand);
-        if (smax < (S.stokes[2] + S.stokes[3])) {
-            smax = S.stokes[2] + S.stokes[3];
-        } else {
-            break;
-        }
+                        ElectronEnergyOrientation electronEnergyOrientation, Rand&) {
+    // Rejection sampling needs an upper bound on S0, not the circular Stokes
+    // component S3. Use the intrinsic distribution as an envelope for the
+    // electron-divergence convolution, over the complete proposal interval.
+    double maximum = 0;
+    constexpr int samples = 2048;
+    for (int i = 0; i <= samples; ++i) {
+        const double psi = -3.0 * verDivergence + 6.0 * verDivergence * i / samples;
+        const auto stokes = getStokesSyn(photonEnergy, psi, psi, electronEnergy, criticalEnergy, electronEnergyOrientation);
+        maximum = std::max(maximum, stokes[2] + stokes[3]);
     }
-    return smax;
+    return maximum * 1.001;  // Guard the finite-grid envelope against rounding.
 }
 
 /*
@@ -369,12 +367,14 @@ DipoleSource::DipoleSource(const DesignSource& dSource)
       m_sourceHeight(dSource.getSourceHeight()),
       m_sourceWidth(dSource.getSourceWidth()),
       m_electronEnergy(dSource.getElectronEnergy()),
-      m_criticalEnergy(get_factorCriticalEnergy()),
+      m_criticalEnergy(get_factorCriticalEnergy() * std::pow(std::fabs(dSource.getElectronEnergy()), 3) /
+                       std::fabs(dSource.getBendingRadius())),
       m_photonEnergy(dSource.getEnergy()),
       m_verEbeamDivergence(dSource.getVerEBeamDivergence()),
       // m_bandwidth(1.0e-3),
       // m_photonWaveLength(hvlam(m_photonEnergy)),
-      m_energySpread(dSource.getEnergySpread()),
+      m_energySpread(dSource.getEnergySpread() *
+                     (dSource.getEnergySpreadUnit() == EnergySpreadUnit::EU_PERCENT ? dSource.getEnergy() / 100.0 : 1.0)),
       m_horDivergence(dSource.getHorDivergence()) {
     auto rand       = Rand(randomUint());
     m_gamma         = calcGamma(m_electronEnergy);
@@ -407,13 +407,15 @@ detail::Ray DipoleSource::genRay(const int rayPathIndex, const int sourceId, Ran
     en = getEnergy(rand);  // Verteilung nach Schwingerfunktion
 
     auto psiandstokes = getPsiandStokes(en, rand);
-    psiandstokes.psi  = psiandstokes.psi;
+    // Angles have already been sampled according to Stokes intensity. Each
+    // emitted Monte Carlo photon therefore starts with unit intensity.
+    psiandstokes.stokes /= psiandstokes.stokes[0];
 
     // get corresponding angles based on distribution and deviation from
     // main ray (main ray: xDir=0,yDir=0,zDir=1 for phi=psi=0)
     glm::dvec3 direction = getDirectionFromAngles(phi, psiandstokes.psi);
 
-    const auto electricField = stokesToElectricField(psiandstokes.stokes, glm::dvec3(0, 0, 1), glm::dvec3(0, 1, 0));
+    const auto electricField = stokesToElectricFieldWithBaseConvention(psiandstokes.stokes, direction);
 
     return detail::Ray{
         .position            = position,

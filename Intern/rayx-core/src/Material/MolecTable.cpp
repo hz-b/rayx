@@ -24,12 +24,11 @@ bool MolecTable::load(const char* element, MolecTable* out) {
 
     std::string line;
 
-    // ignore first line
-    std::getline(s, line);
-    std::getline(s, line);
+    // The energy-range, description, and material metadata are header rows.
+    for (int i = 0; i < 3; ++i) { std::getline(s, line); }
 
-    // line 2..EOF
-    for (uint32_t lineidx = 3; std::getline(s, line); lineidx++) {
+    // line 4..EOF
+    for (uint32_t lineidx = 4; std::getline(s, line); lineidx++) {
         if (line.empty()) {
             continue;
         }

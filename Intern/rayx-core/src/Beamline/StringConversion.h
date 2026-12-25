@@ -139,10 +139,13 @@ const std::map<ElementType, std::string> ElementTypeToString = {{ElementType::Ci
                                                                 {ElementType::PixelSource, "Pixel Source"},
                                                                 {ElementType::EllipsoidMirror, "Ellipsoid"},
                                                                 {ElementType::Crystal, "Crystal"},
-                                                                {ElementType::Foil, "Foil"}};
+                                                                {ElementType::Foil, "Foil"},
+                                                                {ElementType::Aperture, "Aperture"}};
 const std::map<std::string, ElementType> StringToElementType = {{"Circle Source", ElementType::CircleSource},
                                                                 {"Cylinder", ElementType::CylinderMirror},
                                                                 {"ImagePlane", ElementType::ImagePlane},
+                                                                // RAY-UI saves the bundle's selected plane as its world pose.
+                                                                {"ImagePlaneBundle", ElementType::ImagePlane},
                                                                 {"Matrix Source", ElementType::MatrixSource},
                                                                 {"Paraboloid", ElementType::ParaboloidMirror},
                                                                 {"Plane Grating", ElementType::PlaneGrating},
@@ -163,7 +166,8 @@ const std::map<std::string, ElementType> StringToElementType = {{"Circle Source"
                                                                 {"Pixel Source", ElementType::PixelSource},
                                                                 {"Ellipsoid", ElementType::EllipsoidMirror},
                                                                 {"Crystal", ElementType::Crystal},
-                                                                {"Foil", ElementType::Foil}};
+                                                                {"Foil", ElementType::Foil},
+                                                                {"Aperture", ElementType::Aperture}};
 
 const std::map<std::string, EventType> StringToEventType = {
     {"Uninitialized", EventType::Uninitialized}, {"Emitted", EventType::Emitted},   {"HitElement", EventType::HitElement},

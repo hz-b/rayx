@@ -19,6 +19,9 @@ using rayx::ElementType;
 
 void parseElement(rayx::xml::Parser parser, rayx::DesignElement* de) {
     switch (parser.type()) {
+        case ElementType::Aperture:
+            getAperture(parser, de);
+            break;
         case ElementType::ImagePlane:
             getImageplane(parser, de);
             break;

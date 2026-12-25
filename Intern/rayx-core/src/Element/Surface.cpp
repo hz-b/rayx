@@ -3,6 +3,8 @@
 #include "Beamline/Beamline.h"
 #include "Design/DesignElement.h"
 
+#include <cmath>
+
 namespace rayx {
 
 Surface makeSurface(const DesignElement& dele) {
@@ -189,6 +191,7 @@ Surface makeEllipsoid(const DesignElement& dele) {
 
     return Surface::Quadric{
         .m_icurv = 1,
+        .m_limitToDesignBranch = true,
         .m_a11   = a11,
         .m_a12   = 0,
         .m_a13   = 0,
@@ -227,39 +230,40 @@ Surface makeToroid(const DesignElement& dele) {
 }
 
 Surface makeParaboloid(const DesignElement& dele) {
-    auto ArmLength      = dele.getArmLength();
-    auto parameterP     = dele.getParameterP();
-    auto parameterPType = dele.getParameterPType();
+    const double armLength = dele.getArmLength();
+    const double p = dele.getParameterP();
+    const int sign = dele.getParameterPType() == 0 ? 1 : -1;
+    const double twiceGrazing = 2 * dele.getGrazingIncAngle().rad;
+    const double y0 = armLength * sin(twiceGrazing);
+    const double z0 = armLength * cos(twiceGrazing) * sign;
+    const auto figure = dele.m_elementParameters.hasKey("figureRotation")
+                            ? dele.getFigureRotation()
+                            : FigureRotation::A11;
+    double a11 = dele.getParameterA11();
+    if (figure == FigureRotation::Yes) {
+        a11 = 1.0;
+    } else if (figure == FigureRotation::Plane) {
+        a11 = 0.0;
+    }
 
-    auto grazingIncAngle = dele.getGrazingIncAngle();
-    auto a11             = dele.getParameterA11();
-
-    double a24, a34, a44, y0, z0;
-    //---------- Calculation will be outsourced ----------------
-    int sign = parameterPType == 0 ? 1 : -1;  // 0:collimate, 1:focussing
-
-    double sin1 = sin(2 * grazingIncAngle.rad);
-    double cos1 = cos(2 * grazingIncAngle.rad);  // Schaefers RAY-Book may have a different calculation
-
-    y0 = ArmLength * sin1;
-    z0 = ArmLength * cos1 * sign;
-
-    a24 = -y0;
-    a34 = -parameterP;
-    a44 = pow(y0, 2) - 2 * parameterP * z0 - pow(parameterP, 2);
-    //---------------------------- Serialization -------------------------------
+    // The unrotated equation contains -2*y0*y - 2*p*z. Rotate its
+    // meridional coordinates into the RML pole frame, where Z is tangent
+    // at the mirror center and also defines the finite mirror length.
+    const double norm = std::hypot(y0, p);
+    const double c = norm > 0 ? y0 / norm : 1.0;
+    const double s = norm > 0 ? -p / norm : 0.0;
     return Surface::Quadric{
         .m_icurv = 1,
         .m_a11   = a11,
         .m_a12   = 0,
         .m_a13   = 0,
         .m_a14   = 0,
-        .m_a22   = 1.0,
-        .m_a23   = 0,
-        .m_a24   = a24,
-        .m_a33   = 0,
-        .m_a34   = a34,
-        .m_a44   = a44,
+        .m_a22   = c * c,
+        .m_a23   = c * s,
+        .m_a24   = -norm,
+        .m_a33   = s * s,
+        .m_a34   = 0,
+        .m_a44   = y0 * y0 - 2 * p * z0 - p * p,
     };
 }
 

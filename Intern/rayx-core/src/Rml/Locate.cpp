@@ -8,7 +8,8 @@
 #if defined(_WIN32)
 #include <windows.h>
 #elif defined(__APPLE__)
-#include <cassert>
+#include <mach-o/dyld.h>
+#include <cstdlib>
 #else
 #include <limits.h>
 #include <unistd.h>
@@ -63,8 +64,14 @@ std::filesystem::path ResourceHandler::getExecutablePath() {
         buffer.resize(buffer.size() * 2);
     }
 
+#elif defined(__APPLE__)
+    uint32_t size = 0;
+    _NSGetExecutablePath(nullptr, &size);
+    std::vector<char> buffer(size);
+    if (_NSGetExecutablePath(buffer.data(), &size) != 0) { return {}; }
+    return std::filesystem::weakly_canonical(buffer.data());
 #else
-    static_assert(false, "macOS support is not implemented yet");
+    return {};
 #endif
     return std::filesystem::path(buffer.data());
 }
@@ -112,7 +119,16 @@ std::filesystem::path ResourceHandler::getFullPath(const std::filesystem::path& 
     if (fileExists(path)) return found(path);
 
 #elif defined(__APPLE__)
-    static_assert(false, "macOS support is not implemented yet");
+    // Build trees place resources next to the executable; installed applications
+    // use Library/Application Support (or Library/Fonts) below a user or system root.
+    const auto execDir = getExecutablePath().parent_path();
+    if (const auto path = execDir / relativePath; fileExists(path)) return found(path);
+    if (const char* home = std::getenv("HOME")) {
+        if (const auto path = std::filesystem::path(home) / baseDir / relativePath; fileExists(path)) return found(path);
+    }
+    for (const auto& root : {std::filesystem::path("/"), std::filesystem::path(RAYX_INSTALL_PREFIX)}) {
+        if (const auto path = root / baseDir / relativePath; fileExists(path)) return found(path);
+    }
 
 #endif
     // Not found -> empty path

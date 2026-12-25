@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cmath>
 #include <filesystem>
 #include <random>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -25,7 +27,7 @@ void getSurfaceCoating(xml::Parser parser, DesignElement* de) {
         return;
     } else if (parser.parseSurfaceCoatingType() == SurfaceCoatingType::OneCoating) {
         de->setSurfaceCoatingType(parser.parseSurfaceCoatingType());
-        de->setMaterialCoating(parser.parseMaterial());
+        de->setMaterialCoating(parser.parseMaterialCoating());
         de->setThicknessCoating(parser.parseThicknessCoating());
         de->setRoughnessCoating(parser.parseRoughnessCoating());
     } else if (parser.parseSurfaceCoatingType() == SurfaceCoatingType::MultipleCoatings) {
@@ -45,6 +47,9 @@ void setAllMandatory(xml::Parser parser, DesignElement* de, DesignPlane dp) {
     de->setSlopeError(parser.parseSlopeError());
     de->setAzimuthalAngle(parser.parseAzimuthalAngle());
     de->setMaterial(parser.parseMaterial());
+    double substrateRoughness = 0;
+    xml::paramDouble(parser.node, "roughnessSubstrate", &substrateRoughness);
+    de->setRoughnessSubstrate(substrateRoughness);
 
     de->setSurfaceCoatingType(SurfaceCoatingType::SubstrateOnly);
     de->setDesignPlane(dp);
@@ -59,6 +64,21 @@ void getImageplane(xml::Parser parser, DesignElement* de) {
     setAllMandatory(parser, de, DesignPlane::XY);
     de->setCurvatureType(CurvatureType::Plane);
     de->setBehaviourType(BehaviourType::ImagePlane);
+}
+
+void getAperture(xml::Parser parser, DesignElement* de) {
+    const auto width = parser.parseTotalWidth();
+    const auto height = parser.parseTotalHeight();
+    const auto name = std::string(parser.name());
+    if (parser.parseInt("maskType") != 0 || parser.parseInt("geometricalShape") != static_cast<int>(CutoutType::Rect)) {
+        throw std::invalid_argument("Aperture " + name + ": only positive rectangular masks are supported");
+    }
+    if (!std::isfinite(width) || !std::isfinite(height) || width <= 0 || height <= 0) {
+        throw std::invalid_argument("Aperture " + name + ": width and height must be finite and positive");
+    }
+    // Clip via the finite XY-plane cutout. Rays within it propagate
+    // unchanged and are still available as outgoing rays at this element.
+    getImageplane(parser, de);
 }
 
 void getSlit(xml::Parser parser, DesignElement* de) {
@@ -150,6 +170,9 @@ void getParaboloid(xml::Parser parser, DesignElement* de) {
     de->setParameterPType(parser.parseParameterPType());
     de->setGrazingIncAngle(parser.parseGrazingIncAngle());
     de->setParameterA11(parser.parseParameterA11());
+    int figureRotation = static_cast<int>(FigureRotation::A11);
+    xml::paramInt(parser.node, "figureRotation", &figureRotation);
+    de->setFigureRotation(static_cast<FigureRotation>(figureRotation));
 }
 
 void getGrating(xml::Parser parser, DesignElement* de) {

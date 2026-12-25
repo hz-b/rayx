@@ -31,7 +31,14 @@ void traceSequential(const int gid, const ConstState& __restrict constState, Mut
 
         rayMatrixMult(constState.objectTransforms[elementIndex + constState.numSources].m_inTrans, ray.position, ray.direction, ray.electric_field);
 
-        const auto col = findCollisionInElementCoords(ray.position, ray.direction, element, ray.rand);
+        auto collisionPosition = ray.position;
+        // A detector may share the previous element's plane. The round trip
+        // through world coordinates can put the hit just past that plane.
+        if (ray.event_type == EventType::HitElement && element.m_behaviour.is<Behaviour::ImagePlane>() &&
+            element.m_surface.is<Surface::Plane>() && glm::abs(collisionPosition.y) <= 1e-8 && glm::abs(ray.direction.y) > 1e-8) {
+            collisionPosition.y = 0.0;
+        }
+        const auto col = findCollisionInElementCoords(collisionPosition, ray.direction, element, ray.rand);
 
         // no element was hit. tracing is done!
         if (!col) break;

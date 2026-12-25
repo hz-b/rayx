@@ -144,11 +144,16 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set(COMPILE_PLATFORM RAYX_PLATFORM_GCC)
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     set(COMPILE_PLATFORM RAYX_PLATFORM_MSVC)
-elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+elseif(CMAKE_CXX_COMPILER_ID MATCHES "^(AppleClang|Clang)$")
     set(COMPILE_PLATFORM RAYX_PLATFORM_CLANG)
 else()
     message(STATUS "Use undefined compiler: ${CMAKE_CXX_COMPILER_ID}")
     set(COMPILE_PLATFORM RAYX_PLATFORM_UNKNOWN)
+endif()
+
+option(RAYX_PREFER_HENKE "Prefer Henke atomic data over Palik above 30 eV when covered" OFF)
+if(RAYX_PREFER_HENKE)
+    target_compile_definitions(${PROJECT_NAME} PUBLIC RAYX_PREFER_HENKE)
 endif()
 
 target_compile_definitions(${PROJECT_NAME}
